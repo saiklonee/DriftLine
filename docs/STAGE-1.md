@@ -1,0 +1,143 @@
+# Stage 1: Foundation
+
+## Scope
+**In:** sign-up and login, create a workspace, invite by link, three roles,
+tenant isolation, audit log, light and dark theme, and loading, empty and error
+states on each screen.
+
+**Not in:** projects, tasks, chat, WebSockets, jobs, AI, sending email. Redis,
+BullMQ and pgvector are added in the stage that first uses them.
+
+## Tables
+
+**Auth library tables** (made by Better Auth): user, session, account,
+verification. They have no `workspace_id`, because one user can be in many workspaces.
+
+**workspaces**: id, name, slug (unique), created_by, created_at, deleted_at.
+Deleting only sets `deleted_at`, so the audit history survives.
+
+**workspace_members**: workspace_id, user_id, role (owner | admin | member),
+created_at. Primary key: workspace_id + user_id. Index on user_id.
+
+**invites**: id, workspace_id, email, role (admin | member), token_hash (unique),
+invited_by, expires_at (7 days), accepted_at, revoked_at. Only the hash of the
+token is stored.
+
+**audit_log**: id, workspace_id, actor_user_id, action, entity_type, entity_id,
+before (jsonb), after (jsonb), request_id, created_at. The app role may only
+INSERT and SELECT.
+
+## Tenant isolation
+Each request passes these checks in order:
+1. Has a session? If not, 401.
+2. Is a member of this workspace? If not, 404 (403 would confirm it exists).
+3. Does the role allow this action? If not, 403.
+4. Lock 1: the query filters by `workspace_id`.
+5. Lock 2: Postgres row-level security (RLS) hides other workspaces' rows.
+
+`withWorkspace(userId, workspaceId, tx => ...)` opens a transaction and sets
+`app.user_id` and `app.workspace_id` for that transaction only. Connections are
+pooled, so a value set for the whole connection could leak into the next request.
+If a value is missing, policies match no rows.
+
+Details to get right:
+- Migrations use an owner role. The app uses a limited role that cannot bypass
+  RLS. Tenant tables use FORCE ROW LEVEL SECURITY.
+- "My workspaces" has no workspace yet, so a read-only policy lets a user see
+  their own membership rows.
+- Accepting an invite happens before membership, so one small database function
+  finds an invite by token hash and does nothing else.
+
+## API routes
+
+| Route | Who | What |
+|---|---|---|
+| ALL /api/auth/* | anyone | sign-up, login, logout (library) |
+| GET /api/me | signed in | current user |
+| GET /api/workspaces | signed in | workspaces I belong to |
+| POST /api/workspaces | signed in | create, creator becomes owner |
+| GET /api/workspaces/:id | member | name and my role |
+| PATCH /api/workspaces/:id | admin | rename |
+| DELETE /api/workspaces/:id | owner | soft delete, type the name to confirm |
+| GET /api/workspaces/:id/members | member | people and roles |
+| PATCH /api/workspaces/:id/members/:userId | admin | change role |
+| DELETE /api/workspaces/:id/members/:userId | admin, or yourself | remove or leave |
+| GET, POST /api/workspaces/:id/invites | admin | list, create |
+| DELETE /api/workspaces/:id/invites/:id | admin | revoke |
+| POST /api/invites/preview | link holder | workspace name and role |
+| POST /api/invites/accept | signed in | join |
+| GET /api/workspaces/:id/audit | admin | newest first, cursor pages |
+
+An owner can do everything an admin can. The invite token goes in the request
+body, so it stays out of server logs.
+
+Role rules:
+- Only an owner can make or remove an owner.
+- The last owner cannot leave or be demoted.
+- Admins cannot change owners.
+
+## Folders
+
+```
+docker-compose.yml          Postgres only for now
+.env.example
+shared/src/
+  schemas/                  Zod schemas
+  permissions.ts            can(role, action): one table of rules
+api/src/
+  build-app.ts              builds the Fastify app, so tests can use it
+  index.ts                  starts the server
+  auth.ts                   Better Auth setup
+  db/
+    schema.ts               Drizzle tables
+    migrations/             includes the RLS policies
+    withWorkspace.ts        the only way to reach tenant data
+  audit.ts                  writeAudit(tx, ...)
+  modules/
+    workspaces/  members/  invites/     routes.ts + service.ts in each
+  test/isolation.test.ts    the most important test file
+web/src/
+  pages/  components/  lib/api.ts
+e2e/                        Playwright
+```
+
+`worker/` is created in Stage 3, when the first job exists.
+
+## Screens
+Sign up and log in, workspace list and create, accept invite, members, audit log,
+settings. Calm and dense: one accent colour, thin borders, no gradients.
+
+## Main risks
+
+| Risk | What we do |
+|---|---|
+| A new table is added without RLS | A test lists every table with `workspace_id` and fails if RLS is off |
+| Someone queries outside `withWorkspace` | The database handle is not exported, and RLS returns no rows |
+| Two owners demote each other at once | Lock the workspace row, then count the owners left |
+| Invite link is forwarded or used twice | Email must match, 7-day expiry, single use, can be revoked |
+| Another site submits a form as the user (CSRF) | SameSite cookie and an Origin check on every write |
+| Emails are not verified yet | Known gap until Stage 7, written in the README |
+
+## Build steps
+Stop after each one and wait for approval.
+1. Repo, Docker Compose, lint, type checks, CI (done)
+2. Tables, database roles, RLS policies
+3. Isolation tests, before any route exists
+4. Auth and workspaces
+5. Invites, roles, audit log
+6. Screens and Playwright test
+
+## Done when
+- [ ] lint, type checks, tests and build pass
+- [ ] a user of workspace A gets 404 on every route of workspace B
+- [ ] raw SQL as the app role returns no rows from workspace B
+- [ ] every write has an audit row, and a failed audit undoes the write
+- [ ] the app role cannot update or delete audit rows
+- [ ] the last owner cannot be removed, even with two requests at once
+- [ ] Playwright: sign up, create, invite, join as a second user
+- [ ] used by hand in a real browser: light, dark, mobile, keyboard
+
+## Interview questions after this stage
+1. Why use row-level security if your queries already filter by workspace_id?
+2. How does RLS stay safe when database connections are pooled?
+3. Why is the audit row in the same transaction as the change?
