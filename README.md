@@ -31,6 +31,17 @@ The database is not used yet. From build step 2, start it with Docker Desktop:
 docker compose up -d
 ```
 
+## Deploy on Vercel
+
+Import this repo as one project. Two settings matter:
+
+- **Root Directory:** leave it empty (the repo itself), not `web`.
+- **Framework Preset:** Services.
+
+`vercel.json` does the rest. It builds `web` and `api` together and sends every
+`/api` request to `api`. Vercel installs each part on its own, so `shared` lists
+TypeScript as a normal dependency: it must compile itself during every install.
+
 ## Check the code
 
 ```
