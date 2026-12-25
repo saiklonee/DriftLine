@@ -1,0 +1,31 @@
+{
+  "name": "driftline",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "shared",
+    "api",
+    "web"
+  ],
+  "scripts": {
+    "postinstall": "npm run build -w shared",
+    "dev": "concurrently -n shared,api,web \"npm run dev -w shared\" \"npm run dev -w api\" \"npm run dev -w web\"",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "npm run build -w shared && npm run typecheck -w api -w web",
+    "test": "npm run build -w shared && vitest run",
+    "build": "npm run build -w shared && npm run build -w api -w web",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "typescript": "6.0",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}
