@@ -7,14 +7,18 @@ import { handleError, HttpError } from './errors.js';
 import { liveRoutes } from './live/routes.js';
 import { auditRoutes } from './modules/audit/routes.js';
 import { commentRoutes } from './modules/comments/routes.js';
+import { documentRoutes } from './modules/documents/routes.js';
 import { inviteRoutes } from './modules/invites/routes.js';
 import { memberRoutes } from './modules/members/routes.js';
 import { messageRoutes } from './modules/messages/routes.js';
 import { projectRoutes } from './modules/projects/routes.js';
 import { roleRoutes } from './modules/roles/routes.js';
 import { riskRoutes } from './modules/risk/routes.js';
+import { fillSearchAfterChanges } from './modules/search/fill-after-changes.js';
+import { searchRoutes } from './modules/search/routes.js';
 import { suggestionRoutes } from './modules/suggestions/routes.js';
 import { taskRoutes } from './modules/tasks/routes.js';
+import { weekRoutes } from './modules/week/routes.js';
 import { workspaceRoutes } from './modules/workspaces/routes.js';
 
 // Builds the app without starting it, so tests can send requests to it
@@ -37,6 +41,9 @@ export function buildApp(options: FastifyServerOptions = {}) {
     }
   });
 
+  app.decorateRequest('userId', ''); // set by requireUser
+  app.addHook('onSend', fillSearchAfterChanges);
+
   app.get('/api/health', async (): Promise<Health> => {
     return { status: 'ok', service: 'api' };
   });
@@ -50,7 +57,10 @@ export function buildApp(options: FastifyServerOptions = {}) {
   app.register(taskRoutes);
   app.register(commentRoutes);
   app.register(messageRoutes);
+  app.register(documentRoutes);
+  app.register(searchRoutes);
   app.register(riskRoutes);
+  app.register(weekRoutes);
   app.register(suggestionRoutes);
   app.register(auditRoutes);
   // A browser only ever says which project it shows, so 1 KB is plenty.

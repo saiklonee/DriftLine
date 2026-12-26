@@ -1,26 +1,26 @@
-import { and, asc, desc, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   hasCircle,
+  type Access,
   type Approval,
   type Brief,
+  type Meeting,
   type Plan,
   type Suggestion,
   type SuggestionList,
 } from '@driftline/shared';
-import { AiDownError } from '../../ai/provider.js';
 import { FORGOTTEN_MS } from '../../ai/read-chat.js';
 import { readBrief } from '../../ai/read-brief.js';
-import { giveCallBack, takeCall } from '../../ai/usage.js';
 import { writeAudit, type NewAuditEntry } from '../../audit.js';
 import { user } from '../../db/auth-schema.js';
 import {
   auditLog,
+  documents,
   messages,
   projects,
   suggestions,
   tasks,
-  workspaceMembers,
   workspaces,
 } from '../../db/schema.js';
 import { withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
@@ -29,8 +29,10 @@ import { lockWorkspace, type Actor } from '../access.js';
 import { findProject } from '../projects/service.js';
 import { applyLink } from '../tasks/dependencies.js';
 import { applyChange, findTask } from '../tasks/service.js';
+import { createDecisions } from '../documents/decisions.js';
+import { askForPerson } from './ask.js';
 import { aboutSuggestion, savePlan } from './create.js';
-import { createPlannedTasks } from './planned-tasks.js';
+import { createPlannedTasks, createTasks } from './planned-tasks.js';
 import { proposalSchemas } from './proposal.js';
 
 const MOST_PENDING = 100;
@@ -63,6 +65,7 @@ async function findSuggestions(
       authorName: user.name,
       decidedBy: decider.name,
       messageDeletedAt: messages.deletedAt,
+      documentDeletedAt: documents.deletedAt,
       task: {
         id: tasks.id,
         number: tasks.number,
@@ -85,6 +88,10 @@ async function findSuggestions(
       messages,
       and(eq(messages.workspaceId, workspaceId), eq(messages.id, suggestions.messageId)),
     )
+    .leftJoin(
+      documents,
+      and(eq(documents.workspaceId, workspaceId), eq(documents.id, suggestions.documentId)),
+    )
     .leftJoin(tasks, and(eq(tasks.workspaceId, workspaceId), eq(tasks.id, suggestions.taskId)))
     .leftJoin(
       blocker,
@@ -97,9 +104,11 @@ async function findSuggestions(
     .orderBy(desc(isPending ? suggestions.createdAt : lastChangeOf), desc(suggestions.id))
     .limit(limit);
 
-  return rows.map(({ suggestion, messageDeletedAt, ...row }) => {
+  return rows.map(({ suggestion, messageDeletedAt, documentDeletedAt, ...row }) => {
     // After the approval, the correction of a person counts, not the first proposal.
     const { kind } = suggestion;
+    // Someone deleted where it comes from, so those words must not live on here.
+    const isSourceGone = messageDeletedAt !== null || documentDeletedAt !== null;
     const values = suggestion.approved ?? suggestion.proposal;
     return {
       ...row,
@@ -108,12 +117,14 @@ async function findSuggestions(
       kind,
       status: suggestion.status,
       messageId: suggestion.messageId,
-      // Someone deleted the message, so its words must not live on here.
-      source: messageDeletedAt ? null : suggestion.source,
+      documentId: suggestion.documentId,
+      source: isSourceGone ? null : suggestion.source,
       createdAt: suggestion.createdAt,
       decidedAt: suggestion.decidedAt,
       expectedOn: kind === 'delay' ? proposalSchemas.delay.parse(values).expectedOn : null,
       plan: kind === 'plan' ? proposalSchemas.plan.parse(values) : null,
+      meeting:
+        kind === 'meeting' && !isSourceGone ? proposalSchemas.meeting.parse(values) : null,
     };
   });
 }
@@ -171,6 +182,9 @@ export async function approveSuggestion(
       const who = { ...access, userId: actor.userId, managerId };
       approved = approval.plan;
       changes = await createPlannedTasks(tx, actor, who, { workspaceId, projectId }, approval.plan);
+    } else if (approval.kind === 'meeting') {
+      approved = approval.meeting;
+      changes = await applyMeeting(tx, access, actor, suggestion, approval.meeting);
     } else {
       const task = await findTask(tx, workspaceId, taskId!);
       if (task.status === 'done') throw new HttpError(409, 'This task is done already.');
@@ -190,6 +204,48 @@ export async function approveSuggestion(
 
     await decide(tx, actor, workspaceId, suggestion, 'approved', approved, changes);
   });
+}
+
+/** Saves the decisions and creates the tasks that a person left in the lists. */
+async function applyMeeting(
+  tx: WorkspaceTx,
+  access: Access,
+  actor: Actor,
+  { workspaceId, projectId, documentId, source, proposal }: typeof suggestions.$inferSelect,
+  meeting: Meeting,
+): Promise<NewAuditEntry[]> {
+  if (meeting.decisions.length + meeting.tasks.length === 0) {
+    throw new HttpError(400, 'Keep at least one decision or task.');
+  }
+  // The words can be corrected, but not the proof.
+  const found = proposalSchemas.meeting.parse(proposal);
+  const quotes = new Set([...found.decisions, ...found.tasks].map(({ quote }) => quote));
+  if ([...meeting.decisions, ...meeting.tasks].some(({ quote }) => !quotes.has(quote))) {
+    throw new HttpError(400, 'Invalid request.');
+  }
+
+  const { managerId } = await findProject(tx, workspaceId, projectId);
+  const who = { ...access, userId: actor.userId, managerId };
+  const place = { workspaceId, projectId };
+  const made = await createDecisions(
+    tx,
+    actor,
+    { ...place, documentId: documentId! },
+    meeting.decisions,
+  );
+  if (meeting.tasks.length === 0) return made;
+  const created = await createTasks(
+    tx,
+    actor,
+    who,
+    place,
+    // So that people see later why this task exists.
+    meeting.tasks.map(({ quote, ...task }) => ({
+      ...task,
+      description: `“${quote}”\nFrom the meeting “${source}”`,
+    })),
+  );
+  return [...made, ...created.map(({ entry }) => entry)];
 }
 
 export async function refuseSuggestion(
@@ -218,7 +274,7 @@ async function findPending(tx: WorkspaceTx, workspaceId: string, suggestionId: s
   return suggestion;
 }
 
-type Approved = Plan | { expectedOn: string } | { waitsFor: string };
+type Approved = Plan | Meeting | { expectedOn: string } | { waitsFor: string };
 
 async function decide(
   tx: WorkspaceTx,
@@ -229,14 +285,19 @@ async function decide(
   approved: Approved | null,
   changes: (NewAuditEntry | null)[],
 ) {
-  const { id: suggestionId, kind, taskId, messageId } = suggestion;
+  const { id: suggestionId, kind, taskId, messageId, documentId } = suggestion;
   await tx
     .update(suggestions)
     .set({ status, approved, decidedBy: actor.userId, decidedAt: new Date() })
     .where(and(eq(suggestions.workspaceId, workspaceId), eq(suggestions.id, suggestionId)));
-  // The new tasks of a plan have an entry each, so the number of them is enough here.
-  const inHistory =
-    approved && 'tasks' in approved ? { taskCount: approved.tasks.length } : approved;
+  // New tasks and decisions have an entry each, so the number of them is enough here.
+  let inHistory: object | null = approved;
+  if (approved && 'tasks' in approved) {
+    inHistory = { taskCount: approved.tasks.length };
+    if ('decisions' in approved) {
+      inHistory = { ...inHistory, documentId, decisionCount: approved.decisions.length };
+    }
+  }
   await writeAudit(
     tx,
     {
@@ -259,37 +320,12 @@ export async function makePlan(
   projectId: string,
   brief: Brief,
 ): Promise<string> {
-  const people = await withWorkspace(actor.userId, workspaceId, async (tx) => {
-    const { isAiEnabled } = await lockWorkspace(tx, workspaceId);
-    await findProject(tx, workspaceId, projectId);
-    if (!isAiEnabled) {
-      throw new HttpError(409, 'The AI is off. The owner can turn it on in the settings.');
-    }
-    if (!(await takeCall(tx, workspaceId))) {
-      throw new HttpError(429, 'The AI has done enough for this workspace today. Try again tomorrow.');
-    }
-    return tx
-      .select({
-        userId: workspaceMembers.userId,
-        name: user.name,
-        jobTitle: workspaceMembers.jobTitle,
-      })
-      .from(workspaceMembers)
-      .innerJoin(user, eq(user.id, workspaceMembers.userId))
-      .where(eq(workspaceMembers.workspaceId, workspaceId))
-      .orderBy(asc(workspaceMembers.createdAt));
-  });
-
-  // No transaction is open while we wait for the AI. See ai/read-chat.ts.
-  let plan;
-  try {
-    plan = await readBrief(brief, people);
-  } catch (error) {
-    if (error instanceof AiDownError && !error.isAnswered) {
-      await withWorkspace(actor.userId, workspaceId, (tx) => giveCallBack(tx, workspaceId));
-    }
-    throw error;
-  }
+  const plan = await askForPerson(
+    actor,
+    workspaceId,
+    (tx) => findProject(tx, workspaceId, projectId),
+    (_project, people) => readBrief(brief, people),
+  );
   if (plan.tasks.length === 0) {
     throw new HttpError(422, 'There is no work in this text. Describe what has to be done.');
   }

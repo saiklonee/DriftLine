@@ -5,8 +5,9 @@ import { taskSchema, titleSchema } from './task.js';
 // What the AI proposes. A suggestion changes nothing by itself: a person approves it, and
 // may correct it first.
 
-/** delay: a new expected finish. blocker: one task waits for another. plan: new tasks. */
-export const suggestionKindSchema = z.enum(['delay', 'blocker', 'plan']);
+/** delay: a new expected finish. blocker: one task waits for another. plan: new tasks.
+    meeting: the decisions and tasks of a transcript. */
+export const suggestionKindSchema = z.enum(['delay', 'blocker', 'plan', 'meeting']);
 export type SuggestionKind = z.infer<typeof suggestionKindSchema>;
 
 export const suggestionStatusSchema = z.enum([
@@ -50,6 +51,31 @@ export const planSchema = z.object({
 });
 export type Plan = z.infer<typeof planSchema>;
 
+export const MOST_FROM_MEETING = 30;
+
+/** What a meeting decided, and who does what. The quote is the proof for each of them. */
+export const meetingSchema = z.object({
+  decisions: z
+    .array(
+      z.object({
+        text: z.string().trim().min(1, 'Enter the decision.').max(500, 'Use 500 characters or fewer.'),
+        quote: z.string(),
+      }),
+    )
+    .max(MOST_FROM_MEETING),
+  tasks: z
+    .array(
+      z.object({
+        title: titleSchema,
+        quote: z.string(),
+        assigneeId: z.string().nullable(),
+        dueOn: daySchema.nullable(),
+      }),
+    )
+    .max(MOST_FROM_MEETING),
+});
+export type Meeting = z.infer<typeof meetingSchema>;
+
 const aboutTaskSchema = taskSchema.pick({
   id: true,
   number: true,
@@ -68,6 +94,8 @@ export const suggestionSchema = z.object({
   /** The words it comes from. Null when that message was deleted. */
   source: z.string().nullable(),
   messageId: z.uuid().nullable(),
+  /** The transcript it comes from. */
+  documentId: z.uuid().nullable(),
   /** Who wrote the message or the brief. */
   authorName: z.string(),
   createdAt: z.coerce.date(),
@@ -82,6 +110,8 @@ export const suggestionSchema = z.object({
   expectedOn: z.string().nullable(),
   /** For a plan. Once approved, the plan that was approved. */
   plan: planSchema.nullable(),
+  /** For a meeting. Once approved, what was approved. */
+  meeting: meetingSchema.nullable(),
 });
 export type Suggestion = z.infer<typeof suggestionSchema>;
 
@@ -104,6 +134,7 @@ export const approvalSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('blocker') }),
   z.object({ kind: z.literal('plan'), plan: planSchema }),
+  z.object({ kind: z.literal('meeting'), meeting: meetingSchema }),
 ]);
 export type Approval = z.infer<typeof approvalSchema>;
 
@@ -117,7 +148,8 @@ export const briefSchema = z.object({
 });
 export type Brief = z.infer<typeof briefSchema>;
 
-export const newPlanSchema = z.object({ suggestionId: z.uuid() });
-export type NewPlan = z.infer<typeof newPlanSchema>;
+/** The answer after the AI made something of a brief or a transcript. */
+export const newSuggestionSchema = z.object({ suggestionId: z.uuid() });
+export type NewSuggestion = z.infer<typeof newSuggestionSchema>;
 
 export const aiSettingSchema = z.object({ isEnabled: z.boolean() });

@@ -10,7 +10,7 @@ import {
   memberListSchema,
   mentionListSchema,
   messagePageSchema,
-  newPlanSchema,
+  newSuggestionSchema,
   projectListSchema,
   projectSchema,
   riskSchema,
@@ -306,7 +306,7 @@ export async function makePlan(
   brief: Brief,
 ): Promise<string> {
   const path = `/api/workspaces/${workspaceId}/projects/${projectId}/plans`;
-  return newPlanSchema.parse(await request('POST', path, brief)).suggestionId;
+  return newSuggestionSchema.parse(await request('POST', path, brief)).suggestionId;
 }
 
 /** Lets the AI read messages that it could not read when they were written. */

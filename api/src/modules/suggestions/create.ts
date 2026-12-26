@@ -1,5 +1,5 @@
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import type { Plan, SuggestionStatus } from '@driftline/shared';
+import type { Meeting, Plan, SuggestionStatus } from '@driftline/shared';
 import type { NewAuditEntry } from '../../audit.js';
 import type { Found } from '../../ai/find-delays.js';
 import { suggestions } from '../../db/schema.js';
@@ -80,40 +80,66 @@ export async function saveFound(
   ];
 }
 
-export async function savePlan(
+/** Trying again with a better brief replaces your own last try. */
+export function savePlan(
   tx: WorkspaceTx,
   actor: Actor,
-  { workspaceId, projectId }: Place,
+  place: Place,
   brief: string,
   plan: Plan,
-): Promise<{ id: string; entries: NewAuditEntry[] }> {
-  // Trying again with a better brief replaces your own last try.
-  const replaced = await close(
-    tx,
-    actor,
-    workspaceId,
-    'replaced',
-    and(
-      eq(suggestions.projectId, projectId),
-      eq(suggestions.kind, 'plan'),
-      eq(suggestions.createdBy, actor.userId),
-    ),
+): Promise<Saved> {
+  const isLastTry = and(
+    eq(suggestions.projectId, place.projectId),
+    eq(suggestions.kind, 'plan'),
+    eq(suggestions.createdBy, actor.userId),
   );
+  const suggestion = { ...place, kind: 'plan' as const, source: brief, proposal: plan };
+  return saveInstead(tx, actor, isLastTry, suggestion, { taskCount: plan.tasks.length });
+}
+
+/** Reading the same transcript again replaces what was found before, whoever asked for it. */
+export function saveMeeting(
+  tx: WorkspaceTx,
+  actor: Actor,
+  place: Place,
+  { documentId, title }: { documentId: string; title: string },
+  meeting: Meeting,
+): Promise<Saved> {
+  const isSameMeeting = eq(suggestions.documentId, documentId);
+  const suggestion = {
+    ...place,
+    kind: 'meeting' as const,
+    documentId,
+    source: title,
+    proposal: meeting,
+  };
+  return saveInstead(tx, actor, isSameMeeting, suggestion, {
+    documentId,
+    decisionCount: meeting.decisions.length,
+    taskCount: meeting.tasks.length,
+  });
+}
+
+type Saved = { id: string; entries: NewAuditEntry[] };
+
+/** Closes the pending ones that `outdated` finds, and saves the new one. */
+async function saveInstead(
+  tx: WorkspaceTx,
+  actor: Actor,
+  outdated: ReturnType<typeof and>,
+  suggestion: Omit<typeof suggestions.$inferInsert, 'createdBy'>,
+  inHistory: object,
+): Promise<Saved> {
+  const { workspaceId, kind } = suggestion;
+  const replaced = await close(tx, actor, workspaceId, 'replaced', outdated);
   const [saved] = await tx
     .insert(suggestions)
-    .values({
-      workspaceId,
-      projectId,
-      kind: 'plan',
-      source: brief,
-      proposal: plan,
-      createdBy: actor.userId,
-    })
+    .values({ ...suggestion, createdBy: actor.userId })
     .returning({ id: suggestions.id, projectId: suggestions.projectId });
   const created: NewAuditEntry = {
     ...aboutSuggestion(actor, workspaceId, saved!),
     action: 'suggestion.created',
-    after: { kind: 'plan', taskCount: plan.tasks.length },
+    after: { kind, ...inHistory },
   };
   return { id: saved!.id, entries: [created, ...replaced] };
 }
@@ -126,6 +152,16 @@ export function withdrawFromMessage(
   messageId: string,
 ) {
   return close(tx, actor, workspaceId, 'withdrawn', eq(suggestions.messageId, messageId));
+}
+
+/** The transcript is deleted, with everything that was found in it. */
+export function withdrawFromDocument(
+  tx: WorkspaceTx,
+  actor: Actor,
+  workspaceId: string,
+  documentId: string,
+) {
+  return close(tx, actor, workspaceId, 'withdrawn', eq(suggestions.documentId, documentId));
 }
 
 /** The task is deleted, or the task that it should wait for. */

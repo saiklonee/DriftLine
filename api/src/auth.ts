@@ -73,6 +73,13 @@ export async function authRoutes(app: FastifyInstance) {
   });
 }
 
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Who is logged in. Empty until `requireUser` has checked it. */
+    userId: string;
+  }
+}
+
 /**
  * Check 1 of every protected route: is someone logged in? If not, 401.
  * A live connection has no `reply`, because its answer cannot carry a cookie.
@@ -95,5 +102,6 @@ export async function requireUser(
   if (cookies.length > 0) reply?.header('set-cookie', cookies);
 
   const { id, name, email, image } = session.user;
+  request.userId = id;
   return { id, name, email, image: image ?? null };
 }

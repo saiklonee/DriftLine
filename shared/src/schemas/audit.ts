@@ -32,6 +32,11 @@ export const auditActionSchema = z.enum([
   'comment.deleted',
   'message.sent',
   'message.deleted',
+  'document.created',
+  'document.changed',
+  'document.deleted',
+  'decision.made',
+  'decision.deleted',
   'suggestion.created',
   'suggestion.approved',
   'suggestion.refused',
@@ -53,6 +58,8 @@ export const auditEntrySchema = z.object({
   projectName: z.string().nullable(),
   /** The task the change was about, with the title it has now. */
   taskTitle: z.string().nullable(),
+  /** The document it was about, with the title it has now. */
+  documentTitle: z.string().nullable(),
   before: valuesSchema,
   after: valuesSchema,
   createdAt: z.coerce.date(),

@@ -20,7 +20,6 @@ const MOST_MISSED = 200;
 export async function liveRoutes(app: FastifyInstance) {
   const hub = new LiveHub();
   app.addHook('onClose', async () => hub.close());
-  app.decorateRequest('userId', '');
 
   app.get(
     '/api/workspaces/:id/live',
@@ -31,7 +30,6 @@ export async function liveRoutes(app: FastifyInstance) {
         const user = await requireUser(request);
         await withWorkspace(user.id, workspaceIdFrom(request), async () => {});
         liveQuerySchema.parse(request.query);
-        request.userId = user.id;
       },
     },
     (socket, request) => {
@@ -106,12 +104,5 @@ function parseJson(text: string): unknown {
     return JSON.parse(text);
   } catch {
     return null;
-  }
-}
-
-declare module 'fastify' {
-  interface FastifyRequest {
-    /** Set by the live route once the login is checked. */
-    userId: string;
   }
 }

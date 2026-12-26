@@ -31,6 +31,8 @@ let otherId: string;
 let roleId: string;
 let commentId: string;
 let suggestionId: string;
+let documentId: string;
+let decisionId: string;
 const messageId = randomUUID();
 
 beforeAll(async () => {
@@ -71,12 +73,22 @@ beforeAll(async () => {
   const proposal = JSON.stringify({ waitsFor: otherId });
   const values = [workspace.id, projectId, taskId, messageId, proposal, sara.id];
   suggestionId = (await rawSql(here, suggest, values)).rows[0].id;
-  // What the AI finds in the message, and in a brief.
+  const meeting = { kind: 'meeting', title: 'Kickoff', body: 'We start on Monday.' };
+  const documents = `${projects}/${projectId}/documents`;
+  documentId = (await send('POST', documents, sara.cookie, meeting)).json().id;
+  const decide = `INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
+                  VALUES ($1, $2, $3, 'Start', 'We start', $4) RETURNING id`;
+  decisionId = (await rawSql(here, decide, [workspace.id, projectId, documentId, sara.id])).rows[0].id;
+  // What the AI finds in the message, in a brief, and in a transcript.
   answerWith({
     found: [
       { message: 1, quote: 'Hello', task: 1, kind: 'delay', days_late: null, more_days: 2, until: null, waits_for: null },
     ],
-    tasks: [{ title: 'Plan it', owner: null, days: 1, waits_for: [], fixed_day: null }],
+    // The answers for a brief and for a transcript both have a list of tasks.
+    tasks: [
+      { title: 'Plan it', owner: null, days: 1, waits_for: [], fixed_day: null, quote: 'We start', due: null },
+    ],
+    decisions: [],
   });
 });
 afterAll(closeAll);
@@ -126,6 +138,16 @@ const bodies: Record<string, object | (() => object) | undefined> = {
   'POST /api/workspaces/:id/suggestions/:suggestionId/refuse': undefined,
   'POST /api/workspaces/:id/projects/:projectId/plans': { brief: 'Do it', startOn: '2030-01-01' },
   'POST /api/workspaces/:id/projects/:projectId/read-chat': undefined,
+  'GET /api/workspaces/:id/projects/:projectId/documents': undefined,
+  'POST /api/workspaces/:id/projects/:projectId/documents': { kind: 'doc', title: 'New', body: '' },
+  'GET /api/workspaces/:id/documents/:documentId': undefined,
+  'PUT /api/workspaces/:id/documents/:documentId': { title: 'Changed', body: '', version: 1 },
+  'DELETE /api/workspaces/:id/documents/:documentId': undefined,
+  'POST /api/workspaces/:id/documents/:documentId/read-meeting': { heldOn: '2030-01-01' },
+  'DELETE /api/workspaces/:id/decisions/:decisionId': undefined,
+  'GET /api/workspaces/:id/search': undefined,
+  'GET /api/workspaces/:id/projects/:projectId/similar-tasks': undefined,
+  'GET /api/workspaces/:id/week': undefined,
   'GET /api/workspaces/:id/risk': undefined,
   'GET /api/workspaces/:id/audit': undefined,
   'GET /api/workspaces/:id/live': undefined,
@@ -135,6 +157,10 @@ const names = Object.keys(bodies);
 // Valid input that belongs in the address.
 const queries: Record<string, string> = {
   'GET /api/workspaces/:id/tasks': '?q=first',
+  'GET /api/workspaces/:id/search': '?q=first',
+  'GET /api/workspaces/:id/projects/:projectId/similar-tasks': '?title=First',
+  'GET /api/workspaces/:id/week':
+    '?from=2027-01-04T00:00:00Z&to=2027-01-11T00:00:00Z&today=2027-01-06',
   'GET /api/workspaces/:id/risk': '?today=2027-01-06',
   'GET /api/workspaces/:id/live': '?after=0',
 };
@@ -151,7 +177,9 @@ function call(name: string, person?: Person) {
     .replace(':dependsOnId', dependsOnId)
     .replace(':commentId', commentId)
     .replace(':messageId', messageId)
-    .replace(':suggestionId', suggestionId);
+    .replace(':suggestionId', suggestionId)
+    .replace(':documentId', documentId)
+    .replace(':decisionId', decisionId);
   const body = bodies[name];
   return send(method, url + (queries[name] ?? ''), person?.cookie, typeof body === 'function' ? body() : body);
 }
@@ -171,6 +199,9 @@ async function snapshot() {
     'message_mentions',
     'custom_roles',
     'suggestions',
+    'documents',
+    'decisions',
+    'search_items',
     'audit_log',
   ];
   const read = (table: string) => rawSql({ workspaceId: workspace.id }, `SELECT * FROM ${table}`);

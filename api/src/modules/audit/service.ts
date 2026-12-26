@@ -2,7 +2,7 @@ import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { auditPageSchema, type AuditPage } from '@driftline/shared';
 import { user } from '../../db/auth-schema.js';
-import { auditLog, projects, tasks } from '../../db/schema.js';
+import { auditLog, documents, projects, tasks } from '../../db/schema.js';
 import { withWorkspace } from '../../db/withWorkspace.js';
 import { requirePermission } from '../access.js';
 
@@ -38,6 +38,7 @@ export async function listAudit(
         memberName: member.name,
         projectName: projects.name,
         taskTitle: tasks.title,
+        documentTitle: documents.title,
         before: auditLog.before,
         after: auditLog.after,
         createdAt: auditLog.createdAt,
@@ -74,6 +75,20 @@ export async function listAudit(
               eq(auditLog.entityType, 'suggestion'),
               eq(sql`${tasks.id}::text`, sql`${auditLog.after}->>'taskId'`),
             ),
+          ),
+        ),
+      )
+      .leftJoin(
+        documents,
+        and(
+          eq(documents.workspaceId, workspaceId),
+          or(
+            and(
+              eq(auditLog.entityType, 'document'),
+              eq(sql`${documents.id}::text`, auditLog.entityId),
+            ),
+            // A decision and the suggestion of a meeting say which transcript it was.
+            eq(sql`${documents.id}::text`, sql`${auditLog.after}->>'documentId'`),
           ),
         ),
       )

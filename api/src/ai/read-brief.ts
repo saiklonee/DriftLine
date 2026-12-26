@@ -45,13 +45,20 @@ Use only work that the brief asks for or clearly needs. Do not invent extra feat
 
 /** Asks the AI for a plan. The answer is cleaned, so it always makes sense as a plan. */
 export async function readBrief({ brief, startOn }: Brief, people: Helper[]): Promise<Plan> {
-  const lines = people.map(
-    ({ name, jobTitle }, index) =>
-      `${index + 1}. ${oneLine(name)}${jobTitle ? `, ${oneLine(jobTitle)}` : ''}`,
-  );
-  const text = `FIRST DAY\n${withWeekday(startOn)}\n\nPEOPLE\n${lines.join('\n')}\n\nBRIEF\n${brief}`;
+  const day = withWeekday(startOn);
+  const text = `FIRST DAY\n${day}\n\nPEOPLE\n${describePeople(people)}\n\nBRIEF\n${brief}`;
   const answer = await askAi({ instructions: INSTRUCTIONS, text, answer: answerSchema });
   return toPlan(answer, people, startOn);
+}
+
+/** A numbered list, so that the AI can answer with a number instead of a name. */
+export function describePeople(people: Helper[]) {
+  return people
+    .map(
+      ({ name, jobTitle }, index) =>
+        `${index + 1}. ${oneLine(name)}${jobTitle ? `, ${oneLine(jobTitle)}` : ''}`,
+    )
+    .join('\n');
 }
 
 /** Repairs what can be repaired. A strange owner or link is left out, not the whole plan. */

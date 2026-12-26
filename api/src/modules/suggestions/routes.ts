@@ -3,7 +3,7 @@ import { z } from 'zod';
 import {
   approvalSchema,
   briefSchema,
-  type NewPlan,
+  type NewSuggestion,
   type SuggestionList,
 } from '@driftline/shared';
 import { readForgotten } from '../../ai/read-chat.js';
@@ -40,7 +40,7 @@ export async function suggestionRoutes(app: FastifyInstance) {
 
   app.post(
     '/api/workspaces/:id/projects/:projectId/plans',
-    async (request, reply): Promise<NewPlan> => {
+    async (request, reply): Promise<NewSuggestion> => {
       const user = await requireUser(request, reply);
       const brief = briefSchema.parse(request.body);
       const actor = { userId: user.id, requestId: request.id };

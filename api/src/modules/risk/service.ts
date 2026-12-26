@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull, ne } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import {
   forecastProject,
   forecastTasks,
@@ -9,8 +9,9 @@ import {
   type Risk,
   type TaskWarning,
 } from '@driftline/shared';
-import { projects, taskDependencies, tasks } from '../../db/schema.js';
+import { projects } from '../../db/schema.js';
 import { withWorkspace } from '../../db/withWorkspace.js';
+import { findOpenTasks } from '../tasks/open-tasks.js';
 
 const MOST_WARNINGS = 30;
 
@@ -24,35 +25,7 @@ export async function readRisk(userId: string, workspaceId: string, today: strin
       .select({ id: projects.id, dueOn: projects.dueOn })
       .from(projects)
       .where(and(eq(projects.workspaceId, workspaceId), isNull(projects.deletedAt)));
-    const rows = await tx
-      .select({
-        id: tasks.id,
-        projectId: tasks.projectId,
-        number: tasks.number,
-        title: tasks.title,
-        status: tasks.status,
-        assigneeId: tasks.assigneeId,
-        startOn: tasks.startOn,
-        dueOn: tasks.dueOn,
-        expectedOn: tasks.expectedOn,
-      })
-      .from(tasks)
-      .where(
-        and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt), ne(tasks.status, 'done')),
-      )
-      .orderBy(asc(tasks.dueOn), asc(tasks.id));
-    const links = await tx
-      .select({ taskId: taskDependencies.taskId, dependsOnId: taskDependencies.dependsOnId })
-      .from(taskDependencies)
-      .where(eq(taskDependencies.workspaceId, workspaceId));
-
-    const waitsFor = new Map<string, string[]>();
-    for (const { taskId, dependsOnId } of links) {
-      const list = waitsFor.get(taskId);
-      if (list) list.push(dependsOnId);
-      else waitsFor.set(taskId, [dependsOnId]);
-    }
-    const openTasks = rows.map((row) => ({ ...row, waitsFor: waitsFor.get(row.id) ?? [] }));
+    const openTasks = await findOpenTasks(tx, workspaceId);
     return { openProjects, openTasks };
   });
 

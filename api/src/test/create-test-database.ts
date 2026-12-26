@@ -34,6 +34,8 @@ export default async function setup() {
   process.env.AI_API_KEY = 'only-for-tests';
   process.env.AI_API_URL = 'http://ai.invalid';
   process.env.AI_QUIET_MS = '0';
+  // The model takes 450 MB in each test process. Only search.test.ts turns it on.
+  process.env.SEARCH_BY_MEANING = 'off';
 }
 
 async function runAsOwner(url: string, work: (client: pg.Client) => Promise<void>) {
