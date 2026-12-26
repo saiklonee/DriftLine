@@ -35,7 +35,7 @@ function answer(question: string) {
     return [];
   };
   // Every field has to be there, like in the answers of the real one.
-  const empty = { days_late: null, more_days: null, until: null, waits_for: null };
+  const empty = { certainty: 'sure', days_late: null, more_days: null, until: null, waits_for: null };
   return {
     found: news.flatMap((line, index) =>
       read(line).map((entry) => ({ message: index + 1, ...empty, ...entry })),

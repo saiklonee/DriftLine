@@ -35,7 +35,7 @@ it('has the whole way of every change, for all five kinds of suggestions', async
   await addTask('Login');
 
   // A delay and a blocker, from two chat messages.
-  const nothing = { days_late: null, more_days: null, until: null, waits_for: null };
+  const nothing = { certainty: 'sure', days_late: null, more_days: null, until: null, waits_for: null };
   for (const [body, found] of [
     ['Auth will be 3 days late', { task: 1, kind: 'delay', days_late: 3 }],
     ['Launch has to wait for Auth', { task: 2, kind: 'blocker', waits_for: 1 }],

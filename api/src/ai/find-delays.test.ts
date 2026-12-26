@@ -30,6 +30,7 @@ const delay: Entry = {
   quote: '3 days late',
   task: 1,
   kind: 'delay',
+  certainty: 'sure',
   days_late: 3,
   more_days: null,
   until: null,
@@ -87,18 +88,19 @@ describe('the new day', () => {
   });
 
   it('takes a day that was named', () => {
-    expect(dayOf({ until: '2027-01-13' })).toBe('2027-01-13');
+    expect(dayOf({ until: 'Wednesday 2027-01-13' })).toBe('2027-01-13');
   });
 
   it.each([
     ['a day that is not a day', { until: 'Thursday' }],
-    ['30 February', { until: '2027-02-30' }],
-    ['a day in the past', { task: 3, until: '2026-12-31' }],
-    ['a day before the due day, so nothing is late', { until: '2027-01-06' }],
-    ['the day that is expected already', { task: 5, until: '2027-01-11' }],
-    ['a day in many years', { until: '2099-01-01' }],
+    ['a weekday that is not on that day', { until: 'Monday 2027-01-13' }],
+    ['30 February', { until: 'Tuesday 2027-02-30' }],
+    ['a day in the past', { task: 3, until: 'Thursday 2026-12-31' }],
+    ['a day before the due day, so nothing is late', { until: 'Wednesday 2027-01-06' }],
+    ['the day that is expected already', { task: 5, until: 'Monday 2027-01-11' }],
+    ['a day in many years', { until: 'Thursday 2099-01-01' }],
     ['no day at all', {}],
-    ['two answers at once', { days_late: 3, until: '2027-01-13' }],
+    ['two answers at once', { days_late: 3, until: 'Wednesday 2027-01-13' }],
     ['zero days', { days_late: 0 }],
     ['minus two days', { days_late: -2 }],
     ['half a day', { days_late: 0.5 }],
@@ -108,8 +110,10 @@ describe('the new day', () => {
   });
 });
 
-describe('an answer that is not about this chat', () => {
-  it.each([
+describe('an answer that is not sure, or not about this chat', () => {
+  it.each<[string, Partial<Entry>]>([
+    ['a delay that is only possible', { certainty: 'maybe' }],
+    ['a delay that is over', { certainty: 'over' }],
     ['words that nobody wrote', { quote: '4 days late' }],
     ['no words at all', { quote: '  ' }],
     ['words from another message', { quote: 'Tests wait' }],

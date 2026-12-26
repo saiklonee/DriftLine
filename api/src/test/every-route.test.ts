@@ -88,7 +88,7 @@ beforeAll(async () => {
   // What the AI finds in the message, in a brief, and in a transcript.
   answerWith({
     found: [
-      { message: 1, quote: 'Hello', task: 1, kind: 'delay', days_late: null, more_days: 2, until: null, waits_for: null },
+      { message: 1, quote: 'Hello', task: 1, kind: 'delay', certainty: 'sure', days_late: null, more_days: 2, until: null, waits_for: null },
     ],
     // The answers for a brief and for a transcript both have a list of tasks.
     tasks: [

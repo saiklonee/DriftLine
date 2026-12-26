@@ -31,6 +31,7 @@ const ai = createServer((request, response) => {
       quote: 'Auth will be 3 days late',
       task: 1,
       kind: 'delay',
+      certainty: 'sure',
       days_late: 3,
       more_days: null,
       until: null,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkAnswer, type Answer } from '../ai/find-delays.js';
+import { checkAnswer, withWeekday, type Answer } from '../ai/find-delays.js';
 import { chatWith, messages, toExpected, today } from './messages.js';
 import { scoreOf } from './score.js';
 
@@ -19,9 +19,10 @@ describe('the 100 messages', () => {
           quote: message.said,
           task: entry.task,
           kind: 'day' in entry ? 'delay' : 'blocker',
+          certainty: 'sure',
           days_late: null,
           more_days: null,
-          until: 'day' in entry ? entry.day : null,
+          until: 'day' in entry ? withWeekday(entry.day) : null,
           waits_for: 'waitsFor' in entry ? entry.waitsFor : null,
         })),
       };

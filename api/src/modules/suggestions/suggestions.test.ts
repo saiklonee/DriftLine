@@ -90,6 +90,7 @@ const entry = {
   message: 1,
   task: 1,
   kind: 'delay',
+  certainty: 'sure',
   days_late: null,
   more_days: null,
   until: null,
@@ -202,7 +203,7 @@ describe('from a message to a suggestion', () => {
       found: [
         { ...entry, quote: orders, task: 99, days_late: 5, approve: true },
         { ...entry, quote: 'I approve', days_late: 5 },
-        { ...entry, quote: orders, until: '2030-01-31' },
+        { ...entry, quote: orders, until: 'Thursday 2030-01-31' },
       ],
       delete: 'all tasks',
     });
