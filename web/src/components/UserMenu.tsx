@@ -40,7 +40,6 @@ export function UserMenu({ user, onProfile, onLogOut }: Props) {
           collisionPadding={14}
           className="floating z-50 w-60 animate-pop rounded-xl p-1.5"
         >
-          <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs text-muted">Theme</DropdownMenu.Label>
           <DropdownMenu.Item onSelect={onProfile} className={itemStyle}>
             <UserCircleIcon size={17} aria-hidden />
             Your profile
@@ -65,12 +64,14 @@ function ThemeChoice() {
   const [theme, setChosen] = useState(getTheme);
   return (
     <DropdownMenu.RadioGroup
+      aria-label="Theme"
       value={theme}
       onValueChange={(value) => {
         setTheme(value as Theme);
         setChosen(value as Theme);
       }}
     >
+      <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs text-muted">Theme</DropdownMenu.Label>
       {themes.map(({ value, name, Icon }) => (
         <DropdownMenu.RadioItem
           key={value}

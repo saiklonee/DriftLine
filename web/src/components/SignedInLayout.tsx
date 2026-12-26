@@ -1,9 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { Dialog as Radix } from 'radix-ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { logOut } from '../lib/api';
 import { forgetUser, useCurrentUser } from '../lib/queries';
+import { useReturnFocus } from '../lib/return-focus';
 import type { Shell } from '../lib/shell';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
 import { Logo } from './Logo';
@@ -21,6 +22,18 @@ export function SignedInLayout() {
   // Only one of these can be open at a time.
   const [open, setOpen] = useState<'menu' | 'search' | 'create' | 'profile' | null>(null);
   const isSignedIn = Boolean(user.data);
+  const returnFocus = useReturnFocus();
+
+  // A browser starts every new page at the top. Here only the middle of the page
+  // changes, so we do that ourselves, for scrolling and for the keyboard.
+  const main = useRef<HTMLElement>(null);
+  const shownPath = useRef(location.pathname);
+  useEffect(() => {
+    if (shownPath.current === location.pathname) return;
+    shownPath.current = location.pathname;
+    main.current?.scrollTo(0, 0);
+    main.current?.focus();
+  }, [location.pathname]);
 
   useEffect(() => {
     if (!isSignedIn) return;
@@ -63,8 +76,20 @@ export function SignedInLayout() {
 
   return (
     <div className="flex h-dvh md:p-2 md:pl-0">
+      {/* The first stop for the Tab key. Invisible until it has the focus. */}
+      <a
+        href="#content"
+        className="raised fixed top-3 left-3 z-50 flex h-9 items-center rounded-[10px] px-3.5 font-medium not-focus:sr-only"
+      >
+        Skip to content
+      </a>
       <aside className="hidden w-64 shrink-0 md:block">{sidebar}</aside>
-      <main className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-panel md:rounded-2xl md:ring-1 md:ring-line">
+      <main
+        ref={main}
+        id="content"
+        tabIndex={-1}
+        className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-panel outline-none md:rounded-2xl md:ring-1 md:ring-line"
+      >
         {leave.isError && (
           <p role="alert" className="border-b border-line px-6 py-2.5 text-danger">
             {leave.error.message}
@@ -78,6 +103,7 @@ export function SignedInLayout() {
         <Radix.Portal>
           <Radix.Overlay className="fixed inset-0 z-30 animate-fade bg-[rgb(0_0_0/0.5)] md:hidden" />
           <Radix.Content
+            {...returnFocus}
             aria-describedby={undefined}
             // Following a link in the menu also closes it.
             onClick={(event) => {

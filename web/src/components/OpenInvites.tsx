@@ -35,7 +35,7 @@ export function OpenInvites({ workspaceId }: { workspaceId: string }) {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{invite.email}</span>
-              <span className="block truncate text-[13px] text-muted">
+              <span className="block text-[13px] text-muted wrap-anywhere">
                 Invited by {invite.invitedBy}, {expiry(invite)}
               </span>
             </span>

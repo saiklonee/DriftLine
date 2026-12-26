@@ -187,7 +187,6 @@ function DeleteForm({ workspace, onCancel }: DeleteFormProps) {
         value={confirmName}
         onChange={(event) => setConfirmName(event.target.value)}
         autoComplete="off"
-        autoFocus
         required
       />
       <FormError error={remove.error} />

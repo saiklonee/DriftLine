@@ -59,7 +59,6 @@ function CreateForm({ onDone }: { onDone: () => void }) {
         onChange={(event) => setName(event.target.value)}
         maxLength={80}
         autoComplete="off"
-        autoFocus
         required
       />
       <FormError error={create.error} />

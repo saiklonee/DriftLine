@@ -48,7 +48,6 @@ function InviteSteps({ workspaceId, onDone }: { workspaceId: string; onDone: () 
         type="email"
         placeholder="name@company.com"
         autoComplete="off"
-        autoFocus
         required
       />
       <fieldset>

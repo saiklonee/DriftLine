@@ -29,7 +29,7 @@ const SHOWN = 3;
 export function AvatarStack({ members }: { members: Member[] }) {
   const rest = members.length - SHOWN;
   return (
-    <span aria-hidden className="flex -space-x-2">
+    <span aria-hidden className="flex -space-x-1">
       {members.slice(0, SHOWN).map((member) => (
         <Avatar
           key={member.userId}
