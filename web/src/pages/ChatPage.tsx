@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { can, findMentioned, type Member, type Message } from '@driftline/shared';
+import { Bubble } from '../components/chat/Bubble';
 import { Composer } from '../components/chat/Composer';
-import { Said, SaidText } from '../components/chat/Said';
+import { SaidText } from '../components/chat/Said';
 import { SaidMenu } from '../components/chat/SaidMenu';
 import { Button } from '../components/ui/Button';
 import { FormError, LoadError } from '../components/ui/Messages';
@@ -92,7 +93,6 @@ export function ChatPage() {
                 key={message.id}
                 message={message}
                 name={me?.name ?? 'You'}
-                member={memberOf(me?.id ?? '')}
                 mentions={findMentioned(message.body, members)}
                 onSendAgain={() => sendAgain(message)}
                 onForget={() => forget(message.id)}
@@ -134,7 +134,8 @@ function MessageItem({ message, member, myId, startsDay, mayDelete, onDelete }: 
           {dayFormat.format(message.createdAt)}
         </p>
       )}
-      <Said
+      <Bubble
+        isMine={message.authorId === myId}
         name={message.authorName}
         member={member}
         at={message.createdAt}
@@ -147,7 +148,7 @@ function MessageItem({ message, member, myId, startsDay, mayDelete, onDelete }: 
         <SaidText mentions={message.mentions} myId={myId}>
           {message.body}
         </SaidText>
-      </Said>
+      </Bubble>
     </li>
   );
 }
@@ -155,36 +156,37 @@ function MessageItem({ message, member, myId, startsDay, mayDelete, onDelete }: 
 type UnsentProps = {
   message: Unsent;
   name: string;
-  member?: Member;
   mentions: Member[];
   onSendAgain: () => void;
   onForget: () => void;
 };
 
-function UnsentItem({ message, name, member, mentions, onSendAgain, onForget }: UnsentProps) {
+function UnsentItem({ message, name, mentions, onSendAgain, onForget }: UnsentProps) {
   return (
     <li>
-      <Said
+      <Bubble
+        isMine
         name={name}
-        member={member}
         at={message.at}
         note={message.hasFailed ? undefined : 'Sending…'}
+        footer={
+          message.hasFailed && (
+            <div role="alert" className="mt-1 flex flex-wrap items-center gap-x-1 text-danger">
+              Not sent.
+              <Button look="ghost" className="h-7 px-2" onClick={onSendAgain}>
+                Try again
+              </Button>
+              <Button look="ghost" className="h-7 px-2" onClick={onForget}>
+                Delete
+              </Button>
+            </div>
+          )
+        }
       >
-        <div className="opacity-60">
+        <div className="opacity-75">
           <SaidText mentions={mentions}>{message.body}</SaidText>
         </div>
-        {message.hasFailed && (
-          <div role="alert" className="mt-1 flex flex-wrap items-center gap-x-1 text-danger">
-            Not sent.
-            <Button look="ghost" className="h-7 px-2" onClick={onSendAgain}>
-              Try again
-            </Button>
-            <Button look="ghost" className="h-7 px-2" onClick={onForget}>
-              Delete
-            </Button>
-          </div>
-        )}
-      </Said>
+      </Bubble>
     </li>
   );
 }

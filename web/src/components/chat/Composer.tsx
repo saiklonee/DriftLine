@@ -109,7 +109,7 @@ export function Composer({ projectName, people, onSend }: Props) {
       <TextArea
         ref={field}
         label={`Message in ${projectName}`}
-        placeholder="Write a message, or @ to mention someone"
+        placeholder="Message, or @ to mention"
         value={body}
         onChange={(event) => {
           setBody(event.target.value);

@@ -14,13 +14,13 @@ type Props = {
   at: Date;
   /** Shows the day as well, where no heading says it. */
   withDay?: boolean;
-  /** "edited" or "sending". */
+  /** "edited". */
   note?: string;
   actions?: ReactNode;
   children: ReactNode;
 };
 
-/** One thing that someone said: a comment on a task or a message in the chat. */
+/** A comment on a task. Messages in the chat look different, see Bubble. */
 export function Said({ name, member, at, withDay, note, actions, children }: Props) {
   return (
     <div className="group flex gap-3">
@@ -28,20 +28,26 @@ export function Said({ name, member, at, withDay, note, actions, children }: Pro
       <div className="min-w-0 flex-1">
         <div className="flex min-h-6 items-center gap-2">
           <span className="truncate font-medium">{name}</span>
-          <time
-            dateTime={at.toISOString()}
-            title={fullFormat.format(at)}
-            className="shrink-0 text-xs text-muted"
-          >
-            {withDay && `${dayFormat.format(at)}, `}
-            {timeFormat.format(at)}
-          </time>
+          <SaidTime at={at} withDay={withDay} />
           {note && <span className="shrink-0 text-xs text-muted">{note}</span>}
           {actions && <span className="ml-auto shrink-0">{actions}</span>}
         </div>
         {children}
       </div>
     </div>
+  );
+}
+
+export function SaidTime({ at, withDay }: { at: Date; withDay?: boolean }) {
+  return (
+    <time
+      dateTime={at.toISOString()}
+      title={fullFormat.format(at)}
+      className="shrink-0 text-xs text-muted"
+    >
+      {withDay && `${dayFormat.format(at)}, `}
+      {timeFormat.format(at)}
+    </time>
   );
 }
 
@@ -66,7 +72,7 @@ export function SaidText({ mentions = [], myId, children }: TextProps) {
           <span
             key={index}
             className={cn(
-              'rounded-md bg-accent/10 box-decoration-clone px-1 py-0.5 font-medium text-accent',
+              'rounded-md bg-panel/70 box-decoration-clone px-1 py-0.5 font-medium text-accent',
               text.slice(1).toLowerCase() === myName && 'bg-accent text-panel',
             )}
           >
