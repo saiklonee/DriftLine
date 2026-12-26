@@ -1,1 +1,31 @@
 @import 'tailwindcss';
+
+/* Follow the device's light or dark setting. light-dark(a, b) picks a or b. */
+:root {
+  color-scheme: light dark;
+}
+
+/* The whole palette. `initial` removes Tailwind's own colours, so nothing else
+   can be used by accident. accent is for actions, danger is for harm. */
+@theme {
+  --color-*: initial;
+  --color-page: light-dark(#f4f7f7, #11191c);
+  --color-surface: light-dark(#ffffff, #18242a);
+  --color-line: light-dark(#cfd9db, #31434a);
+  --color-field: light-dark(#7d9095, #6b8189);
+  --color-ink: light-dark(#17272d, #e3ebed);
+  --color-muted: light-dark(#51646b, #9fb1b7);
+  --color-accent: light-dark(#0b5c6b, #7cc8d3);
+  --color-on-accent: light-dark(#ffffff, #0e2126);
+  --color-danger: light-dark(#a8321c, #f29b88);
+}
+
+@layer base {
+  body {
+    @apply bg-page text-ink text-[15px] leading-6;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
