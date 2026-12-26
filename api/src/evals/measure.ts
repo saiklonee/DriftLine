@@ -21,10 +21,13 @@ if (!isAiReady()) {
 const chosen = messages.filter((message) => message.forFinal === isFinal);
 const scores = new Map<string, typeof noScore>();
 let allRight = 0;
+let asked = 0;
 
 for (const message of chosen) {
   const chat = chatWith(message);
   const answer = await askPatiently(chat);
+  if (!answer) break; // the results until here still count
+  asked += 1;
   const found = checkAnswer(answer, chat, today).map(toExpected);
   const score = scoreOf(message.expect, found);
 
@@ -39,10 +42,14 @@ for (const message of chosen) {
 
 const total = [...scores.values()].reduce(add, noScore);
 console.table(Object.fromEntries([...scores, ['all', total]]));
-console.log(`${allRight} of ${chosen.length} messages were completely right.`);
+console.log(`${allRight} of ${asked} messages were completely right.`);
+if (asked < chosen.length) console.log(`${chosen.length - asked} were not asked.`);
 
-/** The free plan allows only some words per minute, so "too much" means: wait, and again. */
-async function askPatiently(chat: Chat): Promise<Answer> {
+/**
+ * The free plan allows only some words per minute, so "too much" means: wait, and again.
+ * Null when that does not help, for example because the requests of the day are used up.
+ */
+async function askPatiently(chat: Chat): Promise<Answer | null> {
   for (let tries = 1; ; tries += 1) {
     try {
       return await askAboutDelays(chat);
@@ -55,7 +62,7 @@ async function askPatiently(chat: Chat): Promise<Answer> {
       }
       if (error.code !== 'status 429' || tries === MOST_TRIES) {
         console.error(`Stopped: ${error.code}`);
-        process.exit(1);
+        return null;
       }
       await wait(WAIT_MS);
     }
