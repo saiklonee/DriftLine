@@ -15,10 +15,32 @@ const MOST_BATCHES = 40;
 
 type Log = { error: (error: unknown) => void };
 
+/** The workspaces that are being filled now, and whether something new came since then. */
+const busy = new Map<string, { hasNews: boolean }>();
+
 /** Call this after a change. Nobody waits for it: the answer goes out now. */
 export function fillSearchLater(userId: string, workspaceId: string, log: Log) {
   if (!isMeaningOn()) return;
-  waitUntil(fillSearch(userId, workspaceId).catch((error: unknown) => log.error(error)));
+  const running = busy.get(workspaceId);
+  if (running) {
+    // When 50 people write at once, 50 fillers would all calculate the same embeddings.
+    running.hasNews = true;
+    return;
+  }
+  waitUntil(fillUntilDone(userId, workspaceId).catch((error: unknown) => log.error(error)));
+}
+
+async function fillUntilDone(userId: string, workspaceId: string) {
+  const mine = { hasNews: true };
+  busy.set(workspaceId, mine);
+  try {
+    while (mine.hasNews) {
+      mine.hasNews = false;
+      await fillSearch(userId, workspaceId);
+    }
+  } finally {
+    busy.delete(workspaceId);
+  }
 }
 
 export async function fillSearch(userId: string, workspaceId: string) {

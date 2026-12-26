@@ -41,8 +41,9 @@ export async function openChannel(
 
   return {
     send(notice) {
-      lastSend = client
-        .query('SELECT pg_notify($1, $2)', [CHANNEL, JSON.stringify(notice)])
+      // One after the other, because a connection can only do one thing at a time.
+      lastSend = lastSend
+        .then(() => client.query('SELECT pg_notify($1, $2)', [CHANNEL, JSON.stringify(notice)]))
         .catch(lose);
     },
     close() {
