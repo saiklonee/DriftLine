@@ -64,20 +64,20 @@ export function useNotices() {
       Boolean(readUntil && new Date(readUntil) >= mention.createdAt),
     );
   }
-  if (can(workspace.role, 'projects.manage')) {
-    for (const { projectId, daysLate, finishOn } of lateProjects(risk)) {
-      const address = addressOf(projectId);
-      const name = projects.find((project) => project.id === projectId)?.name;
-      add(
-        {
-          key: `${projectId}/${daysLate}`,
-          kind: 'late',
-          title: `${name} will be ${lateText(daysLate)}`,
-          text: `The last task will be finished on ${formatShortDay(finishOn)}.`,
-        },
-        address && `${address}/health`,
-      );
-    }
+  for (const { projectId, daysLate, finishOn } of lateProjects(risk)) {
+    const project = projects.find((item) => item.id === projectId);
+    const isMine = project?.managerId === me?.id || can(workspace.role, 'projects.manage');
+    if (!project || !isMine) continue;
+    const address = addressOf(projectId);
+    add(
+      {
+        key: `${projectId}/${daysLate}`,
+        kind: 'late',
+        title: `${project.name} will be ${lateText(daysLate)}`,
+        text: `The last task will be finished on ${formatShortDay(finishOn)}.`,
+      },
+      address && `${address}/health`,
+    );
   }
   for (const task of risk?.myTasks ?? []) {
     const address = addressOf(task.projectId);

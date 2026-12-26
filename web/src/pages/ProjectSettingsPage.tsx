@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { can, type Project, type Workspace } from '@driftline/shared';
 import { DueDateForm } from '../components/DueDateForm';
 import { NameForm } from '../components/NameForm';
+import { PersonMenu } from '../components/PersonMenu';
 import { PictureField } from '../components/PictureField';
 import { ProjectIcon } from '../components/ProjectIcon';
 import { SettingsSection } from '../components/SettingsSection';
@@ -12,7 +13,7 @@ import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { FormError } from '../components/ui/Messages';
 import { changeProject, changeProjectImage, deleteProject } from '../lib/api';
-import { queryKeys } from '../lib/queries';
+import { queryKeys, useMembers } from '../lib/queries';
 import { useProject, useWorkspace } from '../lib/shell';
 
 export function ProjectSettingsPage() {
@@ -76,11 +77,44 @@ function Settings({ workspace, project }: Props) {
         />
       </SettingsSection>
       <SettingsSection
+        title="Project manager"
+        about="Can assign the tasks of this project, like owners and admins. Members can only take a free task."
+      >
+        <ManagerField
+          workspace={workspace}
+          project={project}
+          onSave={(managerId) =>
+            saveAndRefresh(changeProject(workspace.id, project.id, { managerId }))
+          }
+        />
+      </SettingsSection>
+      <SettingsSection
         title="Delete project"
         about="It disappears for everyone, and you cannot undo this here."
       >
         <DeleteProject workspace={workspace} project={project} />
       </SettingsSection>
+    </div>
+  );
+}
+
+function ManagerField({
+  workspace,
+  project,
+  onSave,
+}: Props & { onSave: (managerId: string | null) => Promise<void> }) {
+  const members = useMembers(workspace.id).data ?? [];
+  const save = useMutation({ mutationFn: onSave });
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <PersonMenu
+        label="Project manager:"
+        members={members}
+        personId={save.isPending ? save.variables : project.managerId}
+        isSaving={save.isPending}
+        onChange={(managerId) => save.mutate(managerId)}
+      />
+      <FormError error={save.error} onClose={save.reset} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import { assignableRoles, canManageMember, type Member, type Role } from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
 import { user } from '../../db/auth-schema.js';
-import { tasks, workspaceMembers } from '../../db/schema.js';
+import { projects, tasks, workspaceMembers } from '../../db/schema.js';
 import { NotAMemberError, withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
 import { lockWorkspace, notAllowed, type Actor } from '../access.js';
@@ -104,12 +104,17 @@ export async function removeMember(
     if (!isLeaving && !canManageMember(mine, member.role)) throw notAllowed();
     if (isLastOwner) throw lastOwnerError();
 
-    // Tasks can only belong to members, so give back this person's tasks first.
+    // Only members can have a task or manage a project, so take this person off them first.
     const unassigned = await tx
       .update(tasks)
       .set({ assigneeId: null, updatedAt: new Date() })
       .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.assigneeId, memberId)))
       .returning({ id: tasks.id, projectId: tasks.projectId });
+    const unmanaged = await tx
+      .update(projects)
+      .set({ managerId: null })
+      .where(and(eq(projects.workspaceId, workspaceId), eq(projects.managerId, memberId)))
+      .returning({ id: projects.id });
     await tx.delete(workspaceMembers).where(isMember(workspaceId, memberId));
     await writeAudit(
       tx,
@@ -127,6 +132,17 @@ export async function removeMember(
         action: 'task.changed' as const,
         before: { assigneeId: memberId, assignee: member.name },
         after: { assigneeId: null, assignee: null },
+      })),
+      ...unmanaged.map((project) => ({
+        workspaceId,
+        projectId: project.id,
+        actorUserId: actor.userId,
+        requestId: actor.requestId,
+        action: 'project.changed' as const,
+        entityType: 'project',
+        entityId: project.id,
+        before: { managerId: memberId, manager: member.name },
+        after: { managerId: null, manager: null },
       })),
     );
   });

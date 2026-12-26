@@ -1,6 +1,7 @@
 import { CalendarBlankIcon, GearSixIcon } from '@phosphor-icons/react';
 import { Link, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router';
 import { can } from '@driftline/shared';
+import { Avatar } from '../components/Avatar';
 import { ProjectIcon } from '../components/ProjectIcon';
 import { ProjectTabs } from '../components/ProjectTabs';
 import { WorkspaceBar } from '../components/WorkspaceBar';
@@ -10,7 +11,7 @@ import { Chip } from '../components/ui/Chip';
 import { hasUnread } from '../lib/chat';
 import { cn } from '../lib/cn';
 import { formatDay } from '../lib/days';
-import { useRisk } from '../lib/queries';
+import { useMembers, useRisk } from '../lib/queries';
 import { lateText } from '../lib/risk';
 import { useProject, useWorkspace } from '../lib/shell';
 
@@ -24,6 +25,10 @@ export function ProjectPage() {
   // the screen, and scroll inside.
   const fillsScreen = /\/(board|chat)$/.test(useLocation().pathname);
   const risk = useRisk(workspace.id).data?.projects.find((item) => item.projectId === project.id);
+
+  const manager = useMembers(workspace.id).data?.find(
+    (member) => member.userId === project.managerId,
+  );
 
   const [search, setSearch] = useSearchParams();
   const taskNumber = Number(search.get('task')) || null;
@@ -45,7 +50,7 @@ export function ProjectPage() {
               <h1 className="heading line-clamp-2 text-xl wrap-anywhere sm:text-2xl">
                 {project.name}
               </h1>
-              <p className="mt-1 flex flex-wrap items-center gap-x-3 text-muted">
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
                 <span className="flex items-center gap-1.5">
                   <CalendarBlankIcon size={16} aria-hidden />
                   {project.dueOn ? `Due ${formatDay(project.dueOn)}` : 'No due date'}
@@ -59,6 +64,12 @@ export function ProjectPage() {
                   <Link to={`${address}/health`} className="rounded-lg hover:brightness-110">
                     <Chip tone="late">{lateText(risk.daysLate)}</Chip>
                   </Link>
+                )}
+                {manager && (
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Avatar name={manager.name} image={manager.image} className="size-5 text-[8px]" />
+                    <span className="truncate">Managed by {manager.name}</span>
+                  </span>
                 )}
               </p>
             </div>

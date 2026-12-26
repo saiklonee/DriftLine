@@ -149,6 +149,8 @@ export const projects = pgTable(
     // A small picture as text (see imageSchema), or null.
     image: text('image'),
     dueOn: date('due_on'),
+    // The project manager, who assigns the tasks of this project.
+    managerId: text('manager_id'),
     // Hands out task numbers: 1, 2, 3 in each project.
     nextTaskNumber: integer('next_task_number').notNull().default(1),
     createdBy: text('created_by')
@@ -160,6 +162,12 @@ export const projects = pgTable(
   (table) => [
     unique('projects_workspace_id_key').on(table.workspaceId, table.id),
     unique('projects_workspace_slug_key').on(table.workspaceId, table.slug),
+    // Only a member can be the manager, just like the assignee of a task.
+    foreignKey({
+      name: 'projects_manager_fk',
+      columns: [table.workspaceId, table.managerId],
+      foreignColumns: [workspaceMembers.workspaceId, workspaceMembers.userId],
+    }),
   ],
 );
 

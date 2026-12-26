@@ -1,17 +1,17 @@
 import { and, asc, count, desc, eq, ilike, isNull, max, ne, or, sql } from 'drizzle-orm';
-import type { FoundTask, NewTask, Task, TaskChange, TaskMove } from '@driftline/shared';
-import { writeAudit } from '../../audit.js';
-import { user } from '../../db/auth-schema.js';
 import {
-  comments,
-  projects,
-  taskDependencies,
-  tasks,
-  workspaceMembers,
-} from '../../db/schema.js';
+  canChangeAssignee,
+  type FoundTask,
+  type NewTask,
+  type Task,
+  type TaskChange,
+  type TaskMove,
+} from '@driftline/shared';
+import { writeAudit } from '../../audit.js';
+import { comments, projects, taskDependencies, tasks } from '../../db/schema.js';
 import { withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
-import { lockWorkspace, type Actor } from '../access.js';
+import { lockWorkspace, nameOfMember, type Actor } from '../access.js';
 import { findProject } from '../projects/service.js';
 import { positionBetween } from './position.js';
 
@@ -168,7 +168,7 @@ export async function changeTask(
   taskId: string,
   change: TaskChange,
 ): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx) => {
+  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
     await lockWorkspace(tx, workspaceId);
     const task = await findTask(tx, workspaceId, taskId);
 
@@ -187,6 +187,14 @@ export async function changeTask(
       throw new HttpError(400, 'The due date is before the start date.');
     }
     if (fields.includes('assigneeId')) {
+      const { managerId } = await findProject(tx, workspaceId, task.projectId);
+      const who = { userId: actor.userId, role, managerId };
+      if (!canChangeAssignee(who, task.assigneeId, change.assigneeId ?? null)) {
+        throw new HttpError(
+          403,
+          'Only the project manager, owners and admins can assign tasks to others. You can take a task that nobody has, or give up your own.',
+        );
+      }
       // Names too, so the history can still be read when the person has left.
       before.assignee = await nameOfMember(tx, workspaceId, task.assigneeId);
       after.assignee = await nameOfMember(tx, workspaceId, change.assigneeId ?? null);
@@ -334,17 +342,6 @@ async function numberAgain(tx: WorkspaceTx, workspaceId: string, ids: string[]) 
     FROM unnest(${sql.param(ids)}::uuid[]) WITH ORDINALITY AS list (id, place)
     WHERE tasks.id = list.id AND tasks.workspace_id = ${workspaceId}
   `);
-}
-
-async function nameOfMember(tx: WorkspaceTx, workspaceId: string, userId: string | null) {
-  if (userId === null) return null;
-  const [member] = await tx
-    .select({ name: user.name })
-    .from(workspaceMembers)
-    .innerJoin(user, eq(user.id, workspaceMembers.userId))
-    .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)));
-  if (!member) throw new HttpError(400, 'This person is not in the workspace.');
-  return member.name;
 }
 
 function pick(change: TaskChange, fields: (keyof TaskChange)[]): TaskChange {

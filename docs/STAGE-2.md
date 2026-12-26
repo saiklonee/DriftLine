@@ -18,7 +18,8 @@ Every table below has a `workspace_id`, row-level security, and the same two loc
 Stage 1.
 
 **projects**: id, workspace_id, name, slug (unique in its workspace), image, due_on,
-next_task_number, created_by, created_at, deleted_at.
+manager_id (the project manager, a member who may assign its tasks), next_task_number,
+created_by, created_at, deleted_at.
 
 **tasks**: id, workspace_id, project_id, number (1, 2, 3 in each project), title,
 description, status (todo | in_progress | done), assignee_id, start_on, due_on, position
@@ -43,6 +44,7 @@ So each link carries the workspace too:
 
     (workspace_id, project_id)  ->  projects (workspace_id, id)
     (workspace_id, assignee_id) ->  workspace_members (workspace_id, user_id)
+    (workspace_id, manager_id)  ->  workspace_members (workspace_id, user_id)
 
 Now the database itself refuses a link into another workspace, and refuses to assign a
 task to someone who is not a member. Dependencies also carry the project, so both tasks
@@ -74,6 +76,8 @@ are always in the same project.
 | See all projects and tasks in the workspace | yes | yes | yes |
 | Create, rename or delete a project | yes | yes | no |
 | Create, edit, move or delete a task, add a dependency | yes | yes | yes |
+| Assign any task to anyone | yes | yes | only as project manager, in that project |
+| Take a task nobody has, or give up your own | yes | yes | yes |
 | Comment, and edit or delete your own comment | yes | yes | yes |
 | Delete someone else's comment | yes | yes | no |
 
@@ -87,11 +91,11 @@ All start with `/api/workspaces/:id` and pass the same checks as in Stage 1.
 | Route | Who | What |
 |---|---|---|
 | GET, POST /projects | member, admin | list, create |
-| PATCH, DELETE /projects/:projectId | admin | name, due date; soft delete |
+| PATCH, DELETE /projects/:projectId | admin | name, due date, project manager; soft delete |
 | PUT /projects/:projectId/image | admin | change or remove the picture |
 | GET, POST /projects/:projectId/tasks | member | all tasks with their links, create |
 | GET /tasks?q= | member | find tasks in every project, by title or number, at most 8 |
-| PATCH, DELETE /tasks/:taskId | member | change fields; soft delete |
+| PATCH, DELETE /tasks/:taskId | member | change fields, assign (see above); soft delete |
 | POST /tasks/:taskId/move | member | new column and place |
 | POST /tasks/:taskId/dependencies | member | add a link |
 | DELETE /tasks/:taskId/dependencies/:dependsOnId | member | remove it |

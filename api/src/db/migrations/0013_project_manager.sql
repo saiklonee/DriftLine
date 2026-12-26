@@ -1,0 +1,2 @@
+ALTER TABLE "projects" ADD COLUMN "manager_id" text;--> statement-breakpoint
+ALTER TABLE "projects" ADD CONSTRAINT "projects_manager_fk" FOREIGN KEY ("workspace_id","manager_id") REFERENCES "public"."workspace_members"("workspace_id","user_id") ON DELETE no action ON UPDATE no action;

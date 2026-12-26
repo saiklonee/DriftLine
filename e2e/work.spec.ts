@@ -54,6 +54,23 @@ test('two people plan a project together', async ({ browser }) => {
   await expect(mia.getByText('2 members, 2 here now')).toBeAttached();
   await expect(leo.getByText('2 members, 2 here now')).toBeAttached();
 
+  // Leo is a member and may not give a task to Mia, until she makes Leo project manager.
+  await column(leo, 'To do').getByRole('link', { name: 'Print the flyer' }).click();
+  const leoPanel = leo.getByRole('dialog');
+  await leoPanel.getByRole('button', { name: /^Assigned to nobody/ }).click();
+  await expect(leo.getByRole('menuitemradio', { name: 'Leo Lens' })).toBeVisible();
+  await expect(leo.getByRole('menuitemradio', { name: 'Mia Maker' })).toHaveCount(0);
+  await leo.keyboard.press('Escape'); // the menu
+  await mia.getByRole('link', { name: 'Project settings' }).click();
+  await mia.getByRole('button', { name: /^Project manager: nobody/ }).click();
+  await mia.getByRole('menuitemradio', { name: 'Leo Lens' }).click();
+  await expect(leo.getByText('Managed by Leo Lens')).toBeVisible();
+  await leoPanel.getByRole('button', { name: /^Assigned to nobody/ }).click();
+  await leo.getByRole('menuitemradio', { name: 'Mia Maker' }).click();
+  await expect(leoPanel.getByRole('button', { name: /^Assigned to Mia Maker/ })).toBeVisible();
+  await leoPanel.getByRole('button', { name: 'Close' }).click();
+  await mia.goBack();
+
   // A card dragged on one screen moves on the other one.
   await drag(mia, 'Write the text', 'To do', 'In progress');
   await expect(column(mia, 'In progress').getByRole('link', { name: 'Write the text' })).toBeVisible();

@@ -55,6 +55,7 @@ describe('creating a project', () => {
       slug: 'website',
       image: null,
       dueOn: '2030-01-31',
+      managerId: null,
       taskCount: 0,
       doneCount: 0,
       lastMessageAt: null,
@@ -107,6 +108,38 @@ describe('changing a project', () => {
     expect((await history(project)).slice(1)).toEqual([
       { action: 'project.changed', before: { name: 'Before' }, after: { name: 'After' } },
       { action: 'project.changed', before: { dueOn: '2030-01-31' }, after: { dueOn: null } },
+    ]);
+  });
+
+  it('chooses a manager from the members, and records the names', async () => {
+    const project = await add('Managed');
+    const tom = await signUp('Tom');
+    const setManager = (managerId: string | null) =>
+      send('PATCH', projectUrl(project), sara.cookie, { managerId });
+    expect((await setManager(tom.id)).statusCode).toBe(400); // not in this workspace
+
+    await addMember(workspace, sara, tom, 'member');
+    expect((await setManager(tom.id)).statusCode).toBe(204);
+    expect(await find(project)).toEqual({ ...project, managerId: tom.id });
+    // Managing the tasks is not managing the project itself.
+    const response = await send('PATCH', projectUrl(project), tom.cookie, { managerId: null });
+    expect(response.statusCode).toBe(403);
+
+    // When Tom leaves, the project has no manager any more.
+    const tomsUrl = `/api/workspaces/${workspace.id}/members/${tom.id}`;
+    expect((await send('DELETE', tomsUrl, tom.cookie)).statusCode).toBe(204);
+    expect(await find(project)).toEqual(project);
+    expect((await history(project)).slice(1)).toEqual([
+      {
+        action: 'project.changed',
+        before: { managerId: null, manager: null },
+        after: { managerId: tom.id, manager: 'Tom' },
+      },
+      {
+        action: 'project.changed',
+        before: { managerId: tom.id, manager: 'Tom' },
+        after: { managerId: null, manager: null },
+      },
     ]);
   });
 

@@ -166,6 +166,14 @@ END $$;
 
 DO $$
 BEGIN
+  UPDATE projects SET manager_id = 'proof-lee';
+  RAISE EXCEPTION 'made someone who is only in B the manager of a project in A';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  a project manager from outside A is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
   INSERT INTO comments (workspace_id, task_id, author_id, body)
     VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000002', 'proof-sara', 'x');
   RAISE EXCEPTION 'commented on a task of B';

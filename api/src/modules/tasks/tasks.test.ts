@@ -53,8 +53,8 @@ async function history(task: Task) {
   return rows;
 }
 
-function change(task: Task, body: object) {
-  return send('PATCH', inWorkspace(`/tasks/${task.id}`), lee.cookie, body);
+function change(task: Task, body: object, by = lee) {
+  return send('PATCH', inWorkspace(`/tasks/${task.id}`), by.cookie, body);
 }
 
 function move(task: Task, status: TaskStatus, below: Task | null) {
@@ -146,9 +146,43 @@ describe('changing a task', () => {
   it('cannot be given to someone outside the workspace', async () => {
     const task = await addTask('Order tiles');
     const tom = await signUp('Tom');
-    const response = await change(task, { assigneeId: tom.id });
+    const response = await change(task, { assigneeId: tom.id }, sara);
     expect(response.statusCode).toBe(400);
     expect(response.json().message).toBe('This person is not in the workspace.');
+  });
+});
+
+describe('assigning a task', () => {
+  const setManager = (managerId: string | null) =>
+    send('PATCH', inWorkspace(`/projects/${project.id}`), sara.cookie, { managerId });
+
+  it('lets a member take a free task and give it up, and nothing else', async () => {
+    const task = await addTask('Order tiles');
+    const refused = await change(task, { assigneeId: sara.id, title: 'For Sara' });
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().message).toMatch(/^Only the project manager, owners and admins/);
+    expect(await find(task)).toMatchObject({ assigneeId: null, title: 'Order tiles' });
+
+    expect((await change(task, { assigneeId: lee.id })).statusCode).toBe(204);
+    expect((await change(task, { assigneeId: null })).statusCode).toBe(204);
+
+    // Sara's task is not for Lee to take. Changing its title is still fine.
+    await change(task, { assigneeId: sara.id }, sara);
+    expect((await change(task, { assigneeId: lee.id })).statusCode).toBe(403);
+    expect((await change(task, { assigneeId: null })).statusCode).toBe(403);
+    expect((await change(task, { title: 'Order blue tiles' })).statusCode).toBe(204);
+    expect(await find(task)).toMatchObject({ assigneeId: sara.id, title: 'Order blue tiles' });
+  });
+
+  it('lets a project manager give it to anyone, but only in that project', async () => {
+    const elsewhere = await (await createProject(workspace, sara, 'Other')).addTask('Not yours');
+    const task = await addTask('Order tiles');
+    expect((await setManager(lee.id)).statusCode).toBe(204);
+    expect((await change(task, { assigneeId: sara.id })).statusCode).toBe(204);
+    expect((await change(elsewhere, { assigneeId: sara.id })).statusCode).toBe(403);
+
+    expect((await setManager(null)).statusCode).toBe(204);
+    expect((await change(task, { assigneeId: null })).statusCode).toBe(403);
   });
 });
 
@@ -313,8 +347,8 @@ it('gives back the tasks of someone who is removed, and records each one', async
   const kim = await signUp('Kim');
   await addMember(workspace, sara, kim, 'member');
   const [mine, deleted, other] = [await addTask('a'), await addTask('b'), await addTask('c')];
-  await change(mine, { assigneeId: kim.id });
-  await change(deleted, { assigneeId: kim.id });
+  await change(mine, { assigneeId: kim.id }, sara);
+  await change(deleted, { assigneeId: kim.id }, sara);
   await change(other, { assigneeId: lee.id });
   await send('DELETE', inWorkspace(`/tasks/${deleted.id}`), sara.cookie);
 

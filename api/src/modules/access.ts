@@ -2,7 +2,8 @@ import type { FastifyRequest } from 'fastify';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { can, type Action, type Role } from '@driftline/shared';
-import { workspaces } from '../db/schema.js';
+import { user } from '../db/auth-schema.js';
+import { workspaceMembers, workspaces } from '../db/schema.js';
 import { NotAMemberError, type WorkspaceTx } from '../db/withWorkspace.js';
 import { HttpError } from '../errors.js';
 
@@ -43,4 +44,16 @@ export async function lockWorkspace(tx: WorkspaceTx, workspaceId: string) {
   // Someone else deleted it a moment ago.
   if (!workspace) throw new NotAMemberError();
   return workspace;
+}
+
+/** For the history, which can still be read when the person has left. Refuses outsiders. */
+export async function nameOfMember(tx: WorkspaceTx, workspaceId: string, userId: string | null) {
+  if (userId === null) return null;
+  const [member] = await tx
+    .select({ name: user.name })
+    .from(workspaceMembers)
+    .innerJoin(user, eq(user.id, workspaceMembers.userId))
+    .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)));
+  if (!member) throw new HttpError(400, 'This person is not in the workspace.');
+  return member.name;
 }

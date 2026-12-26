@@ -8,6 +8,8 @@ const allowedRoles = {
   'members.manage': ['owner', 'admin'],
   'invites.manage': ['owner', 'admin'],
   'projects.manage': ['owner', 'admin'],
+  // Give a task in any project to someone. A project manager may do it in one project.
+  'tasks.assign': ['owner', 'admin'],
   // Delete what someone else wrote in a comment or in the chat.
   'discussion.moderate': ['owner', 'admin'],
   'audit.read': ['owner', 'admin'],
@@ -31,4 +33,19 @@ export function assignableRoles(mine: Role): Role[] {
   if (mine === 'owner') return ['member', 'admin', 'owner'];
   if (mine === 'admin') return ['member', 'admin'];
   return [];
+}
+
+/** Someone who wants to change who does a task. `managerId` is of the task's project. */
+export type Assigner = { userId: string; role: Role; managerId: string | null };
+
+export function canAssignAnyone({ userId, role, managerId }: Assigner): boolean {
+  return can(role, 'tasks.assign') || managerId === userId;
+}
+
+/** Everyone else may only take a task that nobody has, or give up their own. */
+export function canChangeAssignee(who: Assigner, from: string | null, to: string | null): boolean {
+  if (canAssignAnyone(who)) return true;
+  const takesIt = from === null && to === who.userId;
+  const givesItUp = from === who.userId && to === null;
+  return takesIt || givesItUp;
 }

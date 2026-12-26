@@ -1,16 +1,16 @@
 import { TrashIcon, XIcon } from '@phosphor-icons/react';
 import { Dialog as Radix } from 'radix-ui';
 import { useState } from 'react';
-import type { Task } from '@driftline/shared';
-import { useMembers, useTasks } from '../../lib/queries';
+import { canAssignAnyone, canChangeAssignee, type Task } from '@driftline/shared';
+import { useCurrentUser, useMembers, useTasks } from '../../lib/queries';
 import { useReturnFocus } from '../../lib/return-focus';
 import { useProject, useWorkspace } from '../../lib/shell';
 import { blockersOf, useTaskActions } from '../../lib/tasks';
 import { useIsPhone } from '../../lib/use-is-phone';
+import { PersonMenu } from '../PersonMenu';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { FormError, LoadError } from '../ui/Messages';
-import { AssigneeMenu } from './AssigneeMenu';
 import { Comments } from './Comments';
 import { EditableDay } from './EditableDay';
 import { EditableText } from './EditableText';
@@ -81,7 +81,11 @@ export function TaskPanel({ number, onClose }: Props) {
 }
 
 function Details({ task, allTasks }: { task: Task; allTasks: Task[] }) {
-  const members = useMembers(useWorkspace().id).data ?? [];
+  const workspace = useWorkspace();
+  const { managerId } = useProject();
+  const members = useMembers(workspace.id).data ?? [];
+  const manager = members.find((member) => member.userId === managerId);
+  const me = { userId: useCurrentUser().data?.id ?? '', role: workspace.role, managerId };
   const actions = useTaskActions();
   const blockers = blockersOf(task, allTasks);
   // An error is shown below the header. Nothing else has to happen with it.
@@ -106,12 +110,21 @@ function Details({ task, allTasks }: { task: Task; allTasks: Task[] }) {
           status={task.status}
           onChange={(status) => actions.move(task, { status, afterId: null })}
         />
-        <AssigneeMenu
+        <PersonMenu
+          label="Assigned to"
           members={members}
-          assigneeId={task.assigneeId}
+          personId={task.assigneeId}
+          isAllowed={(userId) => canChangeAssignee(me, task.assigneeId, userId)}
           onChange={(assigneeId) => save(task, { assigneeId })}
         />
       </div>
+      {!canAssignAnyone(me) && (
+        <p className="-mt-3 text-[13px] text-pretty text-muted">
+          {manager
+            ? `${manager.name} is the project manager and can assign this to others.`
+            : 'Owners and admins can assign this to others.'}
+        </p>
+      )}
       {task.status === 'done' && blockers.length > 0 && (
         <p className="-mt-3 text-[13px] text-pretty text-muted">
           This is done, although {blockers.map(({ number }) => `#${number}`).join(', ')} is not

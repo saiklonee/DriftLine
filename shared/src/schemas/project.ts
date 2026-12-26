@@ -15,6 +15,8 @@ export const projectSchema = z.object({
   slug: z.string(),
   image: z.string().nullable(),
   dueOn: z.string().nullable(),
+  /** The project manager, who assigns its tasks. Null if there is none. */
+  managerId: z.string().nullable(),
   taskCount: z.int(),
   doneCount: z.int(),
   /** When someone else last wrote in the chat. Null if nobody has. */
@@ -27,8 +29,10 @@ export const projectListSchema = z.array(projectSchema);
 export const newProjectSchema = z.object({ name: nameSchema, dueOn: daySchema.nullable() });
 export type NewProject = z.infer<typeof newProjectSchema>;
 
-// An update has only the changed fields. A null date removes it.
-export const projectChangeSchema = newProjectSchema.partial();
+// An update has only the changed fields. Null removes the date or the manager.
+export const projectChangeSchema = newProjectSchema
+  .extend({ managerId: z.string().nullable() })
+  .partial();
 export type ProjectChange = z.infer<typeof projectChangeSchema>;
 
 // Null removes the picture.

@@ -154,28 +154,7 @@ function describe(entry: AuditEntry): ReactNode {
         </>
       );
     case 'project.changed':
-      return (
-        <>
-          {after?.name !== undefined && (
-            <>
-              renamed the project from <Strong>{before?.name}</Strong> to{' '}
-              <Strong>{after.name}</Strong>
-              {after.dueOn !== undefined && ' and '}
-            </>
-          )}
-          {after?.dueOn === null && (
-            <>
-              removed the due date of <Strong>{projectName}</Strong>
-            </>
-          )}
-          {typeof after?.dueOn === 'string' && (
-            <>
-              set the due date of <Strong>{projectName}</Strong> to{' '}
-              <Strong>{formatDay(after.dueOn)}</Strong>
-            </>
-          )}
-        </>
-      );
+      return projectChange(projectName, before, after);
     case 'project.image_changed':
       return (
         <>
@@ -243,6 +222,43 @@ function describe(entry: AuditEntry): ReactNode {
         </>
       );
   }
+}
+
+/** One sentence part for every field that changed. */
+function projectChange(
+  projectName: string | null,
+  before: AuditEntry['before'],
+  after: AuditEntry['after'],
+): ReactNode {
+  const project = <Strong>{projectName}</Strong>;
+  const parts: ReactNode[] = [];
+  if (after?.name !== undefined) {
+    parts.push(
+      <>
+        renamed the project from <Strong>{before?.name}</Strong> to <Strong>{after.name}</Strong>
+      </>,
+    );
+  }
+  if (after?.dueOn !== undefined) parts.push(dayChange('due', project, after.dueOn));
+  if (after?.managerId !== undefined) {
+    parts.push(
+      after.manager ? (
+        <>
+          made <Strong>{after.manager}</Strong> the project manager of {project}
+        </>
+      ) : (
+        <>
+          removed <Strong>{before?.manager}</Strong> as project manager of {project}
+        </>
+      ),
+    );
+  }
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && ' and '}
+      {part}
+    </Fragment>
+  ));
 }
 
 /** One sentence part for every field that changed. After the first, the task is "it". */

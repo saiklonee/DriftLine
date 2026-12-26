@@ -4,7 +4,7 @@ import { writeAudit } from '../../audit.js';
 import { messages, projects, tasks } from '../../db/schema.js';
 import { withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
-import { lockWorkspace, requirePermission, type Actor } from '../access.js';
+import { lockWorkspace, nameOfMember, requirePermission, type Actor } from '../access.js';
 import { slugsToTry } from '../slug.js';
 
 const projectFields = {
@@ -13,6 +13,7 @@ const projectFields = {
   slug: projects.slug,
   image: projects.image,
   dueOn: projects.dueOn,
+  managerId: projects.managerId,
 };
 
 export async function listProjects(userId: string, workspaceId: string): Promise<Project[]> {
@@ -93,7 +94,7 @@ export async function createProject(
   });
 }
 
-/** Changes the name, the due date, or both. The address stays the same. */
+/** Changes the name, the due date or the manager. The address stays the same. */
 export async function changeProject(
   actor: Actor,
   workspaceId: string,
@@ -108,6 +109,7 @@ export async function changeProject(
     // Only what is really different, so the history has no empty entries.
     const before: ProjectChange = {};
     const after: ProjectChange = {};
+    const managerName: { before?: string | null; after?: string | null } = {};
     if (change.name !== undefined && change.name !== project.name) {
       before.name = project.name;
       after.name = change.name;
@@ -115,6 +117,12 @@ export async function changeProject(
     if (change.dueOn !== undefined && change.dueOn !== project.dueOn) {
       before.dueOn = project.dueOn;
       after.dueOn = change.dueOn;
+    }
+    if (change.managerId !== undefined && change.managerId !== project.managerId) {
+      before.managerId = project.managerId;
+      after.managerId = change.managerId;
+      managerName.before = await nameOfMember(tx, workspaceId, project.managerId);
+      managerName.after = await nameOfMember(tx, workspaceId, change.managerId);
     }
     if (Object.keys(after).length === 0) return;
 
@@ -127,8 +135,9 @@ export async function changeProject(
       action: 'project.changed',
       entityType: 'project',
       entityId: projectId,
-      before,
-      after,
+      // Without a new manager the name is undefined, and JSON leaves that out.
+      before: { ...before, manager: managerName.before },
+      after: { ...after, manager: managerName.after },
     });
   });
 }
