@@ -105,7 +105,7 @@ Those with `…` start with `/api/workspaces/:id`.
 - [x] The isolation tests and the SQL proof cover the three new tables.
 - [x] Fake, old and repeated calls from GitHub change nothing.
 - [ ] Tried once with the real GitHub, Brevo and Groq.
-- [ ] Live.
+- [x] Live.
 
 ## Interview questions after this stage
 1. How do you know that a webhook call really comes from GitHub, and why compare the raw bytes?

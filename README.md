@@ -7,8 +7,8 @@ Someone writes in the chat: "The payment keys are late, I need 3 more days." A c
 shows which tasks this moves, and that the shop opens three days later. One click changes the dates. Nothing
 changes without that click, and the audit log remembers where it came from.
 
-**Status:** all 8 stages are built. [The live site](https://web-hcj2.vercel.app) may be a few steps behind:
-the end of each stage document says what is live and what is still open. After signing up, press
+**Status:** all 8 stages are built. They are on [the live site](https://web-hcj2.vercel.app).
+The end of each stage document says what is still open. After signing up, press
 **Try an example** to get a filled workspace.
 
 | Stage | What it added |

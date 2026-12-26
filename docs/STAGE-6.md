@@ -54,6 +54,10 @@ the search, it costs nothing and needs no key. That is also why search works wit
   thread everybody else had to wait: while one long document was read, other requests took 802 ms in the middle
   and 1,504 ms at worst. With its own thread it is 10 ms and 42 ms.
 - If it cannot be loaded, the search uses only words, and says nothing wrong.
+- **The first time live, it could not be loaded.** Vercel puts our code one folder higher than here
+  (`api/search`, not `api/dist/search`), so the path to the model was wrong. It also left out one file of
+  `onnxruntime-web`, because no import named it. The fixes are in `api/src/search/model-files.ts` and
+  `worker.mjs`. To check it before a push, I ran the search from the package that `vercel build` makes.
 
 ### The list that is searched
 `search_items` has one row for each title and each piece of about 1,000 characters of a task, message, comment,

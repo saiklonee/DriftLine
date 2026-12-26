@@ -97,7 +97,7 @@ offers to load the page again.
 - [x] Every kind of change from the AI is found in the audit log.
 - [x] The README has the architecture, the tradeoffs, the failure cases and the measured numbers.
 - [ ] The AI is measured with the 100 labelled messages.
-- [ ] Live.
+- [x] Live.
 
 ## Interview questions after this stage
 1. The server dies while the AI is thinking. Why is nothing lost, although there is no job queue?
