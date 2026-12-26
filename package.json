@@ -14,8 +14,9 @@
     "postinstall": "npm run build -w shared",
     "dev": "concurrently -n shared,api,web \"npm run dev -w shared\" \"npm run dev -w api\" \"npm run dev -w web\"",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "npm run build -w shared && npm run typecheck -w api -w web",
+    "typecheck": "npm run build -w shared && npm run typecheck -w api -w web && tsc -p e2e",
     "test": "npm run build -w shared && vitest run",
+    "test:e2e": "playwright test -c e2e",
     "build": "npm run build -w shared && npm run build -w api -w web",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "db:migrate": "npm run db:migrate -w api",
@@ -24,6 +25,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
