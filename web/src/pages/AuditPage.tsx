@@ -246,6 +246,9 @@ function taskChange(
   if (after?.description !== undefined) parts.push((it) => <>changed the description of {it}</>);
   if (after?.startOn !== undefined) parts.push((it) => dayChange('start', it, after.startOn));
   if (after?.dueOn !== undefined) parts.push((it) => dayChange('due', it, after.dueOn));
+  if (after?.expectedOn !== undefined) {
+    parts.push((it) => dayChange('expected finish', it, after.expectedOn));
+  }
   if (after?.assigneeId !== undefined) {
     parts.push((it) =>
       after.assignee ? (

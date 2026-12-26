@@ -1,12 +1,11 @@
-import { PaperPlaneRightIcon } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { can, type Member, type Message } from '@driftline/shared';
+import { useEffect } from 'react';
+import { can, findMentioned, type Member, type Message } from '@driftline/shared';
+import { Composer } from '../components/chat/Composer';
 import { Said, SaidText } from '../components/chat/Said';
 import { SaidMenu } from '../components/chat/SaidMenu';
 import { Button } from '../components/ui/Button';
 import { FormError, LoadError } from '../components/ui/Messages';
-import { isSendKey, TextArea } from '../components/ui/TextArea';
 import { deleteMessage } from '../lib/api';
 import { markRead, useSendMessage, type Unsent } from '../lib/chat';
 import { queryKeys, useCurrentUser, useMembers, useMessages } from '../lib/queries';
@@ -80,6 +79,7 @@ export function ChatPage() {
                 key={message.id}
                 message={message}
                 member={memberOf(message.authorId)}
+                myId={me?.id}
                 startsDay={!isSameDay(all[index - 1]?.createdAt, message.createdAt)}
                 mayDelete={
                   message.authorId === me?.id || can(workspace.role, 'discussion.moderate')
@@ -93,6 +93,7 @@ export function ChatPage() {
                 message={message}
                 name={me?.name ?? 'You'}
                 member={memberOf(me?.id ?? '')}
+                mentions={findMentioned(message.body, members)}
                 onSendAgain={() => sendAgain(message)}
                 onForget={() => forget(message.id)}
               />
@@ -105,57 +106,19 @@ export function ChatPage() {
           <FormError error={remove.error} onClose={remove.reset} />
         </div>
       )}
-      <Composer projectName={project.name} onSend={send} />
-    </div>
-  );
-}
-
-function Composer({ projectName, onSend }: { projectName: string; onSend: (body: string) => void }) {
-  const [body, setBody] = useState('');
-
-  function submit() {
-    if (body.trim() === '') return;
-    onSend(body);
-    setBody('');
-  }
-
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault();
-        submit();
-      }}
-      className="flex shrink-0 items-end gap-2 pt-2"
-    >
-      <TextArea
-        label={`Message in ${projectName}`}
-        placeholder="Write a message"
-        value={body}
-        onChange={(event) => setBody(event.target.value)}
-        onKeyDown={(event) => {
-          if (!isSendKey(event)) return;
-          event.preventDefault();
-          submit();
-        }}
-        maxLength={2000}
-        className="max-h-40 min-h-10"
+      <Composer
+        projectName={project.name}
+        people={members.filter((member) => member.userId !== me?.id)}
+        onSend={send}
       />
-      <Button
-        type="submit"
-        size="icon"
-        disabled={body.trim() === ''}
-        aria-label="Send"
-        className="size-10"
-      >
-        <PaperPlaneRightIcon size={18} weight="fill" aria-hidden />
-      </Button>
-    </form>
+    </div>
   );
 }
 
 type ItemProps = {
   message: Message;
   member?: Member;
+  myId?: string;
   startsDay: boolean;
   mayDelete: boolean;
   onDelete: () => void;
@@ -163,7 +126,7 @@ type ItemProps = {
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' });
 
-function MessageItem({ message, member, startsDay, mayDelete, onDelete }: ItemProps) {
+function MessageItem({ message, member, myId, startsDay, mayDelete, onDelete }: ItemProps) {
   return (
     <li>
       {startsDay && (
@@ -181,7 +144,9 @@ function MessageItem({ message, member, startsDay, mayDelete, onDelete }: ItemPr
           )
         }
       >
-        <SaidText>{message.body}</SaidText>
+        <SaidText mentions={message.mentions} myId={myId}>
+          {message.body}
+        </SaidText>
       </Said>
     </li>
   );
@@ -191,11 +156,12 @@ type UnsentProps = {
   message: Unsent;
   name: string;
   member?: Member;
+  mentions: Member[];
   onSendAgain: () => void;
   onForget: () => void;
 };
 
-function UnsentItem({ message, name, member, onSendAgain, onForget }: UnsentProps) {
+function UnsentItem({ message, name, member, mentions, onSendAgain, onForget }: UnsentProps) {
   return (
     <li>
       <Said
@@ -205,7 +171,7 @@ function UnsentItem({ message, name, member, onSendAgain, onForget }: UnsentProp
         note={message.hasFailed ? undefined : 'Sending…'}
       >
         <div className="opacity-60">
-          <SaidText>{message.body}</SaidText>
+          <SaidText mentions={mentions}>{message.body}</SaidText>
         </div>
         {message.hasFailed && (
           <div role="alert" className="mt-1 flex flex-wrap items-center gap-x-1 text-danger">

@@ -16,6 +16,7 @@ import { Button } from '../components/ui/Button';
 import { FormError, LoadError } from '../components/ui/Messages';
 import { cn } from '../lib/cn';
 import { useMembers, useTasks } from '../lib/queries';
+import { useForecasts } from '../lib/risk';
 import { useProject, useWorkspace } from '../lib/shell';
 import { blockersOf, statuses, statusName, useTaskActions } from '../lib/tasks';
 import { STEP } from '../lib/use-shown';
@@ -45,6 +46,7 @@ function Board({ tasks }: { tasks: Task[] }) {
   const saved = toColumns(tasks, limits);
   const columns = dragged ?? saved;
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
+  const forecasts = useForecasts(tasks);
 
   function drop(id: string) {
     const task = byId.get(id);
@@ -130,6 +132,7 @@ function Board({ tasks }: { tasks: Task[] }) {
             }
             onShowMore={() => setLimits({ ...limits, [status]: limits[status] + STEP })}
             allTasks={tasks}
+            forecasts={forecasts}
             onMove={move}
           />
         ))}
@@ -144,10 +147,19 @@ type ColumnProps = {
   hiddenCount: number;
   onShowMore: () => void;
   allTasks: Task[];
+  forecasts: ReturnType<typeof useForecasts>;
   onMove: ReturnType<typeof useTaskActions>['move'];
 };
 
-function Column({ status, tasks, hiddenCount, onShowMore, allTasks, onMove }: ColumnProps) {
+function Column({
+  status,
+  tasks,
+  hiddenCount,
+  onShowMore,
+  allTasks,
+  forecasts,
+  onMove,
+}: ColumnProps) {
   // The column itself is a target too, or you could not drop on an empty one. A card
   // under the pointer comes first.
   const { ref, isDropTarget } = useDroppable({
@@ -186,6 +198,7 @@ function Column({ status, tasks, hiddenCount, onShowMore, allTasks, onMove }: Co
             column={status}
             index={index}
             blockers={blockersOf(task, allTasks)}
+            forecast={forecasts.get(task.id)}
             assignee={byId.get(task.assigneeId)}
             above={tasks[index - 1]}
             aboveThat={tasks[index - 2]}

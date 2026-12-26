@@ -5,10 +5,9 @@ import type { Task } from '@driftline/shared';
 import { useMembers, useTasks } from '../../lib/queries';
 import { useReturnFocus } from '../../lib/return-focus';
 import { useProject, useWorkspace } from '../../lib/shell';
-import { blockersOf, isLate, useTaskActions } from '../../lib/tasks';
+import { blockersOf, useTaskActions } from '../../lib/tasks';
 import { useIsPhone } from '../../lib/use-is-phone';
 import { Button } from '../ui/Button';
-import { Chip } from '../ui/Chip';
 import { Dialog } from '../ui/Dialog';
 import { FormError, LoadError } from '../ui/Messages';
 import { AssigneeMenu } from './AssigneeMenu';
@@ -16,6 +15,7 @@ import { Comments } from './Comments';
 import { EditableDay } from './EditableDay';
 import { EditableText } from './EditableText';
 import { StatusMenu } from './StatusMenu';
+import { TaskForecast } from './TaskForecast';
 import { WaitsFor } from './WaitsFor';
 
 type Props = {
@@ -53,7 +53,6 @@ export function TaskPanel({ number, onClose }: Props) {
         >
           <div className="sticky top-0 z-10 flex h-13 shrink-0 items-center gap-2 border-b border-line bg-float pr-2 pl-5">
             <Radix.Title className="text-[13px] text-muted">Task #{number}</Radix.Title>
-            {task && isLate(task) && <Chip tone="late">Late</Chip>}
             <span className="flex-1" />
             {task && <DeleteTask task={task} onDeleted={onClose} />}
             <Button look="ghost" size="icon" onClick={onClose} aria-label="Close">
@@ -127,6 +126,13 @@ function Details({ task, allTasks }: { task: Task; allTasks: Task[] }) {
         />
         <EditableDay label="Due date" saved={task.dueOn} onSave={(dueOn) => save(task, { dueOn })} />
       </div>
+      {task.status !== 'done' && (
+        <TaskForecast
+          task={task}
+          allTasks={allTasks}
+          onSave={(expectedOn) => save(task, { expectedOn })}
+        />
+      )}
       <div>
         <h3 className="mb-1.5 font-medium">Description</h3>
         <EditableText

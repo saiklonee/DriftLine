@@ -7,9 +7,11 @@ import {
   invitePreviewSchema,
   inviteTokenSchema,
   memberListSchema,
+  mentionListSchema,
   messagePageSchema,
   projectListSchema,
   projectSchema,
+  riskSchema,
   taskListSchema,
   taskSchema,
   workspaceListSchema,
@@ -21,6 +23,7 @@ import {
   type Invite,
   type InvitePreview,
   type Member,
+  type Mention,
   type MessagePage,
   type NewInvite,
   type NewMessage,
@@ -29,6 +32,7 @@ import {
   type Profile,
   type Project,
   type ProjectChange,
+  type Risk,
   type Role,
   type Task,
   type TaskChange,
@@ -238,6 +242,11 @@ export async function getMessages(
   return messagePageSchema.parse(await request('GET', path));
 }
 
+/** The last messages that mention you, in all projects. */
+export async function getMentions(workspaceId: string): Promise<Mention[]> {
+  return mentionListSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/mentions`));
+}
+
 /** Safe to repeat: the API adds a message with the same id only once. */
 export async function sendMessage(workspaceId: string, projectId: string, message: NewMessage) {
   await request('POST', `/api/workspaces/${workspaceId}/projects/${projectId}/messages`, message);
@@ -245,6 +254,11 @@ export async function sendMessage(workspaceId: string, projectId: string, messag
 
 export async function deleteMessage(workspaceId: string, messageId: string) {
   await request('DELETE', `/api/workspaces/${workspaceId}/messages/${messageId}`);
+}
+
+/** How all projects are doing on this day, and which of your tasks need attention. */
+export async function getRisk(workspaceId: string, today: string): Promise<Risk> {
+  return riskSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/risk?today=${today}`));
 }
 
 export async function getAuditPage(workspaceId: string, before?: string): Promise<AuditPage> {

@@ -6,13 +6,14 @@ import { ProjectTile } from '../components/ProjectTile';
 import { WorkspaceBar } from '../components/WorkspaceBar';
 import { Button } from '../components/ui/Button';
 import { LoadError } from '../components/ui/Messages';
-import { useProjects } from '../lib/queries';
+import { useProjects, useRisk } from '../lib/queries';
 import { useWorkspace } from '../lib/shell';
 
 /** The home of a workspace: its projects. */
 export function ProjectsPage() {
   const workspace = useWorkspace();
   const projects = useProjects(workspace.id);
+  const risks = useRisk(workspace.id).data?.projects;
   const [isCreating, setIsCreating] = useState(false);
   const mayCreate = can(workspace.role, 'projects.manage');
   const hasProjects = projects.data !== undefined && projects.data.length > 0;
@@ -43,7 +44,11 @@ export function ProjectsPage() {
           <ul className={gridStyle}>
             {projects.data.map((project) => (
               <li key={project.id}>
-                <ProjectTile project={project} address={`/w/${workspace.slug}/p/${project.slug}`} />
+                <ProjectTile
+                  project={project}
+                  address={`/w/${workspace.slug}/p/${project.slug}`}
+                  daysLate={risks?.find((risk) => risk.projectId === project.id)?.daysLate ?? 0}
+                />
               </li>
             ))}
           </ul>

@@ -2,7 +2,7 @@ import { useSortable } from '@dnd-kit/react/sortable';
 import { ArrowDownIcon, ArrowUpIcon, DotsThreeIcon } from '@phosphor-icons/react';
 import { DropdownMenu } from 'radix-ui';
 import { Link } from 'react-router';
-import type { Member, Task, TaskMove, TaskStatus } from '@driftline/shared';
+import type { Forecast, Member, Task, TaskMove, TaskStatus } from '@driftline/shared';
 import { cn } from '../../lib/cn';
 import { menuItemStyle, menuStyle } from '../../lib/menu-style';
 import { statuses, statusName } from '../../lib/tasks';
@@ -15,6 +15,7 @@ type Props = {
   column: TaskStatus;
   index: number;
   blockers: Task[];
+  forecast?: Forecast;
   assignee?: Member;
   /** Its neighbours, for "Move up" and "Move down". */
   above?: Task;
@@ -28,6 +29,7 @@ export function TaskCard({
   column,
   index,
   blockers,
+  forecast,
   assignee,
   above,
   aboveThat,
@@ -110,7 +112,9 @@ export function TaskCard({
       </div>
       <div className="flex min-h-5 items-center justify-between gap-2 pr-1">
         <span className="text-xs text-muted tabular-nums">#{task.number}</span>
-        {hasFacts && <TaskFacts task={task} blockers={blockers} assignee={assignee} />}
+        {hasFacts && (
+          <TaskFacts task={task} blockers={blockers} forecast={forecast} assignee={assignee} />
+        )}
       </div>
     </li>
   );

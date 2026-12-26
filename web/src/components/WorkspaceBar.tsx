@@ -5,6 +5,7 @@ import type { Member } from '@driftline/shared';
 import { useLive } from '../lib/live';
 import { useMembers, useProjects } from '../lib/queries';
 import { useWorkspace } from '../lib/shell';
+import { Notices } from './Notices';
 import { PersonHere } from './PersonHere';
 import { TopBar, type Step } from './TopBar';
 import { Spinner } from './ui/Spinner';
@@ -25,7 +26,7 @@ export function WorkspaceBar({ path = [] }: { path?: Step[] }) {
 
   return (
     <TopBar path={[{ name: workspace.name, to: `/w/${workspace.slug}` }, ...path]}>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 md:-mr-2 md:gap-3">
         <p role="status" className="text-[13px] text-muted">
           {isReconnecting && (
             <span className="flex animate-fade items-center gap-1.5">
@@ -57,6 +58,7 @@ export function WorkspaceBar({ path = [] }: { path?: Step[] }) {
             </Link>
           </WhoIsHere>
         )}
+        <Notices />
       </div>
     </TopBar>
   );

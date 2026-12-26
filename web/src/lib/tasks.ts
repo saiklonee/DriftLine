@@ -1,7 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Task, TaskChange, TaskMove, TaskStatus } from '@driftline/shared';
 import { addDependency, changeTask, createTask, deleteTask, moveTask, removeDependency } from './api';
-import { today } from './days';
 import { queryKeys } from './queries';
 import { useProject, useWorkspace } from './shell';
 
@@ -12,11 +11,6 @@ export const statusName: Record<TaskStatus, string> = {
 };
 /** From left to right on the board, and from top to bottom in the list. */
 export const statuses: TaskStatus[] = ['todo', 'in_progress', 'done'];
-
-/** Open, and its due date has passed. The only thing that is allowed to be amber. */
-export function isLate({ status, dueOn }: Pick<Task, 'status' | 'dueOn'>) {
-  return status !== 'done' && dueOn !== null && dueOn < today();
-}
 
 /** The unfinished tasks that this one waits for. */
 export function blockersOf(task: Task, tasks: Task[]) {
@@ -59,6 +53,7 @@ export function useTaskActions() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey }),
       queryClient.invalidateQueries({ queryKey: queryKeys.projects(workspace.id) }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.risk(workspace.id) }),
     ]);
   }
   const options = { mutationKey, onSettled: refresh };

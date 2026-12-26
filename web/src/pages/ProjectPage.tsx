@@ -6,20 +6,24 @@ import { ProjectTabs } from '../components/ProjectTabs';
 import { WorkspaceBar } from '../components/WorkspaceBar';
 import { TaskPanel } from '../components/tasks/TaskPanel';
 import { buttonStyle } from '../components/ui/Button';
+import { Chip } from '../components/ui/Chip';
 import { hasUnread } from '../lib/chat';
 import { cn } from '../lib/cn';
 import { formatDay } from '../lib/days';
+import { useRisk } from '../lib/queries';
+import { lateText } from '../lib/risk';
 import { useProject, useWorkspace } from '../lib/shell';
 
-/** The top of a project. Below it is the list, the board or the chat. */
+/** The top of a project. Below it is the list, the board, its health or the chat. */
 export function ProjectPage() {
   const context = useOutletContext();
   const workspace = useWorkspace();
   const project = useProject();
   const address = `/w/${workspace.slug}/p/${project.slug}`;
-  // The list grows and the page scrolls. The board and the chat fill the screen, and
-  // scroll inside.
-  const fillsScreen = useLocation().pathname !== address;
+  // The list and the health page grow, and the page scrolls. The board and the chat fill
+  // the screen, and scroll inside.
+  const fillsScreen = /\/(board|chat)$/.test(useLocation().pathname);
+  const risk = useRisk(workspace.id).data?.projects.find((item) => item.projectId === project.id);
 
   const [search, setSearch] = useSearchParams();
   const taskNumber = Number(search.get('task')) || null;
@@ -50,6 +54,11 @@ export function ProjectPage() {
                   <span>
                     {project.doneCount} of {project.taskCount} done
                   </span>
+                )}
+                {risk && risk.daysLate > 0 && (
+                  <Link to={`${address}/health`} className="rounded-lg hover:brightness-110">
+                    <Chip tone="late">{lateText(risk.daysLate)}</Chip>
+                  </Link>
                 )}
               </p>
             </div>

@@ -13,12 +13,15 @@ import {
   getCurrentUser,
   getInvites,
   getMembers,
+  getMentions,
   getMessages,
   getProjects,
+  getRisk,
   getTasks,
   getWorkspaces,
   searchTasks,
 } from './api';
+import { useToday } from './use-today';
 
 // TanStack Query keeps answers from the API in memory, under these names.
 export const queryKeys = {
@@ -43,6 +46,8 @@ export const queryKeys = {
     'messages',
     projectId,
   ],
+  mentions: (workspaceId: string) => ['workspaces', workspaceId, 'mentions'],
+  risk: (workspaceId: string) => ['workspaces', workspaceId, 'risk'],
   audit: (workspaceId: string) => ['workspaces', workspaceId, 'audit'],
 };
 
@@ -108,6 +113,16 @@ export function useTasks(workspaceId: string, projectId: string) {
   });
 }
 
+/** How all projects are doing. A new day is a new question, so it is part of the name. */
+export function useRisk(workspaceId: string) {
+  const today = useToday();
+  return useQuery({
+    queryKey: [...queryKeys.risk(workspaceId), today],
+    queryFn: () => getRisk(workspaceId, today),
+    placeholderData: keepPreviousData,
+  });
+}
+
 export function useFoundTasks(workspaceId: string, text: string) {
   return useQuery({
     queryKey: queryKeys.foundTasks(workspaceId, text),
@@ -132,6 +147,13 @@ export function useMessages(workspaceId: string, projectId: string) {
     queryFn: ({ pageParam }) => getMessages(workspaceId, projectId, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
+}
+
+export function useMentions(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.mentions(workspaceId),
+    queryFn: () => getMentions(workspaceId),
   });
 }
 

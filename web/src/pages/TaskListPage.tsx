@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
-import type { Member, Task, TaskStatus } from '@driftline/shared';
+import type { Forecast, Member, Task, TaskStatus } from '@driftline/shared';
 import { AddTask } from '../components/tasks/AddTask';
 import { StatusIcon } from '../components/tasks/StatusIcon';
 import { TaskFacts } from '../components/tasks/TaskFacts';
@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button';
 import { FormError, LoadError } from '../components/ui/Messages';
 import { cn } from '../lib/cn';
 import { useMembers, useTasks } from '../lib/queries';
+import { useForecasts } from '../lib/risk';
 import { useProject, useWorkspace } from '../lib/shell';
 import { blockersOf, statuses, statusName, useTaskActions } from '../lib/tasks';
 import { useShown } from '../lib/use-shown';
@@ -52,6 +53,7 @@ type SectionProps = { status: TaskStatus; allTasks: Task[]; onToggle: (task: Tas
 
 function Section({ status, allTasks, onToggle }: SectionProps) {
   const tasks = allTasks.filter((task) => task.status === status);
+  const forecasts = useForecasts(allTasks);
   const { shown, hiddenCount, showMore } = useShown(tasks);
   const members = useMembers(useWorkspace().id).data;
   const byId = useMemo(
@@ -72,6 +74,7 @@ function Section({ status, allTasks, onToggle }: SectionProps) {
             key={task.id}
             task={task}
             blockers={blockersOf(task, allTasks)}
+            forecast={forecasts.get(task.id)}
             assignee={byId.get(task.assigneeId ?? '')}
             onToggle={() => onToggle(task)}
           />
@@ -86,9 +89,15 @@ function Section({ status, allTasks, onToggle }: SectionProps) {
   );
 }
 
-type RowProps = { task: Task; blockers: Task[]; assignee?: Member; onToggle: () => void };
+type RowProps = {
+  task: Task;
+  blockers: Task[];
+  forecast?: Forecast;
+  assignee?: Member;
+  onToggle: () => void;
+};
 
-function Row({ task, blockers, assignee, onToggle }: RowProps) {
+function Row({ task, blockers, forecast, assignee, onToggle }: RowProps) {
   const isDone = task.status === 'done';
   return (
     <li className="group relative flex min-h-12 items-center gap-1 transition-colors hover:bg-hover">
@@ -114,7 +123,7 @@ function Row({ task, blockers, assignee, onToggle }: RowProps) {
             {task.title}
           </Link>
         </span>
-        <TaskFacts task={task} blockers={blockers} assignee={assignee} />
+        <TaskFacts task={task} blockers={blockers} forecast={forecast} assignee={assignee} />
       </div>
     </li>
   );

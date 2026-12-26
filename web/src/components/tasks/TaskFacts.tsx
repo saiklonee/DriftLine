@@ -1,7 +1,7 @@
 import { CalendarBlankIcon, ChatCircleIcon, HourglassMediumIcon } from '@phosphor-icons/react';
-import type { Member, Task } from '@driftline/shared';
+import type { Forecast, Member, Task } from '@driftline/shared';
 import { formatDay, formatShortDay } from '../../lib/days';
-import { isLate } from '../../lib/tasks';
+import { lateText } from '../../lib/risk';
 import { Avatar } from '../Avatar';
 import { Chip } from '../ui/Chip';
 
@@ -9,11 +9,13 @@ type Props = {
   task: Task;
   /** The unfinished tasks it waits for. */
   blockers: Task[];
+  /** Missing when the task is done. */
+  forecast?: Forecast;
   assignee?: Member;
 };
 
 /** The small signs on a task in the list and on the board. Nothing to say, no sign. */
-export function TaskFacts({ task, blockers, assignee }: Props) {
+export function TaskFacts({ task, blockers, forecast, assignee }: Props) {
   return (
     <span className="flex shrink-0 items-center gap-2 text-[13px] text-muted">
       {blockers.length > 0 && (
@@ -34,7 +36,7 @@ export function TaskFacts({ task, blockers, assignee }: Props) {
           <span className="sr-only">{task.commentCount === 1 ? ' comment' : ' comments'}</span>
         </span>
       )}
-      {task.dueOn && <DueDay task={task} dueOn={task.dueOn} />}
+      {task.dueOn && <DueDay dueOn={task.dueOn} daysLate={forecast?.daysLate ?? 0} />}
       {assignee && (
         <span title={assignee.name}>
           <Avatar name={assignee.name} image={assignee.image} className="size-6 text-[9px]" />
@@ -45,14 +47,21 @@ export function TaskFacts({ task, blockers, assignee }: Props) {
   );
 }
 
-function DueDay({ task, dueOn }: { task: Task; dueOn: string }) {
-  if (isLate(task)) {
+/** The planned day. When the forecast says otherwise, also by how many working days. */
+function DueDay({ dueOn, daysLate }: { dueOn: string; daysLate: number }) {
+  if (daysLate > 0) {
     return (
-      <Chip tone="late">
-        <CalendarBlankIcon size={13} aria-hidden />
-        <span className="sr-only">Late, was due </span>
-        {formatShortDay(dueOn)}
-      </Chip>
+      <span title={`Due ${formatDay(dueOn)}, will be ${lateText(daysLate)}`}>
+        <Chip tone="late">
+          <CalendarBlankIcon size={13} aria-hidden />
+          <span className="sr-only">Due </span>
+          {formatShortDay(dueOn)}
+          <span aria-hidden className="font-semibold">
+            +{daysLate}d
+          </span>
+          <span className="sr-only">, will be {lateText(daysLate)}</span>
+        </Chip>
+      </span>
     );
   }
   return (

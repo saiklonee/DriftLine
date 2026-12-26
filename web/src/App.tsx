@@ -6,6 +6,7 @@ import { WorkspaceLayout } from './components/WorkspaceLayout';
 import { AuditPage } from './pages/AuditPage';
 import { BoardPage } from './pages/BoardPage';
 import { ChatPage } from './pages/ChatPage';
+import { HealthPage } from './pages/HealthPage';
 import { InvitePage } from './pages/InvitePage';
 import { LoginPage } from './pages/LoginPage';
 import { MembersPage } from './pages/MembersPage';
@@ -34,6 +35,7 @@ export function App() {
             <Route element={<ProjectPage />}>
               <Route index element={<TaskListPage />} />
               <Route path="board" element={<BoardPage />} />
+              <Route path="health" element={<HealthPage />} />
               <Route path="chat" element={<ChatPage />} />
             </Route>
             <Route path="settings" element={<ProjectSettingsPage />} />

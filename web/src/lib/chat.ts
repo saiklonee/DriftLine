@@ -2,6 +2,7 @@ import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-q
 import type { NewMessage } from '@driftline/shared';
 import { ApiError, sendMessage } from './api';
 import { queryKeys } from './queries';
+import { remember } from './remember';
 import { useProject, useWorkspace } from './shell';
 
 export type Unsent = NewMessage & { at: Date; hasFailed: boolean };
@@ -55,10 +56,10 @@ export function useSendMessage() {
 }
 
 // What you have read is remembered in this browser only.
-const readKey = (projectId: string) => `driftline-read-${projectId}`;
+export const readKey = (projectId: string) => `driftline-read-${projectId}`;
 
 export function markRead(projectId: string, lastMessageAt: Date) {
-  localStorage.setItem(readKey(projectId), lastMessageAt.toISOString());
+  remember(readKey(projectId), lastMessageAt.toISOString());
 }
 
 export function hasUnread(projectId: string, lastMessageAt: Date | null) {

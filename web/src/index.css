@@ -32,6 +32,9 @@
   --color-muted: light-dark(#5c5c66, #a2a2ad);
   --color-accent: light-dark(#3551d4, #9aabff);
   --color-late: light-dark(#8f5000, #f5a83c);
+  /* Bars in the timeline. Checked to be far apart for colour-blind people as well. */
+  --color-bar: light-dark(#3551d4, #7088f2);
+  --color-bar-late: light-dark(#c97c14, #d08a24);
   --color-danger: light-dark(#b82c2c, #ff938a);
   --color-violet: light-dark(#6a3fc4, #b79cff);
 

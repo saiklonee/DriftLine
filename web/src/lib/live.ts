@@ -53,7 +53,11 @@ function touchedBy({ action, projectId, taskId }: Change, workspaceId: string): 
       // The list of projects also has the number of tasks and the last message.
       keys.push(queryKeys.projects(workspaceId));
   }
-  if (action.startsWith('message.')) keys.push(queryKeys.messages(workspaceId, projectId!));
+  // Deadlines and delays come from these three. Talking changes none of them.
+  if (/^(project|task|member)\./.test(action)) keys.push(queryKeys.risk(workspaceId));
+  if (action.startsWith('message.')) {
+    keys.push(queryKeys.messages(workspaceId, projectId!), queryKeys.mentions(workspaceId));
+  }
   if (taskId) {
     keys.push(queryKeys.tasks(workspaceId, projectId!), queryKeys.comments(workspaceId, taskId));
   }
