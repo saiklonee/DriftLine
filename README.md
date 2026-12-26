@@ -3,7 +3,7 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stage 1 (Foundation) is done, and Stage 2 (Work) is planned. On
+**Status:** Stage 1 (Foundation) is done, and Stage 2 (Work) has begun. On
 [the live site](https://web-hcj2.vercel.app) you can sign up, create a workspace,
 invite people with a link, change their roles, add a photo and a logo, and read the audit log of every change.
 A browser test plays through that main path on every push.

@@ -1,6 +1,6 @@
 # Stage 2: Work
 
-Status: plan, waiting for approval. No code yet.
+Status: plan approved. Step 1 is built.
 
 ## What you can do at the end
 Open a workspace, create a project with its own picture, add tasks, give them to people
@@ -27,7 +27,7 @@ description, status (todo | in_progress | done), assignee_id, start_on, due_on, 
 A check refuses a due date before the start date.
 
 **task_dependencies**: workspace_id, project_id, task_id, depends_on_id, created_by,
-created_at. Primary key: task_id + depends_on_id. One row means "task_id waits for
+created_at. Primary key: workspace_id + task_id + depends_on_id. One row means "task_id waits for
 depends_on_id". A check refuses a task that waits for itself.
 
 **comments**: id, workspace_id, task_id, author_id, body, created_at, edited_at, deleted_at.
@@ -116,9 +116,9 @@ version. Its docs are read again before step 4.
 
 ## Build steps
 Stop after each one and wait for approval. Each step has its screens.
-1. Tables, links that carry the workspace, RLS, isolation tests
+1. Tables, links that carry the workspace, RLS, isolation tests (done)
 2. Projects: API, workspace home, pictures, sidebar
-3. Tasks: API, list, task panel
+3. Tasks: API, list, task panel, and unassigning a removed member's tasks
 4. Board with drag and drop
 5. Dependencies and comments
 6. Polish and the browser test
@@ -138,7 +138,7 @@ All tables come in step 1, so the live database needs only one update.
 ## Done when
 - [ ] lint, type checks, tests and build pass
 - [ ] a user of workspace A gets 404 on every new route of workspace B
-- [ ] raw SQL cannot link a task, assignee, comment or dependency across workspaces
+- [x] raw SQL cannot link a task, assignee, comment or dependency across workspaces
 - [ ] a cycle is refused, also when two requests arrive at once
 - [ ] removing a member unassigns their tasks and records it
 - [ ] every write has an audit row

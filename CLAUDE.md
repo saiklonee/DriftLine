@@ -10,7 +10,7 @@ Read before working:
 
 ## Current stage
 Stage 2, Work. Do not build anything from a later stage.
-Stage 1 is done. The plan for Stage 2 waits for my OK. Then step 1 is next.
+Stage 1 is done. Stage 2: step 1 is done. Step 2 starts only after my OK.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run
