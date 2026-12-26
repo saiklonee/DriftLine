@@ -2,7 +2,7 @@ import { betterAuth } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { imageSchema, type CurrentUser } from '@driftline/shared';
+import { profileSchema, type CurrentUser, type Profile } from '@driftline/shared';
 import { authDatabase } from './db/withWorkspace.js';
 import { HttpError } from './errors.js';
 
@@ -11,11 +11,11 @@ import { HttpError } from './errors.js';
 const auth = betterAuth({
   database: authDatabase,
   emailAndPassword: { enabled: true },
-  // Better Auth would save any text as a profile photo, so check it ourselves.
+  // Better Auth would save any text as a name or photo, so check them ourselves.
   databaseHooks: {
     user: {
-      create: { before: checkImage },
-      update: { before: checkImage },
+      create: { before: checkProfile },
+      update: { before: checkProfile },
     },
   },
   // Slows down password guessing: five tries a minute from one internet address.
@@ -32,12 +32,12 @@ const auth = betterAuth({
   },
 });
 
-async function checkImage({ image }: { image?: string | null }) {
-  if (!image) return;
-  const result = imageSchema.safeParse(image);
+async function checkProfile(user: Profile) {
+  const result = profileSchema.safeParse(user);
   if (!result.success) {
     throw new APIError('BAD_REQUEST', { message: result.error.issues[0]?.message });
   }
+  return { data: result.data }; // saved instead of what was sent: no spaces around the name
 }
 
 /** Hands every /api/auth/* request (sign up, log in, log out) to Better Auth. */

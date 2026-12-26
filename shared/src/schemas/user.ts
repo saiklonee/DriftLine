@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { imageSchema } from './image.js';
+import { nameSchema } from './name.js';
 
 export const currentUserSchema = z.object({
   id: z.string(),
@@ -7,3 +9,9 @@ export const currentUserSchema = z.object({
   image: z.string().nullable(),
 });
 export type CurrentUser = z.infer<typeof currentUserSchema>;
+
+// What people can change about themselves. An update has only the changed part.
+export const profileSchema = z
+  .object({ name: nameSchema, image: imageSchema.nullable() })
+  .partial();
+export type Profile = z.infer<typeof profileSchema>;

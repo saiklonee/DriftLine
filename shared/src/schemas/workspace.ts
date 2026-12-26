@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { imageSchema } from './image.js';
+import { nameSchema } from './name.js';
 
 export const roleSchema = z.enum(['owner', 'admin', 'member']);
 export type Role = z.infer<typeof roleSchema>;
@@ -18,13 +19,7 @@ export type Workspace = z.infer<typeof workspaceSchema>;
 export const workspaceListSchema = z.array(workspaceSchema);
 
 // The body for both "create" and "rename".
-export const workspaceNameSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, 'Enter a name.')
-    .max(80, 'Use 80 characters or fewer.'),
-});
+export const workspaceNameSchema = z.object({ name: nameSchema });
 
 // Null removes the logo.
 export const workspaceLogoSchema = z.object({ logo: imageSchema.nullable() });
