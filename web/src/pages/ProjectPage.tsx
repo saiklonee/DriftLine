@@ -1,44 +1,77 @@
 import { CalendarBlankIcon, GearSixIcon } from '@phosphor-icons/react';
-import { Link } from 'react-router';
+import { Link, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router';
 import { can } from '@driftline/shared';
 import { ProjectIcon } from '../components/ProjectIcon';
+import { ProjectTabs } from '../components/ProjectTabs';
 import { WorkspaceBar } from '../components/WorkspaceBar';
+import { TaskPanel } from '../components/tasks/TaskPanel';
 import { buttonStyle } from '../components/ui/Button';
+import { hasUnread } from '../lib/chat';
+import { cn } from '../lib/cn';
 import { formatDay } from '../lib/days';
 import { useProject, useWorkspace } from '../lib/shell';
 
+/** The top of a project. Below it is the list, the board or the chat. */
 export function ProjectPage() {
+  const context = useOutletContext();
   const workspace = useWorkspace();
   const project = useProject();
+  const address = `/w/${workspace.slug}/p/${project.slug}`;
+  // The list grows and the page scrolls. The board and the chat fill the screen, and
+  // scroll inside.
+  const fillsScreen = useLocation().pathname !== address;
+
+  const [search, setSearch] = useSearchParams();
+  const taskNumber = Number(search.get('task')) || null;
+
   return (
     <>
       <title>{`${project.name} | Driftline`}</title>
       <WorkspaceBar path={[{ name: project.name }]} />
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 py-8 md:px-10 md:py-10">
-        <div className="flex items-center gap-4">
-          <ProjectIcon project={project} size="large" />
-          <div className="min-w-0 flex-1">
-            <h1 className="heading text-xl wrap-anywhere sm:text-2xl">{project.name}</h1>
-            <p className="mt-1 flex items-center gap-1.5 text-muted">
-              <CalendarBlankIcon size={16} aria-hidden />
-              {project.dueOn ? `Due ${formatDay(project.dueOn)}` : 'No due date'}
-            </p>
+      <div
+        className={cn(
+          'mx-auto flex w-full max-w-6xl flex-1 flex-col px-5 pt-5 md:px-10 md:pt-7',
+          fillsScreen ? 'min-h-0' : 'pb-10',
+        )}
+      >
+        <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-4">
+          <div className="flex min-w-0 flex-1 items-center gap-4 max-sm:basis-full">
+            <ProjectIcon project={project} size="large" />
+            <div className="min-w-0 flex-1">
+              <h1 className="heading line-clamp-2 text-xl wrap-anywhere sm:text-2xl">
+                {project.name}
+              </h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-3 text-muted">
+                <span className="flex items-center gap-1.5">
+                  <CalendarBlankIcon size={16} aria-hidden />
+                  {project.dueOn ? `Due ${formatDay(project.dueOn)}` : 'No due date'}
+                </span>
+                {project.taskCount > 0 && (
+                  <span>
+                    {project.doneCount} of {project.taskCount} done
+                  </span>
+                )}
+              </p>
+            </div>
+            {can(workspace.role, 'projects.manage') && (
+              <Link
+                to={`${address}/settings`}
+                aria-label="Project settings"
+                title="Project settings"
+                className={buttonStyle({ look: 'ghost', size: 'icon' })}
+              >
+                <GearSixIcon size={18} aria-hidden />
+              </Link>
+            )}
           </div>
-          {can(workspace.role, 'projects.manage') && (
-            <Link to="settings" className={buttonStyle({ look: 'quiet' })}>
-              <GearSixIcon size={17} aria-hidden />
-              <span className="max-sm:sr-only">Project settings</span>
-            </Link>
-          )}
+          <ProjectTabs
+            address={address}
+            hasUnread={hasUnread(project.id, project.lastMessageAt)}
+          />
         </div>
-        <div className="m-auto max-w-sm py-16 text-center">
-          <h2 className="heading text-lg">Nothing planned yet</h2>
-          <p className="mt-2 leading-relaxed text-pretty text-muted">
-            Tasks with people and dates will live here. That is the next part of Driftline to be
-            built.
-          </p>
-        </div>
+        <Outlet context={context} />
       </div>
+      <TaskPanel number={taskNumber} onClose={() => setSearch({})} />
     </>
   );
 }

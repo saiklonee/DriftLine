@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { can, type AuditEntry, type Role } from '@driftline/shared';
+import { Fragment, type ReactNode } from 'react';
+import { can, type AuditEntry, type Role, type TaskStatus } from '@driftline/shared';
 import { Avatar } from '../components/Avatar';
 import { roleName } from '../components/RoleChip';
 import { WorkspaceBar } from '../components/WorkspaceBar';
@@ -8,6 +8,7 @@ import { FormError, LoadError } from '../components/ui/Messages';
 import { useAudit, useMembers } from '../lib/queries';
 import { formatDay } from '../lib/days';
 import { useWorkspace } from '../lib/shell';
+import { statusName } from '../lib/tasks';
 
 export function AuditPage() {
   const workspace = useWorkspace();
@@ -87,7 +88,9 @@ function Entry({ entry, photo }: { entry: AuditEntry; photo?: string | null }) {
 }
 
 /** Finishes the sentence that starts with the person's name. */
-function describe({ action, before, after, memberName, projectName }: AuditEntry): ReactNode {
+function describe(entry: AuditEntry): ReactNode {
+  const { action, before, after, memberName, projectName, taskTitle } = entry;
+  const task = <Strong>{taskTitle}</Strong>;
   switch (action) {
     case 'workspace.created':
       return (
@@ -175,7 +178,102 @@ function describe({ action, before, after, memberName, projectName }: AuditEntry
           deleted the project <Strong>{projectName}</Strong>
         </>
       );
+    case 'task.created':
+      return (
+        <>
+          added the task {task} to <Strong>{projectName}</Strong>
+        </>
+      );
+    case 'task.changed':
+      return taskChange(task, after);
+    case 'task.moved':
+      return before?.status === after?.status ? (
+        <>
+          changed the order of {task} in <Strong>{projectName}</Strong>
+        </>
+      ) : (
+        <>
+          moved {task} to <Strong>{statusName[after?.status as TaskStatus]}</Strong>
+        </>
+      );
+    case 'task.deleted':
+      return (
+        <>
+          deleted the task {task} from <Strong>{projectName}</Strong>
+        </>
+      );
+    case 'task.dependency_added':
+      return (
+        <>
+          made {task} wait for <Strong>{after?.title}</Strong>
+        </>
+      );
+    case 'task.dependency_removed':
+      return (
+        <>
+          made {task} stop waiting for <Strong>{before?.title}</Strong>
+        </>
+      );
+    case 'comment.created':
+      return <>commented on {task}</>;
+    case 'comment.edited':
+      return <>edited a comment on {task}</>;
+    case 'comment.deleted':
+      return <>deleted a comment on {task}</>;
+    case 'message.sent':
+      return (
+        <>
+          wrote in the chat of <Strong>{projectName}</Strong>
+        </>
+      );
+    case 'message.deleted':
+      return (
+        <>
+          deleted a message in the chat of <Strong>{projectName}</Strong>
+        </>
+      );
   }
+}
+
+/** One sentence part for every field that changed. After the first, the task is "it". */
+function taskChange(task: ReactNode, after: AuditEntry['after']): ReactNode {
+  const parts: ((task: ReactNode) => ReactNode)[] = [];
+  if (after?.title !== undefined) parts.push((it) => <>changed the title of {it}</>);
+  if (after?.description !== undefined) parts.push((it) => <>changed the description of {it}</>);
+  if (after?.startOn !== undefined) parts.push((it) => dayChange('start', it, after.startOn));
+  if (after?.dueOn !== undefined) parts.push((it) => dayChange('due', it, after.dueOn));
+  if (after?.assigneeId !== undefined) {
+    parts.push((it) =>
+      after.assignee ? (
+        <>
+          assigned {it} to <Strong>{after.assignee}</Strong>
+        </>
+      ) : (
+        <>left {it} without a person</>
+      ),
+    );
+  }
+  return parts.map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && ' and '}
+      {part(index === 0 ? task : 'it')}
+    </Fragment>
+  ));
+}
+
+function dayChange(name: string, task: ReactNode, day: unknown) {
+  if (typeof day !== 'string') {
+    return (
+      <>
+        removed the {name} date of {task}
+      </>
+    );
+  }
+  return (
+    <>
+      set the {name} date of {task} to <Strong>{formatDay(day)}</Strong>
+    </>
+  );
 }
 
 function role(values: AuditEntry['before']) {

@@ -58,7 +58,7 @@ export function SignedInLayout() {
   }
   if (user.isError) return <LoadError error={user.error} onRetry={() => void user.refetch()} />;
   // Remember the page, so logging in brings you back to it.
-  if (!user.data) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user.data) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
 
   const sidebar = (
     <Sidebar

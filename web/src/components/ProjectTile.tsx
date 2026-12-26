@@ -29,7 +29,23 @@ export function ProjectTile({ project, address }: { project: Project; address: s
           <CalendarBlankIcon size={15} aria-hidden />
           {project.dueOn ? `Due ${formatDay(project.dueOn)}` : 'No due date'}
         </span>
+        <Progress done={project.doneCount} total={project.taskCount} />
       </div>
     </Link>
+  );
+}
+
+function Progress({ done, total }: { done: number; total: number }) {
+  if (total === 0) return <span className="mt-2.5 text-[13px] text-muted">No tasks yet</span>;
+  return (
+    <span className="mt-2.5 flex items-center gap-2.5 text-[13px] text-muted">
+      <span aria-hidden className="h-1 flex-1 overflow-hidden rounded-full bg-line">
+        <span
+          className="block h-full origin-left rounded-full bg-accent transition-transform duration-300"
+          style={{ transform: `scaleX(${done / total})` }}
+        />
+      </span>
+      {done} of {total} done
+    </span>
   );
 }

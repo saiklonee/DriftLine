@@ -4,6 +4,8 @@ import { SignedInLayout } from './components/SignedInLayout';
 import { SignedOutLayout } from './components/SignedOutLayout';
 import { WorkspaceLayout } from './components/WorkspaceLayout';
 import { AuditPage } from './pages/AuditPage';
+import { BoardPage } from './pages/BoardPage';
+import { ChatPage } from './pages/ChatPage';
 import { InvitePage } from './pages/InvitePage';
 import { LoginPage } from './pages/LoginPage';
 import { MembersPage } from './pages/MembersPage';
@@ -12,6 +14,7 @@ import { ProjectPage } from './pages/ProjectPage';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { SignUpPage } from './pages/SignUpPage';
+import { TaskListPage } from './pages/TaskListPage';
 import { WorkspaceSettingsPage } from './pages/WorkspaceSettingsPage';
 import { WorkspacesPage } from './pages/WorkspacesPage';
 
@@ -28,7 +31,11 @@ export function App() {
         <Route path="/w/:slug" element={<WorkspaceLayout />}>
           <Route index element={<ProjectsPage />} />
           <Route path="p/:projectSlug" element={<ProjectLayout />}>
-            <Route index element={<ProjectPage />} />
+            <Route element={<ProjectPage />}>
+              <Route index element={<TaskListPage />} />
+              <Route path="board" element={<BoardPage />} />
+              <Route path="chat" element={<ChatPage />} />
+            </Route>
             <Route path="settings" element={<ProjectSettingsPage />} />
           </Route>
           <Route path="members" element={<MembersPage />} />

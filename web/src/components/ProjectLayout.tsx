@@ -1,4 +1,6 @@
+import { useEffect, type ReactNode } from 'react';
 import { Link, Outlet, useOutletContext, useParams } from 'react-router';
+import { useLive } from '../lib/live';
 import { useProjects } from '../lib/queries';
 import { useWorkspace } from '../lib/shell';
 import { WorkspaceBar } from './WorkspaceBar';
@@ -35,7 +37,21 @@ export function ProjectLayout() {
   const project = projects.data.find((item) => item.slug === projectSlug);
   if (!project) return <ProjectNotFound address={`/w/${workspace.slug}`} />;
   // The key starts the forms fresh when you switch to another project.
-  return <Outlet key={project.id} context={{ ...context, project }} />;
+  return (
+    <ShowsProject key={project.id} projectId={project.id}>
+      <Outlet context={{ ...context, project }} />
+    </ShowsProject>
+  );
+}
+
+/** Lets the others in the workspace see which project you are looking at. */
+function ShowsProject({ projectId, children }: { projectId: string; children: ReactNode }) {
+  const { showProject } = useLive();
+  useEffect(() => {
+    showProject(projectId);
+    return () => showProject(null);
+  }, [showProject, projectId]);
+  return children;
 }
 
 function ProjectNotFound({ address }: { address: string }) {

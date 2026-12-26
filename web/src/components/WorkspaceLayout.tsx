@@ -1,6 +1,7 @@
 import { Link, Outlet, useParams } from 'react-router';
 import { useWorkspaces } from '../lib/queries';
 import { useShell } from '../lib/shell';
+import { LiveProvider } from './LiveProvider';
 import { TopBar } from './TopBar';
 import { buttonStyle } from './ui/Button';
 import { LoadError } from './ui/Messages';
@@ -22,7 +23,8 @@ export function WorkspaceLayout() {
       </>
     );
   }
-  if (workspaces.isError) {
+  // An error while refreshing is no reason to hide a workspace we already have.
+  if (!workspaces.data) {
     return (
       <>
         <TopBar />
@@ -34,7 +36,11 @@ export function WorkspaceLayout() {
   const workspace = workspaces.data.find((item) => item.slug === slug);
   if (!workspace) return <WorkspaceNotFound />;
   // The key starts the forms fresh when you switch to another workspace.
-  return <Outlet key={workspace.id} context={{ ...shell, workspace }} />;
+  return (
+    <LiveProvider key={workspace.id} workspace={workspace}>
+      <Outlet context={{ ...shell, workspace }} />
+    </LiveProvider>
+  );
 }
 
 function WorkspaceNotFound() {

@@ -1,25 +1,38 @@
 import {
   auditPageSchema,
+  commentListSchema,
   currentUserSchema,
+  foundTaskListSchema,
   inviteListSchema,
   invitePreviewSchema,
   inviteTokenSchema,
   memberListSchema,
+  messagePageSchema,
   projectListSchema,
   projectSchema,
+  taskListSchema,
+  taskSchema,
   workspaceListSchema,
   workspaceSchema,
   type AuditPage,
+  type Comment,
   type CurrentUser,
+  type FoundTask,
   type Invite,
   type InvitePreview,
   type Member,
+  type MessagePage,
   type NewInvite,
+  type NewMessage,
   type NewProject,
+  type NewTask,
   type Profile,
   type Project,
   type ProjectChange,
   type Role,
+  type Task,
+  type TaskChange,
+  type TaskMove,
   type Workspace,
 } from '@driftline/shared';
 
@@ -153,6 +166,85 @@ export async function changeProjectImage(
 
 export async function deleteProject(workspaceId: string, projectId: string) {
   await request('DELETE', `/api/workspaces/${workspaceId}/projects/${projectId}`);
+}
+
+export async function getTasks(workspaceId: string, projectId: string): Promise<Task[]> {
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/tasks`;
+  return taskListSchema.parse(await request('GET', path));
+}
+
+/** Finds tasks in every project of the workspace. */
+export async function searchTasks(workspaceId: string, text: string): Promise<FoundTask[]> {
+  const path = `/api/workspaces/${workspaceId}/tasks?q=${encodeURIComponent(text)}`;
+  return foundTaskListSchema.parse(await request('GET', path));
+}
+
+export async function createTask(
+  workspaceId: string,
+  projectId: string,
+  task: NewTask,
+): Promise<Task> {
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/tasks`;
+  return taskSchema.parse(await request('POST', path, task));
+}
+
+/** Send only what changes. Null removes a date or the person. */
+export async function changeTask(workspaceId: string, taskId: string, change: TaskChange) {
+  await request('PATCH', `/api/workspaces/${workspaceId}/tasks/${taskId}`, change);
+}
+
+export async function moveTask(workspaceId: string, taskId: string, move: TaskMove) {
+  await request('POST', `/api/workspaces/${workspaceId}/tasks/${taskId}/move`, move);
+}
+
+export async function deleteTask(workspaceId: string, taskId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/tasks/${taskId}`);
+}
+
+export async function addDependency(workspaceId: string, taskId: string, dependsOnId: string) {
+  const path = `/api/workspaces/${workspaceId}/tasks/${taskId}/dependencies`;
+  await request('POST', path, { dependsOnId });
+}
+
+export async function removeDependency(workspaceId: string, taskId: string, dependsOnId: string) {
+  const path = `/api/workspaces/${workspaceId}/tasks/${taskId}/dependencies/${dependsOnId}`;
+  await request('DELETE', path);
+}
+
+export async function getComments(workspaceId: string, taskId: string): Promise<Comment[]> {
+  const path = `/api/workspaces/${workspaceId}/tasks/${taskId}/comments`;
+  return commentListSchema.parse(await request('GET', path));
+}
+
+export async function addComment(workspaceId: string, taskId: string, body: string) {
+  await request('POST', `/api/workspaces/${workspaceId}/tasks/${taskId}/comments`, { body });
+}
+
+export async function editComment(workspaceId: string, commentId: string, body: string) {
+  await request('PATCH', `/api/workspaces/${workspaceId}/comments/${commentId}`, { body });
+}
+
+export async function deleteComment(workspaceId: string, commentId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/comments/${commentId}`);
+}
+
+export async function getMessages(
+  workspaceId: string,
+  projectId: string,
+  before?: string,
+): Promise<MessagePage> {
+  const query = before ? `?before=${before}` : '';
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/messages${query}`;
+  return messagePageSchema.parse(await request('GET', path));
+}
+
+/** Safe to repeat: the API adds a message with the same id only once. */
+export async function sendMessage(workspaceId: string, projectId: string, message: NewMessage) {
+  await request('POST', `/api/workspaces/${workspaceId}/projects/${projectId}/messages`, message);
+}
+
+export async function deleteMessage(workspaceId: string, messageId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/messages/${messageId}`);
 }
 
 export async function getAuditPage(workspaceId: string, before?: string): Promise<AuditPage> {

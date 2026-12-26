@@ -1,0 +1,61 @@
+import { createContext, use } from 'react';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import type { Change, PersonHere } from '@driftline/shared';
+import { queryKeys } from './queries';
+
+export type Live = {
+  /** Who has this workspace open now, you included. */
+  people: PersonHere[];
+  /** The connection has been gone for a few seconds. */
+  isReconnecting: boolean;
+  /** Tells the others which project you are looking at. */
+  showProject: (projectId: string | null) => void;
+};
+
+export const LiveContext = createContext<Live>({
+  people: [],
+  isReconnecting: false,
+  showProject: () => {},
+});
+
+export function useLive() {
+  return use(LiveContext);
+}
+
+/** Loads again what these changes touched. Only what is on the screen is asked for now. */
+export function refreshChanged(queryClient: QueryClient, workspaceId: string, changes: Change[]) {
+  // Ten changes in one project need one request, so collect the names first.
+  const keys = new Map<string, QueryKey>();
+  for (const key of changes.flatMap((change) => touchedBy(change, workspaceId))) {
+    keys.set(key.join('/'), key);
+  }
+  for (const queryKey of keys.values()) {
+    // Everything in a workspace starts with this name. Here only the list is meant.
+    const exact = queryKey.length === queryKeys.workspaces.length;
+    void queryClient.invalidateQueries({ queryKey, exact });
+  }
+}
+
+function touchedBy({ action, projectId, taskId }: Change, workspaceId: string): QueryKey[] {
+  const keys: QueryKey[] = [queryKeys.audit(workspaceId)];
+  switch (action.split('.')[0]) {
+    case 'workspace':
+      keys.push(queryKeys.workspaces);
+      break;
+    case 'member':
+      // Your own role may be the one that changed.
+      keys.push(queryKeys.members(workspaceId), queryKeys.workspaces);
+      break;
+    case 'invite':
+      keys.push(queryKeys.invites(workspaceId));
+      break;
+    default:
+      // The list of projects also has the number of tasks and the last message.
+      keys.push(queryKeys.projects(workspaceId));
+  }
+  if (action.startsWith('message.')) keys.push(queryKeys.messages(workspaceId, projectId!));
+  if (taskId) {
+    keys.push(queryKeys.tasks(workspaceId, projectId!), queryKeys.comments(workspaceId, taskId));
+  }
+  return keys;
+}

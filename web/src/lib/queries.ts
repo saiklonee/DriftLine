@@ -2,17 +2,22 @@ import {
   MutationCache,
   QueryCache,
   QueryClient,
+  keepPreviousData,
   useInfiniteQuery,
   useQuery,
 } from '@tanstack/react-query';
 import {
   ApiError,
   getAuditPage,
+  getComments,
   getCurrentUser,
   getInvites,
   getMembers,
+  getMessages,
   getProjects,
+  getTasks,
   getWorkspaces,
+  searchTasks,
 } from './api';
 
 // TanStack Query keeps answers from the API in memory, under these names.
@@ -24,6 +29,20 @@ export const queryKeys = {
   members: (workspaceId: string) => ['workspaces', workspaceId, 'members'],
   invites: (workspaceId: string) => ['workspaces', workspaceId, 'invites'],
   projects: (workspaceId: string) => ['workspaces', workspaceId, 'projects'],
+  tasks: (workspaceId: string, projectId: string) => ['workspaces', workspaceId, 'tasks', projectId],
+  foundTasks: (workspaceId: string, text: string) => ['workspaces', workspaceId, 'found', text],
+  comments: (workspaceId: string, taskId: string) => [
+    'workspaces',
+    workspaceId,
+    'comments',
+    taskId,
+  ],
+  messages: (workspaceId: string, projectId: string) => [
+    'workspaces',
+    workspaceId,
+    'messages',
+    projectId,
+  ],
   audit: (workspaceId: string) => ['workspaces', workspaceId, 'audit'],
 };
 
@@ -78,6 +97,41 @@ export function useProjects(workspaceId: string) {
   return useQuery({
     queryKey: queryKeys.projects(workspaceId),
     queryFn: () => getProjects(workspaceId),
+  });
+}
+
+/** Every task of a project, in the order of the board. */
+export function useTasks(workspaceId: string, projectId: string) {
+  return useQuery({
+    queryKey: queryKeys.tasks(workspaceId, projectId),
+    queryFn: () => getTasks(workspaceId, projectId),
+  });
+}
+
+export function useFoundTasks(workspaceId: string, text: string) {
+  return useQuery({
+    queryKey: queryKeys.foundTasks(workspaceId, text),
+    queryFn: () => searchTasks(workspaceId, text),
+    enabled: text !== '',
+    // Shows the last results until the new ones are there, instead of jumping.
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useComments(workspaceId: string, taskId: string) {
+  return useQuery({
+    queryKey: queryKeys.comments(workspaceId, taskId),
+    queryFn: () => getComments(workspaceId, taskId),
+  });
+}
+
+/** The chat, newest first, one page at a time. */
+export function useMessages(workspaceId: string, projectId: string) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.messages(workspaceId, projectId),
+    queryFn: ({ pageParam }) => getMessages(workspaceId, projectId, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
   });
 }
 
