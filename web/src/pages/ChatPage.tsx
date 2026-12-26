@@ -83,7 +83,7 @@ export function ChatPage() {
                 myId={me?.id}
                 startsDay={!isSameDay(all[index - 1]?.createdAt, message.createdAt)}
                 mayDelete={
-                  message.authorId === me?.id || can(workspace.role, 'discussion.moderate')
+                  message.authorId === me?.id || can(workspace, 'discussion.moderate')
                 }
                 onDelete={() => remove.mutate(message.id)}
               />

@@ -14,6 +14,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 import { ProjectPage } from './pages/ProjectPage';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
+import { RolesPage } from './pages/RolesPage';
 import { SignUpPage } from './pages/SignUpPage';
 import { TaskListPage } from './pages/TaskListPage';
 import { WorkspaceSettingsPage } from './pages/WorkspaceSettingsPage';
@@ -41,6 +42,7 @@ export function App() {
             <Route path="settings" element={<ProjectSettingsPage />} />
           </Route>
           <Route path="members" element={<MembersPage />} />
+          <Route path="members/roles" element={<RolesPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="settings" element={<WorkspaceSettingsPage />} />
         </Route>

@@ -38,6 +38,7 @@
   --color-bar-late: light-dark(#c97c14, #d08a24);
   --color-danger: light-dark(#b82c2c, #ff938a);
   --color-violet: light-dark(#6a3fc4, #b79cff);
+  --color-teal: light-dark(#0b6b66, #5fd1c5);
 
   --animate-pop: pop 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
   --animate-fade: fade 160ms ease-out;

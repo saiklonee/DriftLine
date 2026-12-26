@@ -1,13 +1,15 @@
 import { CheckIcon, CopyIcon } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
-import type { InviteRole, NewInvite } from '@driftline/shared';
+import type { NewInvite } from '@driftline/shared';
 import { createInvite } from '../lib/api';
 import { queryKeys } from '../lib/queries';
-import { roleAbout } from '../lib/role-about';
+import { roleAbout, roleKey, toChoice, useRolesToGive } from '../lib/roles';
+import { useWorkspace } from '../lib/shell';
 import { RoleLabel } from './RoleChip';
 import { Button } from './ui/Button';
 import { Dialog } from './ui/Dialog';
+import { DialogButtons } from './ui/DialogButtons';
 import { FormError } from './ui/Messages';
 import { TextField } from './ui/TextField';
 
@@ -22,10 +24,10 @@ export function InviteDialog({ workspaceId, open, onOpenChange }: Props) {
   );
 }
 
-const inviteRoles: InviteRole[] = ['member', 'admin'];
-
 function InviteSteps({ workspaceId, onDone }: { workspaceId: string; onDone: () => void }) {
   const queryClient = useQueryClient();
+  // Nobody can be invited as an owner. An owner can promote them after they join.
+  const roles = useRolesToGive(workspaceId, useWorkspace()).filter(({ role }) => role !== 'owner');
   const invite = useMutation({
     mutationFn: (input: NewInvite) => createInvite(workspaceId, input),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.workspaces }),
@@ -34,7 +36,8 @@ function InviteSteps({ workspaceId, onDone }: { workspaceId: string; onDone: () 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    invite.mutate({ email: String(form.get('email')), role: form.get('role') as InviteRole });
+    const chosen = roles.find((role) => roleKey(role) === form.get('role'))!;
+    invite.mutate({ email: String(form.get('email')), ...toChoice(chosen) } as NewInvite);
   }
 
   if (invite.isSuccess) {
@@ -53,37 +56,37 @@ function InviteSteps({ workspaceId, onDone }: { workspaceId: string; onDone: () 
       <fieldset>
         <legend className="mb-1.5 font-medium">Role</legend>
         <div className="flex flex-col gap-2">
-          {inviteRoles.map((role) => (
+          {roles.map((role) => (
             <label
-              key={role}
+              key={roleKey(role)}
               className="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-3 transition-colors hover:bg-hover has-checked:border-accent"
             >
               <input
                 type="radio"
                 name="role"
-                value={role}
-                defaultChecked={role === 'member'}
-                className="mt-0.5 size-4 accent-accent"
+                value={roleKey(role)}
+                defaultChecked={roleKey(role) === 'member'}
+                className="mt-0.5 size-4 shrink-0 accent-accent"
               />
               <span>
                 <span className="flex items-center gap-1.5 font-medium">
-                  <RoleLabel role={role} />
+                  <RoleLabel access={role} />
                 </span>
-                <span className="mt-0.5 block text-[13px] text-muted">{roleAbout[role]}</span>
+                <span className="mt-0.5 block text-[13px] text-muted">{roleAbout(role)}</span>
               </span>
             </label>
           ))}
         </div>
       </fieldset>
       <FormError error={invite.error} />
-      <div className="flex justify-end gap-2">
+      <DialogButtons>
         <Button look="ghost" onClick={onDone}>
           Cancel
         </Button>
         <Button type="submit" isBusy={invite.isPending}>
           {invite.isPending ? 'Creating link…' : 'Create invite link'}
         </Button>
-      </div>
+      </DialogButtons>
     </form>
   );
 }

@@ -1,12 +1,12 @@
 import { Fragment, type ReactNode } from 'react';
-import { can, type AuditEntry, type Role, type TaskStatus } from '@driftline/shared';
+import { can, type AuditEntry, type Power, type Role, type TaskStatus } from '@driftline/shared';
 import { Avatar } from '../components/Avatar';
-import { roleName } from '../components/RoleChip';
 import { WorkspaceBar } from '../components/WorkspaceBar';
 import { Button } from '../components/ui/Button';
 import { FormError, LoadError } from '../components/ui/Messages';
 import { useAudit, useMembers } from '../lib/queries';
 import { formatDay } from '../lib/days';
+import { powersInWords, roleName } from '../lib/roles';
 import { useWorkspace } from '../lib/shell';
 import { statusName } from '../lib/tasks';
 
@@ -18,10 +18,10 @@ export function AuditPage() {
       <WorkspaceBar path={[{ name: 'Audit log' }]} />
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <h1 className="heading text-2xl">Audit log</h1>
-        {can(workspace.role, 'audit.read') ? (
+        {can(workspace, 'audit.read') ? (
           <History workspaceId={workspace.id} />
         ) : (
-          <p className="mt-2 text-muted">Only owners and admins can see the audit log.</p>
+          <p className="mt-2 text-muted">Your role does not let you see the audit log.</p>
         )}
       </div>
     </>
@@ -147,6 +147,31 @@ function describe(entry: AuditEntry): ReactNode {
       );
     case 'member.left':
       return <>left the workspace</>;
+    case 'role.created':
+      return (
+        <>
+          made the role <Strong>{after?.name}</Strong>. {powersInWords(after?.powers as Power[])}
+        </>
+      );
+    case 'role.changed':
+      return (
+        <>
+          changed the role <Strong>{before?.name}</Strong>
+          {before?.name !== after?.name && (
+            <>
+              {' '}
+              to <Strong>{after?.name}</Strong>
+            </>
+          )}
+          . {powersInWords(after?.powers as Power[])}
+        </>
+      );
+    case 'role.deleted':
+      return (
+        <>
+          deleted the role <Strong>{before?.name}</Strong>
+        </>
+      );
     case 'project.created':
       return (
         <>
@@ -311,8 +336,10 @@ function dayChange(name: string, task: ReactNode, day: unknown) {
   );
 }
 
+/** A custom role is saved by name, because it can be renamed or deleted later. */
 function role(values: AuditEntry['before']) {
-  return <Strong>{roleName(values?.role as Role)}</Strong>;
+  const name = values?.customRole ?? roleName({ role: values?.role as Role, customRole: null });
+  return <Strong>{name}</Strong>;
 }
 
 function Strong({ children }: { children: unknown }) {

@@ -40,7 +40,7 @@ export function OpenInvites({ workspaceId }: { workspaceId: string }) {
               </span>
             </span>
             <span className="max-sm:hidden">
-              <RoleChip role={invite.role} />
+              <RoleChip access={invite} />
             </span>
             <Button
               look="ghost"

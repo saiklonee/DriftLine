@@ -73,7 +73,7 @@ export function ProjectPage() {
                 )}
               </p>
             </div>
-            {can(workspace.role, 'projects.manage') && (
+            {can(workspace, 'projects.manage') && (
               <Link
                 to={`${address}/settings`}
                 aria-label="Project settings"

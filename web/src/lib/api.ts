@@ -2,6 +2,7 @@ import {
   auditPageSchema,
   commentListSchema,
   currentUserSchema,
+  customRoleListSchema,
   foundTaskListSchema,
   inviteListSchema,
   invitePreviewSchema,
@@ -19,6 +20,8 @@ import {
   type AuditPage,
   type Comment,
   type CurrentUser,
+  type CustomRole,
+  type CustomRoleInput,
   type FoundTask,
   type Invite,
   type InvitePreview,
@@ -33,7 +36,7 @@ import {
   type Project,
   type ProjectChange,
   type Risk,
-  type Role,
+  type RoleChoice,
   type Task,
   type TaskChange,
   type TaskMove,
@@ -112,8 +115,24 @@ export async function getMembers(workspaceId: string): Promise<Member[]> {
   return memberListSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/members`));
 }
 
-export async function changeRole(workspaceId: string, userId: string, role: Role) {
-  await request('PATCH', `/api/workspaces/${workspaceId}/members/${userId}`, { role });
+export async function changeRole(workspaceId: string, userId: string, choice: RoleChoice) {
+  await request('PATCH', `/api/workspaces/${workspaceId}/members/${userId}`, choice);
+}
+
+/** The roles that owners made. The three built-in ones are not in this list. */
+export async function getRoles(workspaceId: string): Promise<CustomRole[]> {
+  return customRoleListSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/roles`));
+}
+
+/** Makes a role, or changes it when there is an id. */
+export async function saveRole(workspaceId: string, input: CustomRoleInput, id?: string) {
+  const url = `/api/workspaces/${workspaceId}/roles`;
+  if (id) await request('PUT', `${url}/${id}`, input);
+  else await request('POST', url, input);
+}
+
+export async function deleteRole(workspaceId: string, id: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/roles/${id}`);
 }
 
 /** An empty title removes it. */

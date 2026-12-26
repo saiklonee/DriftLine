@@ -37,6 +37,25 @@ test('an owner invites someone, who signs up and joins', async ({ browser }) => 
   await expect(owner.getByRole('listitem').filter({ hasText: 'Gus Guest' })).toContainText('Web designer');
   await expect(owner.getByRole('button', { name: 'Gus Guest: member' })).toBeVisible();
 
+  // Gus may not see the history, until the owner makes a role for that and gives it to him.
+  await guest.getByRole('main').getByRole('link', { name: workspace }).click();
+  await guest.getByRole('button', { name: 'Open menu' }).click();
+  await expect(guest.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await expect(guest.getByRole('link', { name: 'Audit log' })).toBeHidden();
+  await owner.getByRole('link', { name: 'Roles' }).click();
+  await owner.getByRole('button', { name: 'New role' }).click();
+  await owner.getByRole('textbox', { name: 'Name' }).fill('Team lead');
+  await owner.getByRole('checkbox', { name: /See the audit log/ }).check();
+  await owner.getByRole('button', { name: 'Create role' }).click();
+  await expect(owner.getByText('Can see the audit log.')).toBeVisible();
+  await owner.getByRole('link', { name: 'members page' }).click();
+  await owner.getByRole('button', { name: 'Gus Guest: member' }).click();
+  await owner.getByRole('menuitemradio', { name: /Team lead/ }).click();
+  await expect(owner.getByRole('button', { name: 'Gus Guest: Team lead' })).toBeVisible();
+  // It reaches Gus at once, without loading the page again.
+  await expect(guest.getByRole('link', { name: 'Audit log' })).toBeVisible();
+
   await owner.getByRole('link', { name: 'Audit log' }).click();
   await expect(owner.getByText(/joined/)).toBeVisible();
+  await expect(owner.getByText(/made the role Team lead/)).toBeVisible();
 });

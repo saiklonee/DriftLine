@@ -26,15 +26,15 @@ export function WorkspaceSettingsPage() {
         <div className="flex items-center gap-4">
           <WorkspaceIcon workspace={workspace} size="large" />
           <h1 className="heading min-w-0 text-2xl wrap-anywhere">{workspace.name}</h1>
-          <RoleChip role={workspace.role} />
+          <RoleChip access={workspace} />
         </div>
 
-        {!can(workspace.role, 'workspace.edit') && (
+        {!can(workspace, 'workspace.edit') && (
           <p className="mt-3 text-muted">Only owners and admins can change these settings.</p>
         )}
 
         <div className="mt-8 divide-y divide-line border-y border-line">
-          {can(workspace.role, 'workspace.edit') && (
+          {can(workspace, 'workspace.edit') && (
             <>
               <SettingsSection
                 title="Logo"
@@ -55,7 +55,7 @@ export function WorkspaceSettingsPage() {
               <span className="text-muted">{window.location.host}</span>/w/{workspace.slug}
             </p>
           </SettingsSection>
-          {can(workspace.role, 'workspace.delete') && (
+          {can(workspace, 'workspace.delete') && (
             <SettingsSection
               title="Delete workspace"
               about="Everyone loses access right away, and you cannot undo this here."

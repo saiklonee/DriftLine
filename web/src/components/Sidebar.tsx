@@ -187,7 +187,7 @@ function Pages({ workspace, address }: { workspace: Workspace; address: string }
         </ul>
       )}
       <PageLink to={`${address}/members`} Icon={UsersIcon} name="Members" />
-      {can(workspace.role, 'audit.read') && (
+      {can(workspace, 'audit.read') && (
         <PageLink to={`${address}/audit`} Icon={ClockCounterClockwiseIcon} name="Audit log" />
       )}
       <PageLink to={`${address}/settings`} Icon={GearSixIcon} name="Settings" />

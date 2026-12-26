@@ -1,33 +1,39 @@
-import { CrownSimpleIcon, UserIcon, WrenchIcon } from '@phosphor-icons/react';
-import type { Role } from '@driftline/shared';
+import {
+  CrownSimpleIcon,
+  IdentificationBadgeIcon,
+  UserIcon,
+  WrenchIcon,
+} from '@phosphor-icons/react';
+import type { Access } from '@driftline/shared';
+import { roleName } from '../lib/roles';
 import { Chip } from './ui/Chip';
 
 const looks = {
-  owner: { name: 'Owner', tone: 'violet', Icon: CrownSimpleIcon },
-  admin: { name: 'Admin', tone: 'accent', Icon: WrenchIcon },
-  member: { name: 'Member', tone: 'neutral', Icon: UserIcon },
+  owner: { tone: 'violet', Icon: CrownSimpleIcon },
+  admin: { tone: 'accent', Icon: WrenchIcon },
+  custom: { tone: 'teal', Icon: IdentificationBadgeIcon },
+  member: { tone: 'neutral', Icon: UserIcon },
 } as const;
 
-/** "admin" becomes "Admin". */
-export function roleName(role: Role) {
-  return looks[role].name;
+function lookOf({ role, customRole }: Access) {
+  return looks[customRole ? 'custom' : role];
 }
 
 /** The icon and the name of a role. */
-export function RoleLabel({ role }: { role: Role }) {
-  const { name, Icon } = looks[role];
+export function RoleLabel({ access }: { access: Access }) {
+  const { Icon } = lookOf(access);
   return (
     <>
-      <Icon size={13} weight="fill" aria-hidden />
-      {name}
+      <Icon size={13} weight="fill" className="shrink-0" aria-hidden />
+      <span className="truncate">{roleName(access)}</span>
     </>
   );
 }
 
-export function RoleChip({ role }: { role: Role }) {
+export function RoleChip({ access }: { access: Access }) {
   return (
-    <Chip tone={looks[role].tone}>
-      <RoleLabel role={role} />
+    <Chip tone={lookOf(access).tone}>
+      <RoleLabel access={access} />
     </Chip>
   );
 }

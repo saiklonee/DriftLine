@@ -45,7 +45,7 @@ export function Comments({ taskId }: { taskId: string }) {
               comment={comment}
               member={members.find((member) => member.userId === comment.authorId)}
               isMine={comment.authorId === me?.id}
-              mayDelete={comment.authorId === me?.id || can(workspace.role, 'discussion.moderate')}
+              mayDelete={comment.authorId === me?.id || can(workspace, 'discussion.moderate')}
               onDelete={() => remove.mutate(comment.id)}
               onEdited={refresh}
             />

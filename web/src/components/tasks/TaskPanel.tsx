@@ -85,7 +85,7 @@ function Details({ task, allTasks }: { task: Task; allTasks: Task[] }) {
   const { managerId } = useProject();
   const members = useMembers(workspace.id).data ?? [];
   const manager = members.find((member) => member.userId === managerId);
-  const me = { userId: useCurrentUser().data?.id ?? '', role: workspace.role, managerId };
+  const me = { userId: useCurrentUser().data?.id ?? '', role: workspace.role, customRole: workspace.customRole, managerId };
   const actions = useTaskActions();
   const blockers = blockersOf(task, allTasks);
   // An error is shown below the header. Nothing else has to happen with it.
@@ -122,12 +122,13 @@ function Details({ task, allTasks }: { task: Task; allTasks: Task[] }) {
         <p className="-mt-3 text-[13px] text-pretty text-muted">
           {manager
             ? `${manager.name} is the project manager and can assign this to others.`
-            : 'Owners and admins can assign this to others.'}
+            : 'Your role lets you take a free task or give up your own.'}
         </p>
       )}
       {task.status === 'done' && blockers.length > 0 && (
         <p className="-mt-3 text-[13px] text-pretty text-muted">
-          This is done, although {blockers.map(({ title }) => `“${title}”`).join(', ')} {blockers.length === 1 ? 'is' : 'are'} not
+          This is done, although {blockers.map(({ title }) => `“${title}”`).join(', ')}{' '}
+          {blockers.length === 1 ? 'is' : 'are'} not
           finished yet.
         </p>
       )}

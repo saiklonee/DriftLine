@@ -29,10 +29,10 @@ export function ProjectSettingsPage() {
           <ProjectIcon project={project} size="large" />
           <h1 className="heading min-w-0 text-2xl wrap-anywhere">{project.name}</h1>
         </div>
-        {can(workspace.role, 'projects.manage') ? (
+        {can(workspace, 'projects.manage') ? (
           <Settings workspace={workspace} project={project} />
         ) : (
-          <p className="mt-3 text-muted">Only owners and admins can change these settings.</p>
+          <p className="mt-3 text-muted">Your role does not let you change these settings.</p>
         )}
       </div>
     </>
@@ -78,7 +78,7 @@ function Settings({ workspace, project }: Props) {
       </SettingsSection>
       <SettingsSection
         title="Project manager"
-        about="Can assign the tasks of this project, like owners and admins. Members can only take a free task."
+        about="Can assign the tasks of this project. Members can only take a free task."
       >
         <ManagerField
           workspace={workspace}

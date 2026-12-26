@@ -166,7 +166,7 @@ each run, so your development data is never touched.
 
 Two more tests use the whole app in a real browser. In the first, someone signs up,
 creates a workspace and invites a second person, who signs up on a phone-sized screen and
-joins. In the second, two people have the same project open: one drags a card and the
+joins. The first person then makes a role, and the second gets its power at once. In the second, two people have the same project open: one drags a card and the
 other sees it move, and a chat message written without a network arrives later.
 
 ```

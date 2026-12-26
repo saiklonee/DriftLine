@@ -5,6 +5,7 @@ import type { InvitePreview } from '@driftline/shared';
 import { Folder } from '../components/Folder';
 import { Logo } from '../components/Logo';
 import { RoleLabel } from '../components/RoleChip';
+import { roleName } from '../lib/roles';
 import { Button, buttonStyle } from '../components/ui/Button';
 import { FormError } from '../components/ui/Messages';
 import type { AfterLogin } from '../lib/after-login';
@@ -59,13 +60,13 @@ function Invitation({ invite, token, myEmail }: InvitationProps) {
           name={invite.workspaceName}
           color={colorFromId(invite.workspaceId)}
           logo={invite.workspaceLogo}
-          badge={<RoleLabel role={invite.role} />}
+          badge={<RoleLabel access={invite} />}
         />
       </div>
       <h1 className="heading text-2xl wrap-anywhere">Join {invite.workspaceName}</h1>
       <p className="mt-2 mb-7 leading-relaxed text-pretty wrap-anywhere text-muted">
         {invite.invitedBy} invited <span className="font-medium text-ink">{invite.email}</span> to
-        join as {invite.role === 'admin' ? 'an admin' : 'a member'}.
+        join as <span className="font-medium text-ink">{roleName(invite)}</span>.
       </p>
       {!myEmail && <LogInFirst token={token} email={invite.email} />}
       {myEmail && myEmail !== invite.email && <WrongAccount myEmail={myEmail} />}

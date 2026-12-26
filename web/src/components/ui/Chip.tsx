@@ -5,6 +5,7 @@ const tones = {
   neutral: 'text-muted',
   accent: 'text-accent',
   violet: 'text-violet',
+  teal: 'text-teal',
   late: 'text-late',
 };
 

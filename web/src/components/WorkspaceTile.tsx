@@ -4,6 +4,7 @@ import type { Workspace } from '@driftline/shared';
 import { colorFromId } from '../lib/color-from-id';
 import { gsap, motionAllowed, useGSAP } from '../lib/gsap';
 import { Folder } from './Folder';
+import { roleName } from '../lib/roles';
 import { RoleLabel } from './RoleChip';
 
 type Props = { workspace: Workspace; isNew: boolean };
@@ -55,14 +56,14 @@ export function WorkspaceTile({ workspace, isNew }: Props) {
           name={workspace.name}
           color={colorFromId(workspace.id)}
           logo={workspace.logo}
-          badge={<RoleLabel role={workspace.role} />}
+          badge={<RoleLabel access={workspace} />}
         />
       </div>
       <span className="mt-4 line-clamp-2 text-center text-[15px] font-medium wrap-anywhere">
         {workspace.name}
       </span>
       {/* The folder is hidden from screen readers, so say the role here too. */}
-      <span className="sr-only">, your role: {workspace.role}</span>
+      <span className="sr-only">, your role: {roleName(workspace)}</span>
     </Link>
   );
 }

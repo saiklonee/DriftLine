@@ -17,6 +17,7 @@ import {
   getMessages,
   getProjects,
   getRisk,
+  getRoles,
   getTasks,
   getWorkspaces,
   searchTasks,
@@ -30,6 +31,7 @@ export const queryKeys = {
   // These start with 'workspaces' too, so refreshing or forgetting that key also
   // refreshes or forgets everything inside every workspace.
   members: (workspaceId: string) => ['workspaces', workspaceId, 'members'],
+  roles: (workspaceId: string) => ['workspaces', workspaceId, 'roles'],
   invites: (workspaceId: string) => ['workspaces', workspaceId, 'invites'],
   projects: (workspaceId: string) => ['workspaces', workspaceId, 'projects'],
   tasks: (workspaceId: string, projectId: string) => ['workspaces', workspaceId, 'tasks', projectId],
@@ -89,6 +91,10 @@ export function useMembers(workspaceId: string) {
     queryKey: queryKeys.members(workspaceId),
     queryFn: () => getMembers(workspaceId),
   });
+}
+
+export function useRoles(workspaceId: string) {
+  return useQuery({ queryKey: queryKeys.roles(workspaceId), queryFn: () => getRoles(workspaceId) });
 }
 
 export function useInvites(workspaceId: string) {

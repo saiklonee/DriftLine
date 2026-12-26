@@ -66,7 +66,7 @@ export function useNotices() {
   }
   for (const { projectId, daysLate, finishOn } of lateProjects(risk)) {
     const project = projects.find((item) => item.id === projectId);
-    const isMine = project?.managerId === me?.id || can(workspace.role, 'projects.manage');
+    const isMine = project?.managerId === me?.id || can(workspace, 'projects.manage');
     if (!project || !isMine) continue;
     const address = addressOf(projectId);
     add(

@@ -1,8 +1,8 @@
-import { UserPlusIcon } from '@phosphor-icons/react';
+import { IdentificationBadgeIcon, UserPlusIcon } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
-import { can, canManageMember, type Member, type Role } from '@driftline/shared';
+import { Link, useNavigate } from 'react-router';
+import { can, canManageMember, type Access, type Member } from '@driftline/shared';
 import { Avatar } from '../components/Avatar';
 import { InviteDialog } from '../components/InviteDialog';
 import { JobTitleDialog } from '../components/JobTitleDialog';
@@ -10,18 +10,19 @@ import { MemberMenu } from '../components/MemberMenu';
 import { OpenInvites } from '../components/OpenInvites';
 import { RoleChip } from '../components/RoleChip';
 import { WorkspaceBar } from '../components/WorkspaceBar';
-import { Button } from '../components/ui/Button';
+import { Button, buttonStyle } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { FormError, LoadError } from '../components/ui/Messages';
 import { changeRole, removeMember } from '../lib/api';
 import { queryKeys, useCurrentUser, useMembers } from '../lib/queries';
+import { roleName, toChoice } from '../lib/roles';
 import { useWorkspace } from '../lib/shell';
 
 export function MembersPage() {
   const workspace = useWorkspace();
   const members = useMembers(workspace.id);
   const [isInviting, setIsInviting] = useState(false);
-  const canInvite = can(workspace.role, 'invites.manage');
+  const canInvite = can(workspace, 'invites.manage');
 
   return (
     <>
@@ -30,12 +31,18 @@ export function MembersPage() {
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <div className="flex min-h-9 items-center justify-between gap-3">
           <h1 className="heading text-2xl">Members</h1>
-          {canInvite && (
-            <Button onClick={() => setIsInviting(true)}>
-              <UserPlusIcon size={17} weight="bold" aria-hidden />
-              Invite
-            </Button>
-          )}
+          <div className="flex gap-2">
+            <Link to="roles" className={buttonStyle({ look: 'quiet' })}>
+              <IdentificationBadgeIcon size={17} className="text-muted" aria-hidden />
+              Roles
+            </Link>
+            {canInvite && (
+              <Button onClick={() => setIsInviting(true)}>
+                <UserPlusIcon size={17} weight="bold" aria-hidden />
+                Invite
+              </Button>
+            )}
+          </div>
         </div>
         {members.isPending && <LoadingMembers />}
         {members.isError && (
@@ -100,7 +107,7 @@ function MemberRow({ member, isMe, isOnlyOwner, onEditJobTitle, onRemove }: Memb
   const queryClient = useQueryClient();
   // Each row saves on its own, so the others stay usable meanwhile.
   const change = useMutation({
-    mutationFn: (role: Role) => changeRole(workspace.id, member.userId, role),
+    mutationFn: (access: Access) => changeRole(workspace.id, member.userId, toChoice(access)),
     // Your own role is part of the workspace list, so refresh that too.
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.workspaces }),
   });
@@ -130,19 +137,18 @@ function MemberRow({ member, isMe, isOnlyOwner, onEditJobTitle, onRemove }: Memb
             <span className="truncate">{member.email}</span>
           </span>
         </span>
-        {isMe || canManageMember(workspace.role, member.role) ? (
+        {isMe || canManageMember(workspace, member) ? (
           <MemberMenu
             member={member}
-            myRole={workspace.role}
             isMe={isMe}
             isOnlyOwner={isOnlyOwner}
-            savingRole={change.isPending ? change.variables : undefined}
-            onChangeRole={(role) => change.mutate(role)}
+            saving={change.isPending ? change.variables : undefined}
+            onChangeRole={(access) => change.mutate(access)}
             onEditJobTitle={onEditJobTitle}
             onRemove={onRemove}
           />
         ) : (
-          <RoleChip role={member.role} />
+          <RoleChip access={member} />
         )}
       </div>
       <div className="mt-2 empty:hidden">
@@ -151,7 +157,7 @@ function MemberRow({ member, isMe, isOnlyOwner, onEditJobTitle, onRemove }: Memb
       {/* For screen readers. Everyone else sees it on the button. */}
       <p role="status" className="sr-only">
         {change.isPending && `Saving the role of ${member.name}`}
-        {change.isSuccess && `${member.name} is now ${member.role}`}
+        {change.isSuccess && `${member.name} is now ${roleName(member)}`}
       </p>
     </li>
   );

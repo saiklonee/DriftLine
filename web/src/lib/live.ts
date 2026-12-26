@@ -46,6 +46,15 @@ function touchedBy({ action, projectId, taskId }: Change, workspaceId: string): 
       // Your own role may be the one that changed.
       keys.push(queryKeys.members(workspaceId), queryKeys.workspaces);
       break;
+    case 'role':
+      // People, invites and your own rights all show or use the roles.
+      keys.push(
+        queryKeys.roles(workspaceId),
+        queryKeys.members(workspaceId),
+        queryKeys.invites(workspaceId),
+        queryKeys.workspaces,
+      );
+      break;
     case 'invite':
       keys.push(queryKeys.invites(workspaceId));
       break;

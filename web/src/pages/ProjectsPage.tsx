@@ -15,7 +15,7 @@ export function ProjectsPage() {
   const projects = useProjects(workspace.id);
   const risks = useRisk(workspace.id).data?.projects;
   const [isCreating, setIsCreating] = useState(false);
-  const mayCreate = can(workspace.role, 'projects.manage');
+  const mayCreate = can(workspace, 'projects.manage');
   const hasProjects = projects.data !== undefined && projects.data.length > 0;
 
   return (
