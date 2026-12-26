@@ -3,9 +3,9 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stage 1 (Foundation), build step 4 of 6. On your own computer you
-can sign up, log in, and create, rename and delete workspaces. This part is not on
-the live site yet.
+**Status:** Stage 1 (Foundation), build step 4 of 6 is done. On
+[the live site](https://web-hcj2.vercel.app) you can sign up, log in, and create,
+rename and delete workspaces. Inviting people is next.
 The plan is in [docs/STAGE-1.md](docs/STAGE-1.md).
 
 ## Folders
@@ -99,8 +99,8 @@ TypeScript as a normal dependency: it must compile itself during every install.
 
 ## Set up the live database
 
-Do this once, on your own computer and before the first push to `main`: without
-these settings the live API cannot start. Passwords go only into two files that Git
+This is done for the live site. To set up another copy, do it once, on your own
+computer and before the first deploy: without these settings the live API cannot start. Passwords go only into two files that Git
 ignores and into Vercel. Never put them in the repo or in a chat.
 
 1. Create a free project at [neon.com](https://neon.com). Choose Postgres 16, which is
@@ -120,6 +120,7 @@ ignores and into Vercel. Never put them in the repo or in a chat.
    security, and then workspaces could see each other.
 3. In Vercel, open the project, then **Settings**, then **Environment Variables**. Paste
    the whole text of `.env.vercel`. Choose **Production** only.
+   Preview builds of other branches therefore show the screens, but login fails there.
 4. Delete `.env.vercel`. Keep `.env.live`: later migrations need it.
 
 After a change to the tables, run `npm run db:live` again before you push. It uses the

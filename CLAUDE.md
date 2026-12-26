@@ -9,14 +9,13 @@ Read before working:
 
 ## Current stage
 Stage 1, Foundation. Do not build anything from a later stage.
-Steps 1 to 3 are done. Step 4A works locally and is not live. The code for step 4B
-is done. Its live setup is not: see "Set up the live database" in `README.md`.
+Steps 1 to 4 are done and live. The next one is step 5 in `docs/STAGE-1.md`.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run
 - Development: Claude Code in the browser, or a laptop with Docker Desktop.
   In a cloud session, use the Postgres that is already installed there.
-- Live app: Vercel, configured in `vercel.json`. Live database: Neon, set up in step 4.
+- Live app: Vercel, configured in `vercel.json`. Live database: Neon.
 - `npm run check` runs lint, type checks, tests and the build. It needs Postgres running.
 - `npm run db:migrate` updates the database. `npm run db:prove` checks the isolation rules.
 - `npm run db:live` does both on the live database, from the owner's own computer.
@@ -43,6 +42,6 @@ Build the screens for a feature in the same step as the feature.
 - This repo is public. Never commit `.env`, keys or passwords.
 - Keep `.env.example` up to date, with placeholder values only.
 - Work directly on `main`, without other branches.
-- A push to `main` changes the live app. Do not push step 4A before step 4B: without
-  the database settings on Vercel, the live API would crash.
+- A push to `main` changes the live app. If it adds a migration, I must run
+  `npm run db:live` on my computer first, or the live API will miss the change.
 - Use small commits with clear messages. Ask before you push.

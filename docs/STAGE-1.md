@@ -139,11 +139,9 @@ Stop after each one and wait for approval.
 1. Repo, Docker Compose, lint, type checks, CI (done)
 2. Tables, database roles, RLS policies (done)
 3. `withWorkspace` and isolation tests, before any route exists (done)
-4. Auth and workspaces, with their screens
+4. Auth and workspaces, with their screens (done)
    - 4A: on your own machine: sign up, log in, workspace list and create, settings (done)
-   - 4B: Neon and the live site. 4A is not pushed before this, because the live API
-     would crash without its database settings. Also limits password guesses
-     (the code is done, the live setup in the README is not)
+   - 4B: Neon and the live site, and a limit on password guesses (done)
 5. Invites, roles, audit log, with their screens: accept invite, members, audit log
 6. Polish (mobile, keyboard, light and dark) and the Playwright test
 
