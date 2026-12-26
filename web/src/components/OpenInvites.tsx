@@ -24,7 +24,7 @@ export function OpenInvites({ workspaceId }: { workspaceId: string }) {
       <h2 className="heading text-lg">Waiting to join</h2>
       {error && (
         <div className="mt-3">
-          <FormError error={error} />
+          <FormError error={error} onClose={cancel.error ? cancel.reset : undefined} />
         </div>
       )}
       <ul className="mt-4 divide-y divide-line border-y border-line">

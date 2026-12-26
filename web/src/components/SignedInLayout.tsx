@@ -11,7 +11,7 @@ import { Logo } from './Logo';
 import { ProfileDialog } from './ProfileDialog';
 import { SearchDialog } from './SearchDialog';
 import { Sidebar } from './Sidebar';
-import { LoadError } from './ui/Messages';
+import { FormError, LoadError } from './ui/Messages';
 
 // Wraps every page that needs a login. The API checks again on every request:
 // this only decides what to show.
@@ -91,9 +91,9 @@ export function SignedInLayout() {
         className="flex min-w-0 flex-1 flex-col overflow-y-auto bg-panel outline-none md:rounded-2xl md:ring-1 md:ring-line"
       >
         {leave.isError && (
-          <p role="alert" className="border-b border-line px-6 py-2.5 text-danger">
-            {leave.error.message}
-          </p>
+          <div className="border-b border-line px-6 py-2.5">
+            <FormError error={leave.error} onClose={leave.reset} />
+          </div>
         )}
         <Outlet context={shell} />
       </main>

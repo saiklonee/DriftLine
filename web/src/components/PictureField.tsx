@@ -50,7 +50,7 @@ export function PictureField({ name, picture, isSet, fit, onSave }: Props) {
         {/* The browser's own file field cannot be styled, so the button opens it. */}
         <input ref={input} type="file" accept="image/*" onChange={choose} hidden />
       </div>
-      <FormError error={save.error} />
+      <FormError error={save.error} onClose={save.reset} />
     </div>
   );
 }

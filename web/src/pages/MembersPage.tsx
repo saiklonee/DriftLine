@@ -51,6 +51,7 @@ export function MembersPage() {
 function MemberList({ members }: { members: Member[] }) {
   const myId = useCurrentUser().data?.id;
   const [leaving, setLeaving] = useState<Member | null>(null);
+  const owners = members.filter((member) => member.role === 'owner');
 
   return (
     <>
@@ -60,6 +61,7 @@ function MemberList({ members }: { members: Member[] }) {
             key={member.userId}
             member={member}
             isMe={member.userId === myId}
+            isOnlyOwner={member.role === 'owner' && owners.length === 1}
             onRemove={() => setLeaving(member)}
           />
         ))}
@@ -75,9 +77,14 @@ function MemberList({ members }: { members: Member[] }) {
   );
 }
 
-type MemberRowProps = { member: Member; isMe: boolean; onRemove: () => void };
+type MemberRowProps = {
+  member: Member;
+  isMe: boolean;
+  isOnlyOwner: boolean;
+  onRemove: () => void;
+};
 
-function MemberRow({ member, isMe, onRemove }: MemberRowProps) {
+function MemberRow({ member, isMe, isOnlyOwner, onRemove }: MemberRowProps) {
   const workspace = useWorkspace();
   const queryClient = useQueryClient();
   // Each row saves on its own, so the others stay usable meanwhile.
@@ -103,6 +110,7 @@ function MemberRow({ member, isMe, onRemove }: MemberRowProps) {
             member={member}
             myRole={workspace.role}
             isMe={isMe}
+            isOnlyOwner={isOnlyOwner}
             savingRole={change.isPending ? change.variables : undefined}
             onChangeRole={(role) => change.mutate(role)}
             onRemove={onRemove}
@@ -112,7 +120,7 @@ function MemberRow({ member, isMe, onRemove }: MemberRowProps) {
         )}
       </div>
       <div className="mt-2 empty:hidden">
-        <FormError error={change.error} />
+        <FormError error={change.error} onClose={change.reset} />
       </div>
       {/* For screen readers. Everyone else sees it on the button. */}
       <p role="status" className="sr-only">
