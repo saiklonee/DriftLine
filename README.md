@@ -3,8 +3,9 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stage 1 (Foundation), build step 1 of 6. The project setup works.
-There are no features yet. The plan is in [docs/STAGE-1.md](docs/STAGE-1.md).
+**Status:** Stage 1 (Foundation), build step 2 of 6. The project setup and the
+database tables with their security rules work. There are no features yet.
+The plan is in [docs/STAGE-1.md](docs/STAGE-1.md).
 
 ## Folders
 
@@ -25,11 +26,40 @@ npm run dev
 
 Open http://localhost:5173. The page should say "The API is running."
 
-The database is not used yet. From build step 2, start it with Docker Desktop:
+## Set up the database
+
+The app does not use the database yet, but you can create it and check its rules.
+
+1. Copy `.env.example` to `.env`. The values already work on your own machine.
+2. Start Postgres with Docker Desktop. The first start also creates two logins:
+   `driftline_owner` for migrations and the limited `driftline_app` for the app.
+
+   ```
+   docker compose up -d --wait
+   ```
+
+   If you started this database before build step 2, those logins are missing.
+   Run `docker compose down -v` first. It deletes the old local database.
+3. Create the tables, then check that one workspace cannot see another:
+
+   ```
+   npm run db:migrate
+   npm run db:prove
+   ```
+
+Without Docker, for example in a cloud session with Postgres installed, replace
+step 2 with:
 
 ```
-docker compose up -d
+service postgresql start
+su postgres -c "createdb driftline"
+su postgres -c "psql -d driftline -v ON_ERROR_STOP=1" < api/src/db/local-roles.sql
 ```
+
+To change a table, edit `api/src/db/schema.ts`, then run
+`npm run db:generate -w api` to create a migration. A new workspace table also
+needs grants and row-level security policies, written by hand as in
+`api/src/db/migrations/0001_row_level_security.sql`.
 
 ## Deploy on Vercel
 
@@ -48,5 +78,6 @@ TypeScript as a normal dependency: it must compile itself during every install.
 npm run check
 ```
 
-This runs lint, type checks, tests and the build. GitHub runs the same command
-on every push to `main` and every pull request.
+This runs lint, type checks, tests and the build. On every push to `main` and
+every pull request, GitHub runs it too, then runs the migrations and
+`npm run db:prove` on an empty Postgres.

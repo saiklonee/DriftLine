@@ -1,0 +1,166 @@
+-- Proves the database rules by trying to break them as the limited app login.
+-- Run it with `npm run db:prove`. The first broken rule stops it with an error.
+-- Everything happens in one transaction that is undone at the end, so it leaves
+-- no rows behind. This is a short check; the full test file is build step 3.
+--
+-- How to read it:
+--   set_config(name, value, true)  sets a value for this transaction only
+--   ASSERT condition, message      stops with the message if it is false
+--   BEGIN ... EXCEPTION WHEN x     passes only if Postgres refuses with error x
+
+BEGIN;
+
+DO $$
+BEGIN
+  ASSERT current_user = 'driftline_app', 'run this as driftline_app, not ' || current_user;
+  ASSERT (SELECT NOT rolsuper AND NOT rolbypassrls FROM pg_roles WHERE rolname = current_user),
+    'this login can skip row-level security';
+  RAISE NOTICE 'PASS  connected as driftline_app, which cannot skip row-level security';
+END $$;
+
+-- Setup: Sara owns workspace A. Lee owns workspace B, where Sara is a member.
+-- Tom is in neither. ----------------------------------------------------------
+
+INSERT INTO "user" (id, name, email) VALUES
+  ('proof-sara', 'Sara', 'sara@proof.invalid'),
+  ('proof-lee', 'Lee', 'lee@proof.invalid'),
+  ('proof-tom', 'Tom', 'tom@proof.invalid');
+
+SELECT set_config('app.user_id', 'proof-lee', true),
+       set_config('app.workspace_id', 'bbbbbbbb-0000-4000-8000-000000000000', true);
+INSERT INTO workspaces (id, name, slug, created_by)
+  VALUES (current_workspace_id(), 'Workspace B', 'proof-b', 'proof-lee');
+INSERT INTO workspace_members (workspace_id, user_id, role)
+  VALUES (current_workspace_id(), 'proof-lee', 'owner'),
+         (current_workspace_id(), 'proof-sara', 'member');
+INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_at)
+  VALUES (current_workspace_id(), 'new@proof.invalid', 'member', 'proof-b', 'proof-lee', now() + interval '7 days');
+INSERT INTO audit_log (workspace_id, actor_user_id, action, entity_type, entity_id)
+  VALUES (current_workspace_id(), 'proof-lee', 'workspace.created', 'workspace', current_workspace_id());
+
+SELECT set_config('app.user_id', 'proof-sara', true),
+       set_config('app.workspace_id', 'aaaaaaaa-0000-4000-8000-000000000000', true);
+INSERT INTO workspaces (id, name, slug, created_by)
+  VALUES (current_workspace_id(), 'Workspace A', 'proof-a', 'proof-sara');
+INSERT INTO workspace_members (workspace_id, user_id, role)
+  VALUES (current_workspace_id(), 'proof-sara', 'owner');
+INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_at)
+  VALUES (current_workspace_id(), 'new@proof.invalid', 'member', 'proof-a', 'proof-sara', now() + interval '7 days');
+INSERT INTO audit_log (workspace_id, actor_user_id, action, entity_type, entity_id)
+  VALUES (current_workspace_id(), 'proof-sara', 'workspace.created', 'workspace', current_workspace_id());
+
+-- From here on we are Sara, inside workspace A ---------------------------------
+
+-- Each query has no WHERE on purpose: only row-level security is filtering.
+-- Exactly one row each means A's row is visible and B's are not. Sara is in B too,
+-- so this also shows that her own row in B stays hidden while she works in A.
+DO $$
+BEGIN
+  ASSERT (SELECT array_agg(name) FROM workspaces) = ARRAY['Workspace A'], 'workspaces leaked';
+  ASSERT (SELECT array_agg(user_id) FROM workspace_members) = ARRAY['proof-sara'], 'workspace_members leaked';
+  ASSERT (SELECT array_agg(token_hash) FROM invites) = ARRAY['proof-a'], 'invites leaked';
+  ASSERT (SELECT array_agg(actor_user_id) FROM audit_log) = ARRAY['proof-sara'], 'audit_log leaked';
+  RAISE NOTICE 'PASS  in workspace A, all 4 tables show A''s row and hide B''s';
+END $$;
+
+DO $$
+DECLARE
+  changed int;
+BEGIN
+  UPDATE workspaces SET name = 'Hacked' WHERE slug = 'proof-b';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'changed workspace B';
+  UPDATE invites SET role = 'admin' WHERE token_hash = 'proof-b';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'changed an invite of workspace B';
+  DELETE FROM workspace_members WHERE user_id = 'proof-lee';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'removed a member of workspace B';
+  RAISE NOTICE 'PASS  updating or deleting B''s rows changes 0 rows';
+END $$;
+
+DO $$
+BEGIN
+  INSERT INTO workspace_members (workspace_id, user_id, role)
+    VALUES ('bbbbbbbb-0000-4000-8000-000000000000', 'proof-tom', 'admin');
+  RAISE EXCEPTION 'added a member to workspace B';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  adding a member to B is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  UPDATE invites SET workspace_id = 'bbbbbbbb-0000-4000-8000-000000000000';
+  RAISE EXCEPTION 'moved an invite into workspace B';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  moving an invite into B is refused: %', SQLERRM;
+END $$;
+
+-- The audit log: Sara attacks her own workspace's history ----------------------
+
+DO $$
+BEGIN
+  UPDATE audit_log SET action = 'nothing.happened';
+  RAISE EXCEPTION 'changed an audit row';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  changing an audit row is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  DELETE FROM audit_log;
+  RAISE EXCEPTION 'deleted an audit row';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  deleting an audit row is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  TRUNCATE audit_log;
+  RAISE EXCEPTION 'emptied the audit log';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  emptying the audit log is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  INSERT INTO audit_log (workspace_id, actor_user_id, action, entity_type, entity_id)
+    VALUES (current_workspace_id(), 'proof-lee', 'fake', 'workspace', 'fake');
+  RAISE EXCEPTION 'wrote an audit row in someone else''s name';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  an audit row in Lee''s name is refused: %', SQLERRM;
+END $$;
+
+-- No workspace chosen ----------------------------------------------------------
+
+SELECT set_config('app.workspace_id', '', true);
+DO $$
+BEGIN
+  ASSERT (SELECT array_agg(name ORDER BY name) FROM workspaces) = ARRAY['Workspace A', 'Workspace B'],
+    'Sara should see both of her workspaces';
+  ASSERT (SELECT array_agg(user_id) FROM workspace_members) = ARRAY['proof-sara', 'proof-sara'],
+    'Sara should see her own two memberships and nobody else''s';
+  ASSERT (SELECT count(*) FROM invites) = 0, 'invites visible without a workspace';
+  ASSERT (SELECT count(*) FROM audit_log) = 0, 'audit_log visible without a workspace';
+  RAISE NOTICE 'PASS  with no workspace chosen, Sara sees only her own list: A and B';
+END $$;
+
+SELECT set_config('app.user_id', 'proof-lee', true);
+DO $$
+BEGIN
+  ASSERT (SELECT array_agg(name) FROM workspaces) = ARRAY['Workspace B'], 'wrong workspace list for Lee';
+  ASSERT (SELECT array_agg(user_id) FROM workspace_members) = ARRAY['proof-lee'], 'wrong memberships for Lee';
+  RAISE NOTICE 'PASS  with no workspace chosen, Lee sees only B';
+END $$;
+
+SELECT set_config('app.user_id', '', true);
+DO $$
+BEGIN
+  ASSERT (SELECT count(*) FROM workspaces) = 0, 'workspaces visible to nobody';
+  ASSERT (SELECT count(*) FROM workspace_members) = 0, 'workspace_members visible to nobody';
+  ASSERT (SELECT count(*) FROM invites) = 0, 'invites visible to nobody';
+  ASSERT (SELECT count(*) FROM audit_log) = 0, 'audit_log visible to nobody';
+  RAISE NOTICE 'PASS  with no user and no workspace, all 4 tables are empty';
+END $$;
+
+ROLLBACK;

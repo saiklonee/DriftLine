@@ -43,10 +43,13 @@ If a value is missing, policies match no rows.
 Details to get right:
 - Migrations use an owner role. The app uses a limited role that cannot bypass
   RLS. Tenant tables use FORCE ROW LEVEL SECURITY.
-- "My workspaces" has no workspace yet, so a read-only policy lets a user see
-  their own membership rows.
+- "My workspaces" has no workspace yet, so two read-only policies let a user see
+  their own membership rows and the names of those workspaces. Both switch off
+  once a workspace is set.
+- An audit row must name the current user as the actor, so it cannot be faked.
 - Accepting an invite happens before membership, so one small database function
-  finds an invite by token hash and does nothing else.
+  finds an invite by token hash and does nothing else. It is added in step 5. FORCE
+  applies to the owner too, so the function will need its own narrow policy.
 
 ## API routes
 
@@ -89,7 +92,10 @@ api/src/
   index.ts                  starts the server
   auth.ts                   Better Auth setup
   db/
-    schema.ts               Drizzle tables
+    schema.ts               Drizzle tables for workspaces
+    auth-schema.ts          Better Auth's four tables
+    local-roles.sql         creates the owner and app logins, local and CI only
+    prove-isolation.sql     quick check of the RLS rules (npm run db:prove)
     migrations/             includes the RLS policies
     withWorkspace.ts        the only way to reach tenant data
   audit.ts                  writeAudit(tx, ...)
@@ -121,7 +127,7 @@ settings. Calm and dense: one accent colour, thin borders, no gradients.
 ## Build steps
 Stop after each one and wait for approval.
 1. Repo, Docker Compose, lint, type checks, CI (done)
-2. Tables, database roles, RLS policies
+2. Tables, database roles, RLS policies (done)
 3. Isolation tests, before any route exists
 4. Auth and workspaces
 5. Invites, roles, audit log

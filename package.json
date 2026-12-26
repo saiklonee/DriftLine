@@ -17,7 +17,9 @@
     "typecheck": "npm run build -w shared && npm run typecheck -w api -w web",
     "test": "npm run build -w shared && vitest run",
     "build": "npm run build -w shared && npm run build -w api -w web",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build",
+    "db:migrate": "npm run db:migrate -w api",
+    "db:prove": "npm run db:prove -w api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
