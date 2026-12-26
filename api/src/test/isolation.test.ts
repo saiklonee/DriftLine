@@ -130,6 +130,23 @@ async function createWork(workspaceId: string, ownerId: string): Promise<Work> {
   await rawSql(owner, `INSERT INTO ai_usage (workspace_id, day, calls) VALUES ($1, now(), 1)`, [
     workspaceId,
   ]);
+  await rawSql(
+    owner,
+    `INSERT INTO github_connections (workspace_id, project_id, created_by) VALUES ($1, $2, $3)`,
+    [workspaceId, project, ownerId],
+  );
+  await rawSql(
+    owner,
+    `INSERT INTO task_pull_requests
+       (workspace_id, project_id, task_id, repository, number, title, url, state, author, changed_at)
+     VALUES ($1, $2, $3, 'acme/shop', 5, 'Fix', 'https://github.com/acme/shop/pull/5', 'open', 'x', now())`,
+    [workspaceId, project, first],
+  );
+  await rawSql(
+    owner,
+    `INSERT INTO calendar_feeds (workspace_id, user_id, token_hash) VALUES ($1, $2, $3)`,
+    [workspaceId, ownerId, `calendar-${workspaceId}`],
+  );
   return { project, first, second, message, document, role };
 }
 
@@ -249,6 +266,10 @@ describe('raw SQL writes from A into B', () => {
     ['take a decision away', `UPDATE decisions SET deleted_at = now() WHERE workspace_id = $1`],
     ['change the search', `UPDATE search_items SET text = 'hacked' WHERE workspace_id = $1`],
     ['hide something from the search', `DELETE FROM search_items WHERE workspace_id = $1`],
+    ['disconnect GitHub', `DELETE FROM github_connections WHERE workspace_id = $1`],
+    ['merge a pull request', `UPDATE task_pull_requests SET state = 'merged' WHERE workspace_id = $1`],
+    ['replace a calendar link', `UPDATE calendar_feeds SET token_hash = 'x' WHERE workspace_id = $1`],
+    ['remove a calendar link', `DELETE FROM calendar_feeds WHERE workspace_id = $1`],
     ['edit a comment', `UPDATE comments SET body = 'hacked' WHERE workspace_id = $1`],
   ])('cannot %s: no row is found', async (_name, query) => {
     expect((await rawSql(sara, query, [B])).rowCount).toBe(0);
@@ -329,6 +350,22 @@ describe('raw SQL writes from A into B', () => {
       'put something into the search',
       `INSERT INTO search_items (workspace_id, project_id, kind, item_id, part, text)
        SELECT $1, project_id, 'task', gen_random_uuid(), 0, 'x' FROM documents LIMIT 1`,
+    ],
+    [
+      'connect GitHub',
+      `INSERT INTO github_connections (workspace_id, project_id, created_by)
+       SELECT $1, project_id, 'sara' FROM documents LIMIT 1`,
+    ],
+    [
+      'link a pull request',
+      `INSERT INTO task_pull_requests
+         (workspace_id, project_id, task_id, repository, number, title, url, state, author, changed_at)
+       SELECT $1, project_id, task_id, 'a/b', 9, 'x', 'https://x', 'open', 'x', now()
+       FROM task_pull_requests LIMIT 1`,
+    ],
+    [
+      'make a calendar link',
+      `INSERT INTO calendar_feeds (workspace_id, user_id, token_hash) VALUES ($1, 'sara', 'x')`,
     ],
     ['move an invite there', `UPDATE invites SET workspace_id = $1`],
     ['move a project there', `UPDATE projects SET workspace_id = $1`],
@@ -438,6 +475,31 @@ describe('links from A to something in B', () => {
                    VALUES ($1, $2, 'meeting', $3, 'x', '{}', 'sara')`;
     await expect(rawSql(sara, query, [A, a().project, b().document])).rejects.toMatchObject(
       refused('suggestions_document_fk'),
+    );
+  });
+
+  it("cannot connect GitHub to B's project", async () => {
+    const query = `INSERT INTO github_connections (workspace_id, project_id, created_by)
+                   VALUES ($1, $2, 'sara')`;
+    await expect(rawSql(sara, query, [A, b().project])).rejects.toMatchObject(
+      refused('github_connections_project_fk'),
+    );
+  });
+
+  it("cannot link a pull request to B's task", async () => {
+    const query = `INSERT INTO task_pull_requests
+                     (workspace_id, project_id, task_id, repository, number, title, url, state, author, changed_at)
+                   VALUES ($1, $2, $3, 'a/b', 9, 'x', 'https://x', 'open', 'x', now())`;
+    await expect(rawSql(sara, query, [A, a().project, b().first])).rejects.toMatchObject(
+      refused('task_pull_requests_task_fk'),
+    );
+  });
+
+  it('cannot make a calendar link for someone who is only in B', async () => {
+    const query = `INSERT INTO calendar_feeds (workspace_id, user_id, token_hash)
+                   VALUES ($1, 'lee', 'x')`;
+    await expect(rawSql(sara, query, [A])).rejects.toMatchObject(
+      refused('calendar_feeds_member_fk'),
     );
   });
 
@@ -825,5 +887,49 @@ describe('an invite link, held by someone who is not a member', () => {
     const { rows } = await rawSql(lee, 'SELECT DISTINCT workspace_id FROM invites');
     expect(rows).toEqual([{ workspace_id: B }]);
     expect((await rawSql(lee, 'SELECT id FROM workspaces')).rows).toEqual([{ id: B }]);
+  });
+});
+
+describe('a call from GitHub or from a calendar app, which knows no workspace', () => {
+  const calendarHash = `calendar-${A}`;
+  let connectionId: string;
+  beforeAll(async () => {
+    const { rows } = await rawSql({ workspaceId: A }, 'SELECT id FROM github_connections');
+    connectionId = rows[0].id;
+  });
+  const others = () => protectedTables.map((table) => table.name);
+
+  it('sees its own row, and nothing else in the whole database', async () => {
+    for (const table of others()) {
+      const byConnection = await rawSql({ connectionId }, `SELECT * FROM ${table}`);
+      expect([table, byConnection.rowCount]).toEqual([table, table === 'github_connections' ? 1 : 0]);
+      const byCalendar = await rawSql({ calendarHash }, `SELECT * FROM ${table}`);
+      expect([table, byCalendar.rowCount]).toEqual([table, table === 'calendar_feeds' ? 1 : 0]);
+    }
+  });
+
+  it('cannot change that row', async () => {
+    const update = `UPDATE github_connections SET repository = 'x'`;
+    expect((await rawSql({ connectionId }, update)).rowCount).toBe(0);
+    expect((await rawSql({ connectionId }, 'DELETE FROM github_connections')).rowCount).toBe(0);
+    expect((await rawSql({ calendarHash }, 'DELETE FROM calendar_feeds')).rowCount).toBe(0);
+  });
+
+  it('shows nothing extra while someone works in another workspace', async () => {
+    const lee = { userId: 'lee', workspaceId: B, connectionId, calendarHash };
+    for (const table of ['github_connections', 'calendar_feeds']) {
+      const { rows } = await rawSql(lee, `SELECT workspace_id FROM ${table}`);
+      expect(rows).toEqual([{ workspace_id: B }]);
+    }
+  });
+
+  it('gives a calendar no longer life than the membership', async () => {
+    const mia = { userId: 'mia', workspaceId: A };
+    const add = `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, 'tom', 'member')`;
+    await rawSql(mia, add, [A]);
+    const link = `INSERT INTO calendar_feeds (workspace_id, user_id, token_hash) VALUES ($1, 'tom', 'toms')`;
+    await rawSql(mia, link, [A]);
+    await rawSql(mia, `DELETE FROM workspace_members WHERE user_id = 'tom'`);
+    expect((await rawSql({ calendarHash: 'toms' }, 'SELECT * FROM calendar_feeds')).rows).toEqual([]);
   });
 });

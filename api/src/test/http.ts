@@ -34,6 +34,16 @@ export function send(
   return app.inject({ method, url, headers, payload: body });
 }
 
+/** For requests that are not JSON, or do not come from a browser. */
+export function sendRaw(
+  method: Method,
+  url: string,
+  headers: Record<string, string>,
+  payload?: Buffer | string,
+) {
+  return app.inject({ method, url, headers, payload });
+}
+
 export function randomAddress() {
   return `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}`;
 }
