@@ -3,6 +3,7 @@ import {
   ClockCounterClockwiseIcon,
   FilesIcon,
   GearSixIcon,
+  LightbulbIcon,
   MagnifyingGlassIcon,
   PlusIcon,
   SquaresFourIcon,
@@ -13,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router';
 import { can, type CurrentUser, type Workspace } from '@driftline/shared';
 import { cn } from '../lib/cn';
-import { useProjects, useWorkspaces } from '../lib/queries';
+import { useProjects, useSuggestions, useWorkspaces } from '../lib/queries';
 import { Logo } from './Logo';
 import { ProjectIcon } from './ProjectIcon';
 import { UserMenu } from './UserMenu';
@@ -160,6 +161,7 @@ function WorkspaceBranch({ workspace, isCurrent, isOpen, onOpen, onClose }: Bran
 
 function Pages({ workspace, address }: { workspace: Workspace; address: string }) {
   const projects = useProjects(workspace.id).data ?? [];
+  const suggestionCount = useSuggestions(workspace.id).data?.pending.length ?? 0;
   const pages = useRef<HTMLDivElement>(null);
   const { pathname } = useLocation();
 
@@ -186,6 +188,12 @@ function Pages({ workspace, address }: { workspace: Workspace; address: string }
           ))}
         </ul>
       )}
+      <PageLink
+        to={`${address}/suggestions`}
+        Icon={LightbulbIcon}
+        name="Suggestions"
+        count={suggestionCount}
+      />
       <PageLink to={`${address}/members`} Icon={UsersIcon} name="Members" />
       {can(workspace, 'audit.read') && (
         <PageLink to={`${address}/audit`} Icon={ClockCounterClockwiseIcon} name="Audit log" />
@@ -196,15 +204,16 @@ function Pages({ workspace, address }: { workspace: Workspace; address: string }
 }
 
 // `end` means: only active on exactly this address, not on the pages below it.
-type PageLinkProps = { to: string; end?: boolean; Icon: Icon; name: string };
+type PageLinkProps = { to: string; end?: boolean; Icon: Icon; name: string; count?: number };
 
-function PageLink({ to, end, Icon, name }: PageLinkProps) {
+function PageLink({ to, end, Icon, name, count = 0 }: PageLinkProps) {
   return (
     <NavLink to={to} end={end} className={linkStyle}>
       {({ isActive }) => (
         <>
           <Icon size={17} weight={isActive ? 'fill' : 'regular'} aria-hidden />
           {name}
+          {count > 0 && <span className="ml-auto text-xs text-muted">{count}</span>}
         </>
       )}
     </NavLink>

@@ -12,7 +12,7 @@ import { Dialog } from '../components/ui/Dialog';
 import { FormError } from '../components/ui/Messages';
 import { TextField } from '../components/ui/TextField';
 import { WorkspaceIcon } from '../components/WorkspaceIcon';
-import { changeLogo, deleteWorkspace, renameWorkspace } from '../lib/api';
+import { changeLogo, deleteWorkspace, renameWorkspace, switchAi } from '../lib/api';
 import { queryKeys } from '../lib/queries';
 import { useWorkspace } from '../lib/shell';
 
@@ -55,6 +55,12 @@ export function WorkspaceSettingsPage() {
               <span className="text-muted">{window.location.host}</span>/w/{workspace.slug}
             </p>
           </SettingsSection>
+          <SettingsSection
+            title="AI"
+            about="Finds delays in the project chats, and makes plans from a brief."
+          >
+            <AiSwitch workspace={workspace} />
+          </SettingsSection>
           {can(workspace, 'workspace.delete') && (
             <SettingsSection
               title="Delete workspace"
@@ -66,6 +72,48 @@ export function WorkspaceSettingsPage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Everyone sees what is read and where it goes. Only the owner can change it. */
+function AiSwitch({ workspace }: { workspace: Workspace }) {
+  const { isAiEnabled } = workspace;
+  const queryClient = useQueryClient();
+  const change = useMutation({
+    mutationFn: () => switchAi(workspace.id, !isAiEnabled),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.workspaces, exact: true }),
+  });
+  return (
+    <div className="flex flex-col items-start gap-4">
+      <p role="status" className="font-medium">
+        {isAiEnabled ? 'The AI is on' : 'The AI is off'}
+      </p>
+      <ul className="flex list-disc flex-col gap-1.5 pl-4 leading-relaxed text-pretty text-muted">
+        <li>
+          It reads new messages in the project chats. Messages from before it was turned on are
+          never read.
+        </li>
+        <li>
+          They go to the AI service Groq, with the names of the members and the titles, dates and
+          owners of the tasks. The email addresses of your accounts are not sent.
+        </li>
+        <li>It changes nothing by itself. Someone has to approve each suggestion.</li>
+      </ul>
+      <FormError error={change.error} onClose={change.reset} />
+      {can(workspace, 'ai.switch') ? (
+        <Button
+          look={isAiEnabled ? 'quiet' : 'primary'}
+          isBusy={change.isPending}
+          onClick={() => change.mutate()}
+        >
+          {isAiEnabled
+            ? change.isPending ? 'Turning off…' : 'Turn off the AI'
+            : change.isPending ? 'Turning on…' : 'Turn on the AI'}
+        </Button>
+      ) : (
+        <p className="text-[13px] text-muted">Only the owner can change this.</p>
+      )}
+    </div>
   );
 }
 

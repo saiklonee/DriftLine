@@ -2,6 +2,7 @@ import {
   AtIcon,
   BellIcon,
   CalendarBlankIcon,
+  LightbulbIcon,
   WarningIcon,
   type Icon,
 } from '@phosphor-icons/react';
@@ -16,6 +17,7 @@ const icons: Record<Notice['kind'], { Icon: Icon; color: string }> = {
   late: { Icon: WarningIcon, color: 'text-late' },
   due: { Icon: CalendarBlankIcon, color: 'text-muted' },
   mention: { Icon: AtIcon, color: 'text-accent' },
+  suggestion: { Icon: LightbulbIcon, color: 'text-accent' },
 };
 
 /** The bell. Closing the list marks everything in it as seen. */
@@ -60,7 +62,7 @@ export function Notices() {
           {notices.length === 0 ? (
             <p className="px-6 py-10 text-center leading-relaxed text-pretty text-muted">
               Nothing needs your attention. You hear here when your tasks are due or will be late,
-              and when someone mentions you.
+              when someone mentions you, and when the AI has a suggestion for you.
             </p>
           ) : (
             <ul className="overflow-y-auto p-1.5">

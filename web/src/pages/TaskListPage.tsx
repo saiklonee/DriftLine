@@ -1,10 +1,11 @@
+import { ListPlusIcon } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import type { Forecast, Member, Task, TaskStatus } from '@driftline/shared';
 import { AddTask } from '../components/tasks/AddTask';
 import { StatusIcon } from '../components/tasks/StatusIcon';
 import { TaskFacts } from '../components/tasks/TaskFacts';
-import { Button } from '../components/ui/Button';
+import { Button, buttonStyle } from '../components/ui/Button';
 import { FormError, LoadError } from '../components/ui/Messages';
 import { cn } from '../lib/cn';
 import { useMembers, useTasks } from '../lib/queries';
@@ -15,7 +16,9 @@ import { useShown } from '../lib/use-shown';
 
 /** The tasks of a project below each other. */
 export function TaskListPage() {
-  const tasks = useTasks(useWorkspace().id, useProject().id);
+  const workspace = useWorkspace();
+  const project = useProject();
+  const tasks = useTasks(workspace.id, project.id);
   const { move, error, clearError } = useTaskActions();
 
   if (tasks.isPending) return <LoadingTasks />;
@@ -27,7 +30,19 @@ export function TaskListPage() {
 
   return (
     <div className="mt-6">
-      <AddTask status="todo" />
+      <div className="flex gap-2">
+        <AddTask status="todo" className="min-w-0 flex-1" />
+        {workspace.isAiEnabled && (
+          <Link
+            to={`/w/${workspace.slug}/p/${project.slug}/plan`}
+            aria-label="Plan from a brief"
+            className={buttonStyle({ look: 'quiet', className: 'h-10' })}
+          >
+            <ListPlusIcon size={18} aria-hidden />
+            <span className="max-sm:hidden">Plan from a brief</span>
+          </Link>
+        )}
+      </div>
       {error && (
         <div className="mt-3">
           <FormError error={error} onClose={clearError} />
@@ -38,7 +53,7 @@ export function TaskListPage() {
           <h2 className="heading text-lg">No tasks yet</h2>
           <p className="mt-2 leading-relaxed text-pretty text-muted">
             Type the first one above and press Enter. You can add people, dates and what it waits
-            for afterwards.
+            for afterwards.{workspace.isAiEnabled && ' Or paste a brief, and get a plan to correct.'}
           </p>
         </div>
       )}

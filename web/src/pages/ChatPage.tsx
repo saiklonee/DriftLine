@@ -1,15 +1,24 @@
+import { CheckCircleIcon } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { can, findMentioned, type Member, type Message } from '@driftline/shared';
+import {
+  can,
+  findMentioned,
+  type Member,
+  type Message,
+  type Suggestion,
+} from '@driftline/shared';
 import { Bubble } from '../components/chat/Bubble';
 import { Composer } from '../components/chat/Composer';
 import { SaidText } from '../components/chat/Said';
 import { SaidMenu } from '../components/chat/SaidMenu';
+import { SuggestionCard } from '../components/suggestions/SuggestionCard';
 import { Button } from '../components/ui/Button';
 import { FormError, LoadError } from '../components/ui/Messages';
 import { deleteMessage } from '../lib/api';
 import { markRead, useSendMessage, type Unsent } from '../lib/chat';
-import { queryKeys, useCurrentUser, useMembers, useMessages } from '../lib/queries';
+import { formatShortDay } from '../lib/days';
+import { queryKeys, useCurrentUser, useMembers, useMessages, useSuggestions } from '../lib/queries';
 import { useProject, useWorkspace } from '../lib/shell';
 
 /** The conversation of one project. */
@@ -19,6 +28,7 @@ export function ChatPage() {
   const me = useCurrentUser().data;
   const members = useMembers(workspace.id).data ?? [];
   const chat = useMessages(workspace.id, project.id);
+  const suggestions = useSuggestions(workspace.id).data;
   const { unsent, send, sendAgain, forget } = useSendMessage();
   const queryClient = useQueryClient();
   const remove = useMutation({
@@ -35,6 +45,12 @@ export function ChatPage() {
 
   const waiting = unsent.filter(({ id }) => !messages.some((message) => message.id === id));
   const isEmpty = chat.isSuccess && messages.length === 0 && waiting.length === 0;
+  /** What the AI found in a message, and what was approved. Dismissed ones are gone. */
+  const foundIn = (messageId: string) =>
+    [...(suggestions?.pending ?? []), ...(suggestions?.decided ?? [])].filter(
+      ({ messageId: from, status }) =>
+        from === messageId && (status === 'pending' || status === 'approved'),
+    );
   const memberOf = (userId: string) => members.find((member) => member.userId === userId);
 
   return (
@@ -81,6 +97,7 @@ export function ChatPage() {
                 message={message}
                 member={memberOf(message.authorId)}
                 myId={me?.id}
+                suggestions={foundIn(message.id)}
                 startsDay={!isSameDay(all[index - 1]?.createdAt, message.createdAt)}
                 mayDelete={
                   message.authorId === me?.id || can(workspace, 'discussion.moderate')
@@ -119,6 +136,7 @@ type ItemProps = {
   message: Message;
   member?: Member;
   myId?: string;
+  suggestions: Suggestion[];
   startsDay: boolean;
   mayDelete: boolean;
   onDelete: () => void;
@@ -126,7 +144,9 @@ type ItemProps = {
 
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' });
 
-function MessageItem({ message, member, myId, startsDay, mayDelete, onDelete }: ItemProps) {
+function MessageItem(props: ItemProps) {
+  const { message, member, myId, suggestions, startsDay, mayDelete, onDelete } = props;
+  const project = useProject();
   return (
     <li>
       {startsDay && (
@@ -144,12 +164,41 @@ function MessageItem({ message, member, myId, startsDay, mayDelete, onDelete }: 
             <SaidMenu label={`Message by ${message.authorName}: options`} onDelete={onDelete} />
           )
         }
+        footer={
+          suggestions.length > 0 && (
+            <ul className="mt-2 flex w-[30rem] max-w-full flex-col gap-2">
+              {suggestions.map((suggestion) => (
+                <li key={suggestion.id}>
+                  {suggestion.status === 'pending' ? (
+                    <SuggestionCard suggestion={suggestion} project={project} />
+                  ) : (
+                    <Approved suggestion={suggestion} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          )
+        }
       >
         <SaidText mentions={message.mentions} myId={myId}>
           {message.body}
         </SaidText>
       </Bubble>
     </li>
+  );
+}
+
+function Approved({ suggestion }: { suggestion: Suggestion }) {
+  const { kind, task, waitsFor, expectedOn, decidedBy } = suggestion;
+  return (
+    <p className="flex gap-1.5 text-[13px] leading-relaxed text-pretty text-muted">
+      <CheckCircleIcon size={16} weight="fill" className="mt-0.5 shrink-0 text-accent" aria-hidden />
+      <span className="min-w-0 wrap-anywhere">
+        {kind === 'delay'
+          ? `${decidedBy} moved ${task?.title} to ${formatShortDay(expectedOn!)}`
+          : `${decidedBy} made ${task?.title} wait for ${waitsFor?.title}`}
+      </span>
+    </p>
   );
 }
 

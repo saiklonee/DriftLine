@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, Outlet, useOutletContext, useParams } from 'react-router';
+import { readChat } from '../lib/api';
 import { useLive } from '../lib/live';
 import { useProjects } from '../lib/queries';
 import { useWorkspace } from '../lib/shell';
@@ -51,6 +52,13 @@ function ShowsProject({ projectId, children }: { projectId: string; children: Re
     showProject(projectId);
     return () => showProject(null);
   }, [showProject, projectId]);
+
+  // Messages can be left unread by the AI, for example when it was down. This is the
+  // moment to catch up. If it fails, the page that lists the suggestions says so.
+  const { id: workspaceId, isAiEnabled } = useWorkspace();
+  useEffect(() => {
+    if (isAiEnabled) readChat(workspaceId, projectId).catch(() => {});
+  }, [workspaceId, isAiEnabled, projectId]);
   return children;
 }
 

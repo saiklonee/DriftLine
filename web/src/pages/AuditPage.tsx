@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { can, type AuditEntry, type Power, type Role, type TaskStatus } from '@driftline/shared';
+import { can, type AuditEntry, type Power, type Role, type SuggestionKind, type TaskStatus } from '@driftline/shared';
 import { Avatar } from '../components/Avatar';
 import { WorkspaceBar } from '../components/WorkspaceBar';
 import { Button } from '../components/ui/Button';
@@ -8,6 +8,7 @@ import { useAudit, useMembers } from '../lib/queries';
 import { formatDay } from '../lib/days';
 import { powersInWords, roleName } from '../lib/roles';
 import { useWorkspace } from '../lib/shell';
+import { countText } from '../lib/suggestions';
 import { statusName } from '../lib/tasks';
 
 export function AuditPage() {
@@ -285,7 +286,7 @@ function suggestion(task: ReactNode, after: AuditEntry['after']): ReactNode {
     case 'plan':
       return (
         <>
-          a plan with <Strong>{after!.taskCount}</Strong> tasks
+          a plan with <Strong>{countText(after!.taskCount as number)}</Strong>
         </>
       );
   }

@@ -18,6 +18,7 @@ import {
   getProjects,
   getRisk,
   getRoles,
+  getSuggestions,
   getTasks,
   getWorkspaces,
   searchTasks,
@@ -49,6 +50,7 @@ export const queryKeys = {
     projectId,
   ],
   mentions: (workspaceId: string) => ['workspaces', workspaceId, 'mentions'],
+  suggestions: (workspaceId: string) => ['workspaces', workspaceId, 'suggestions'],
   risk: (workspaceId: string) => ['workspaces', workspaceId, 'risk'],
   audit: (workspaceId: string) => ['workspaces', workspaceId, 'audit'],
 };
@@ -160,6 +162,13 @@ export function useMentions(workspaceId: string) {
   return useQuery({
     queryKey: queryKeys.mentions(workspaceId),
     queryFn: () => getMentions(workspaceId),
+  });
+}
+
+export function useSuggestions(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.suggestions(workspaceId),
+    queryFn: () => getSuggestions(workspaceId),
   });
 }
 

@@ -10,14 +10,18 @@ import {
   memberListSchema,
   mentionListSchema,
   messagePageSchema,
+  newPlanSchema,
   projectListSchema,
   projectSchema,
   riskSchema,
+  suggestionListSchema,
   taskListSchema,
   taskSchema,
   workspaceListSchema,
   workspaceSchema,
+  type Approval,
   type AuditPage,
+  type Brief,
   type Comment,
   type CurrentUser,
   type CustomRole,
@@ -37,6 +41,7 @@ import {
   type ProjectChange,
   type Risk,
   type RoleChoice,
+  type SuggestionList,
   type Task,
   type TaskChange,
   type TaskMove,
@@ -278,6 +283,39 @@ export async function sendMessage(workspaceId: string, projectId: string, messag
 
 export async function deleteMessage(workspaceId: string, messageId: string) {
   await request('DELETE', `/api/workspaces/${workspaceId}/messages/${messageId}`);
+}
+
+/** What the AI suggests, and what became of the last ones. */
+export async function getSuggestions(workspaceId: string): Promise<SuggestionList> {
+  const path = `/api/workspaces/${workspaceId}/suggestions`;
+  return suggestionListSchema.parse(await request('GET', path));
+}
+
+export async function approveSuggestion(workspaceId: string, id: string, approval: Approval) {
+  await request('POST', `/api/workspaces/${workspaceId}/suggestions/${id}/approve`, approval);
+}
+
+export async function refuseSuggestion(workspaceId: string, id: string) {
+  await request('POST', `/api/workspaces/${workspaceId}/suggestions/${id}/refuse`);
+}
+
+/** Takes up to a minute, because the AI writes the plan now. Returns the suggestion's id. */
+export async function makePlan(
+  workspaceId: string,
+  projectId: string,
+  brief: Brief,
+): Promise<string> {
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/plans`;
+  return newPlanSchema.parse(await request('POST', path, brief)).suggestionId;
+}
+
+/** Lets the AI read messages that it could not read when they were written. */
+export async function readChat(workspaceId: string, projectId: string) {
+  await request('POST', `/api/workspaces/${workspaceId}/projects/${projectId}/read-chat`);
+}
+
+export async function switchAi(workspaceId: string, isEnabled: boolean) {
+  await request('PUT', `/api/workspaces/${workspaceId}/ai`, { isEnabled });
 }
 
 /** How all projects are doing on this day, and which of your tasks need attention. */

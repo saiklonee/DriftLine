@@ -1,16 +1,17 @@
 import { can, type Risk, type TaskWarning } from '@driftline/shared';
 import { readKey } from './chat';
 import { formatShortDay } from './days';
-import { useCurrentUser, useMentions, useProjects, useRisk } from './queries';
+import { useCurrentUser, useMentions, useProjects, useRisk, useSuggestions } from './queries';
 import { remember, useRemembered } from './remember';
 import { lateText } from './risk';
 import { useWorkspace } from './shell';
+import { titleOf } from './suggestions';
 import { useToday } from './use-today';
 
 export type Notice = {
   /** Different again when the news changes: "3 days late" after "2 days late". */
   key: string;
-  kind: 'late' | 'due' | 'mention';
+  kind: 'late' | 'due' | 'mention' | 'suggestion';
   title: string;
   text: string;
   to: string;
@@ -19,7 +20,8 @@ export type Notice = {
 
 /**
  * What you have to know in this workspace: your tasks that are due or will be late,
- * projects that will be late if you manage them, and messages that mention you.
+ * projects that will be late if you manage them, messages that mention you, and what the
+ * AI suggests for your tasks and projects.
  *
  * Nothing here is saved as a notification. It follows from the tasks and the chat, so
  * it goes away by itself when the reason is gone.
@@ -31,6 +33,7 @@ export function useNotices() {
   const projects = useProjects(workspace.id).data ?? [];
   const risk = useRisk(workspace.id).data;
   const mentions = useMentions(workspace.id).data ?? [];
+  const suggestions = useSuggestions(workspace.id).data?.pending ?? [];
 
   const seenKey = `driftline-seen-${workspace.id}-${me?.id}`;
   const [seenText, ...chatRead] = useRemembered([
@@ -62,6 +65,22 @@ export function useNotices() {
       },
       address && `${address}/chat`,
       Boolean(readUntil && new Date(readUntil) >= mention.createdAt),
+    );
+  }
+  for (const suggestion of suggestions) {
+    const { projectId, task } = suggestion;
+    const project = projects.find((item) => item.id === projectId);
+    const isMine = task?.assigneeId === me?.id || project?.managerId === me?.id;
+    // Who asked for a plan is looking at it already.
+    if (!task || !isMine) continue;
+    add(
+      {
+        key: suggestion.id,
+        kind: 'suggestion',
+        title: titleOf(suggestion),
+        text: `${suggestion.authorName}: ${suggestion.source ?? ''}`,
+      },
+      `/w/${workspace.slug}/suggestions`,
     );
   }
   for (const { projectId, daysLate, finishOn } of lateProjects(risk)) {

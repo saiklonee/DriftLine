@@ -11,11 +11,14 @@ import { InvitePage } from './pages/InvitePage';
 import { LoginPage } from './pages/LoginPage';
 import { MembersPage } from './pages/MembersPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { PlanPage } from './pages/PlanPage';
 import { ProjectPage } from './pages/ProjectPage';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { RolesPage } from './pages/RolesPage';
+import { NewPlanPage } from './pages/NewPlanPage';
 import { SignUpPage } from './pages/SignUpPage';
+import { SuggestionsPage } from './pages/SuggestionsPage';
 import { TaskListPage } from './pages/TaskListPage';
 import { WorkspaceSettingsPage } from './pages/WorkspaceSettingsPage';
 import { WorkspacesPage } from './pages/WorkspacesPage';
@@ -39,10 +42,13 @@ export function App() {
               <Route path="health" element={<HealthPage />} />
               <Route path="chat" element={<ChatPage />} />
             </Route>
+            <Route path="plan" element={<NewPlanPage />} />
+            <Route path="plan/:suggestionId" element={<PlanPage />} />
             <Route path="settings" element={<ProjectSettingsPage />} />
           </Route>
           <Route path="members" element={<MembersPage />} />
           <Route path="members/roles" element={<RolesPage />} />
+          <Route path="suggestions" element={<SuggestionsPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="settings" element={<WorkspaceSettingsPage />} />
         </Route>

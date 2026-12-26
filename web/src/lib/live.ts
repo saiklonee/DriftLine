@@ -58,12 +58,17 @@ function touchedBy({ action, projectId, taskId }: Change, workspaceId: string): 
     case 'invite':
       keys.push(queryKeys.invites(workspaceId));
       break;
+    case 'suggestion':
+      keys.push(queryKeys.suggestions(workspaceId));
+      break;
     default:
       // The list of projects also has the number of tasks and the last message.
       keys.push(queryKeys.projects(workspaceId));
   }
   // Deadlines and delays come from these three. Talking changes none of them.
   if (/^(project|task|member)\./.test(action)) keys.push(queryKeys.risk(workspaceId));
+  // A suggestion shows the task as it is now, and goes away with its task or message.
+  if (/^task\.|\.deleted$/.test(action)) keys.push(queryKeys.suggestions(workspaceId));
   if (action.startsWith('message.')) {
     keys.push(queryKeys.messages(workspaceId, projectId!), queryKeys.mentions(workspaceId));
   }
