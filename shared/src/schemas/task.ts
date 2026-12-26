@@ -22,6 +22,8 @@ export const taskSchema = z.object({
   assigneeId: z.string().nullable(),
   startOn: z.string().nullable(),
   dueOn: z.string().nullable(),
+  /** When it will really be finished, if someone knows better than the plan. */
+  expectedOn: z.string().nullable(),
   /** The tasks that must be finished before this one. */
   waitsFor: z.array(z.uuid()),
   commentCount: z.int(),
@@ -43,6 +45,7 @@ export const taskChangeSchema = z
     assigneeId: z.string().nullable(),
     startOn: daySchema.nullable(),
     dueOn: daySchema.nullable(),
+    expectedOn: daySchema.nullable(),
   })
   .partial();
 export type TaskChange = z.infer<typeof taskChangeSchema>;
