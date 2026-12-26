@@ -1,0 +1,34 @@
+name: Update live database
+
+# Runs `npm run db:live` on GitHub, so nobody has to download the code for it.
+# It starts only by hand: Actions, Update live database, Run workflow. Choose the
+# branch with the new migrations, and do this before they are pushed to main.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+# Two updates at once wait for each other.
+concurrency: live-database
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Update the live database and check the isolation rules
+        env:
+          # The text of .env.live, saved in the repo's settings under Actions secrets.
+          LIVE_DATABASE: ${{ secrets.LIVE_DATABASE }}
+        run: |
+          if [ -z "$LIVE_DATABASE" ]; then
+            echo "::error::The secret LIVE_DATABASE is missing. See README.md."
+            exit 1
+          fi
+          printf '%s\n' "$LIVE_DATABASE" | tr -d '\r' > .env.live
+          npm run db:live
