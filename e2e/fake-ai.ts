@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 
-// Plays the AI service in the browser test, so that the test needs no key and always gets
-// the same answer. It understands exactly two sentences of a chat and two of a meeting, and
+// Plays the AI service and the email service in the browser test, so that the test needs no
+// key and always gets the same answer. It understands exactly two sentences of a chat and two of a meeting, and
 // has one plan.
 
 const plan = [
@@ -66,12 +66,29 @@ function readTranscript(question: string) {
   };
 }
 
+type Email = { to: { email: string }[]; textContent: string };
+/** The last email to each address. A test reads it at /emails/:address. */
+const emails = new Map<string, Email>();
+
 createServer(async (request, response) => {
+  const url = request.url ?? '/';
   let body = '';
   for await (const part of request) body += part;
   response.setHeader('content-type', 'application/json');
-  // Playwright asks with GET whether this is running.
-  if (request.method === 'GET') return response.end('{}');
+  if (request.method === 'GET') {
+    // Playwright asks for / to see whether this is running.
+    return response.end(JSON.stringify(emails.get(decodeURIComponent(url.slice('/emails/'.length))) ?? {}));
+  }
+  if (url === '/emails') {
+    const email = JSON.parse(body) as Email;
+    emails.set(email.to[0]!.email, email);
+    response.statusCode = 201;
+    return response.end('{}');
+  }
+  if (url === '/audio/transcriptions') {
+    // It hears the same two sentences in every recording.
+    return response.end(JSON.stringify({ text: 'We decided to open on Friday. I will book the room.' }));
+  }
   const { messages } = JSON.parse(body) as { messages: { content: string }[] };
   const content = JSON.stringify(answer(messages.at(-1)!.content));
   response.end(JSON.stringify({ choices: [{ message: { content } }] }));

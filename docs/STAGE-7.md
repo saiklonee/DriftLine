@@ -100,10 +100,10 @@ Those with `…` start with `/api/workspaces/:id`.
 - **"Today" in the calendar is the day in UTC**, because a calendar app does not say where you are.
 
 ## Done when
-- [ ] GitHub, calendar, email and recordings work in a real browser, also on a phone and in dark mode.
-- [ ] An accessibility checker (axe) finds nothing on the new screens.
-- [ ] The isolation tests and the SQL proof cover the three new tables.
-- [ ] Fake, old and repeated calls from GitHub change nothing.
+- [x] GitHub, calendar, email and recordings work in a real browser, also on a phone and in dark mode.
+- [x] An accessibility checker (axe) finds nothing on the new screens.
+- [x] The isolation tests and the SQL proof cover the three new tables.
+- [x] Fake, old and repeated calls from GitHub change nothing.
 - [ ] Tried once with the real GitHub, Brevo and Groq.
 - [ ] Live.
 

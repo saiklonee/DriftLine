@@ -68,5 +68,5 @@ test('a brief becomes a plan, and a message in the chat moves it', async ({ brow
 
   // The history says who approved it.
   await mia.getByRole('link', { name: 'Audit log' }).click();
-  await expect(mia.getByText(/approved a suggestion of the AI: Build the website/)).toBeVisible();
+  await expect(mia.getByText(/approved a suggestion from the AI: Build the website/)).toBeVisible();
 });

@@ -28,8 +28,8 @@ export async function invite(page: Page, email: string) {
   await page.getByRole('link', { name: 'Members', exact: true }).click();
   await page.getByRole('button', { name: 'Invite', exact: true }).click();
   await page.getByRole('dialog').getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Create invite link' }).click();
-  const link = await page.getByLabel('Invite link').inputValue();
+  await page.getByRole('dialog').getByRole('button', { name: 'Invite' }).click();
+  const link = await page.getByRole('textbox', { name: 'Invite link' }).inputValue();
   await page.keyboard.press('Escape');
   return link;
 }

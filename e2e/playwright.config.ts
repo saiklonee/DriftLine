@@ -17,7 +17,14 @@ export default defineConfig({
       cwd: '..',
       // For the AI test. A dev server that runs already has your settings instead, so stop
       // it first.
-      env: { AI_API_URL: fakeAi, AI_API_KEY: 'fake', AI_QUIET_MS: '300' },
+      env: {
+        AI_API_URL: fakeAi,
+        AI_API_KEY: 'fake',
+        AI_QUIET_MS: '300',
+        EMAIL_API_URL: `${fakeAi}/emails`,
+        EMAIL_API_KEY: 'fake',
+        EMAIL_FROM: 'hello@test.invalid',
+      },
       // This address goes through Vite to the API, so both must be up.
       url: 'http://localhost:5173/api/health',
       reuseExistingServer: !process.env.CI,
