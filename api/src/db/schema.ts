@@ -1,20 +1,26 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  date,
+  doublePrecision,
+  foreignKey,
   index,
+  integer,
   jsonb,
   pgEnum,
   pgTable,
   primaryKey,
   text,
   timestamp,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth-schema.js';
 
 // The workspace tables. Each row belongs to exactly one workspace.
 // This file only describes columns. The row-level security policies that keep
-// workspaces apart are plain SQL, in migrations/0001_row_level_security.sql.
+// workspaces apart are plain SQL, in migrations/0001_row_level_security.sql and
+// migrations/0006_work_row_level_security.sql.
 
 export const workspaceRole = pgEnum('workspace_role', ['owner', 'admin', 'member']);
 
@@ -98,5 +104,153 @@ export const auditLog = pgTable(
   (table) => [
     // The audit page reads one workspace, newest first.
     index('audit_log_workspace_created_idx').on(table.workspaceId, table.createdAt, table.id),
+  ],
+);
+
+// Projects, tasks, links between tasks, and comments.
+//
+// Postgres does not apply row-level security when it checks a foreign key. A link
+// with only an id could therefore point into another workspace. So links between
+// these tables carry the workspace_id as well, and both parts must match. That is
+// what the unique(workspace_id, ..., id) lines are for: a link needs a unique target.
+
+export const taskStatus = pgEnum('task_status', ['todo', 'in_progress', 'done']);
+
+export const projects = pgTable(
+  'projects',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    name: text('name').notNull(),
+    // The readable part of the address, unique inside its workspace.
+    slug: text('slug').notNull(),
+    // A small picture as text (see imageSchema), or null.
+    image: text('image'),
+    dueOn: date('due_on'),
+    // Hands out task numbers: 1, 2, 3 in each project.
+    nextTaskNumber: integer('next_task_number').notNull().default(1),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (table) => [
+    unique('projects_workspace_id_key').on(table.workspaceId, table.id),
+    unique('projects_workspace_slug_key').on(table.workspaceId, table.slug),
+  ],
+);
+
+export const tasks = pgTable(
+  'tasks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull().default(''),
+    status: taskStatus('status').notNull().default('todo'),
+    assigneeId: text('assignee_id'),
+    // Days without a time, so "due Friday" is Friday for everyone.
+    startOn: date('start_on'),
+    dueOn: date('due_on'),
+    // The place in its column. A moved card gets a number between its neighbours.
+    position: doublePrecision('position').notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (table) => [
+    unique('tasks_workspace_id_key').on(table.workspaceId, table.id),
+    unique('tasks_project_id_key').on(table.workspaceId, table.projectId, table.id),
+    unique('tasks_project_number_key').on(table.workspaceId, table.projectId, table.number),
+    foreignKey({
+      name: 'tasks_project_fk',
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projects.workspaceId, projects.id],
+    }),
+    // Only members can be assigned. It also means that a member who still has
+    // tasks cannot be removed: the app must unassign them first, and record it.
+    foreignKey({
+      name: 'tasks_assignee_fk',
+      columns: [table.workspaceId, table.assigneeId],
+      foreignColumns: [workspaceMembers.workspaceId, workspaceMembers.userId],
+    }),
+    index('tasks_assignee_idx').on(table.workspaceId, table.assigneeId),
+    check('tasks_due_after_start', sql`${table.dueOn} >= ${table.startOn}`),
+  ],
+);
+
+// One row means "task_id waits for depends_on_id".
+export const taskDependencies = pgTable(
+  'task_dependencies',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    // Part of both links below, so the two tasks are always in the same project.
+    projectId: uuid('project_id').notNull(),
+    taskId: uuid('task_id').notNull(),
+    dependsOnId: uuid('depends_on_id').notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // Starts with the workspace, so a "this already exists" error can only be about
+    // your own links. It would otherwise tell you about another workspace's.
+    primaryKey({
+      name: 'task_dependencies_pk',
+      columns: [table.workspaceId, table.taskId, table.dependsOnId],
+    }),
+    foreignKey({
+      name: 'task_dependencies_task_fk',
+      columns: [table.workspaceId, table.projectId, table.taskId],
+      foreignColumns: [tasks.workspaceId, tasks.projectId, tasks.id],
+    }),
+    foreignKey({
+      name: 'task_dependencies_depends_on_fk',
+      columns: [table.workspaceId, table.projectId, table.dependsOnId],
+      foreignColumns: [tasks.workspaceId, tasks.projectId, tasks.id],
+    }),
+    index('task_dependencies_project_idx').on(table.workspaceId, table.projectId),
+    // Longer circles (A waits for B, B waits for A) are refused by the app.
+    check('task_dependencies_not_itself', sql`${table.taskId} <> ${table.dependsOnId}`),
+  ],
+);
+
+export const comments = pgTable(
+  'comments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    taskId: uuid('task_id').notNull(),
+    // Not a link to the member: comments stay when their author leaves.
+    authorId: text('author_id')
+      .notNull()
+      .references(() => user.id),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    editedAt: timestamp('edited_at', { withTimezone: true }),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'comments_task_fk',
+      columns: [table.workspaceId, table.taskId],
+      foreignColumns: [tasks.workspaceId, tasks.id],
+    }),
+    index('comments_task_created_idx').on(table.workspaceId, table.taskId, table.createdAt),
   ],
 );

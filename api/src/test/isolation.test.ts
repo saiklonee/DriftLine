@@ -20,8 +20,14 @@ import { appPool, rawSql } from './raw-sql.js';
 const A = randomUUID();
 const B = randomUUID();
 
+// The project and tasks that createWorkspace makes, by workspace id.
+type Work = { project: string; first: string; second: string };
+const work: Record<string, Work> = {};
+
 // The error code Postgres uses both for a missing GRANT and a broken policy.
 const REFUSED = '42501';
+// The code for a link whose target does not exist (a foreign key).
+const NO_SUCH_TARGET = '23503';
 
 async function createWorkspace(workspaceId: string, name: string, ownerId: string) {
   const owner = { userId: ownerId, workspaceId };
@@ -47,6 +53,36 @@ async function createWorkspace(workspaceId: string, name: string, ownerId: strin
      VALUES ($1::uuid, $2, 'workspace.created', 'workspace', $1::uuid)`,
     [workspaceId, ownerId],
   );
+  work[workspaceId] = await createWork(workspaceId, ownerId);
+}
+
+/** A project with two tasks. The second waits for the first, and has a comment. */
+async function createWork(workspaceId: string, ownerId: string): Promise<Work> {
+  const owner = { userId: ownerId, workspaceId };
+  const [project, first, second] = [randomUUID(), randomUUID(), randomUUID()];
+  await rawSql(
+    owner,
+    `INSERT INTO projects (id, workspace_id, name, slug, created_by) VALUES ($1, $2, 'Launch', 'launch', $3)`,
+    [project, workspaceId, ownerId],
+  );
+  await rawSql(
+    owner,
+    `INSERT INTO tasks (id, workspace_id, project_id, number, title, assignee_id, position, created_by)
+     VALUES ($1, $3, $4, 1, 'First', $5, 1, $5), ($2, $3, $4, 2, 'Second', $5, 2, $5)`,
+    [first, second, workspaceId, project, ownerId],
+  );
+  await rawSql(
+    owner,
+    `INSERT INTO task_dependencies (workspace_id, project_id, task_id, depends_on_id, created_by)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [workspaceId, project, second, first, ownerId],
+  );
+  await rawSql(
+    owner,
+    `INSERT INTO comments (workspace_id, task_id, author_id, body) VALUES ($1, $2, $3, 'Hello')`,
+    [workspaceId, second, ownerId],
+  );
+  return { project, first, second };
 }
 
 beforeAll(async () => {
@@ -154,6 +190,10 @@ describe('raw SQL writes from A into B', () => {
     ['change a role', `UPDATE workspace_members SET role = 'owner' WHERE workspace_id = $1`],
     ['remove a member', `DELETE FROM workspace_members WHERE workspace_id = $1`],
     ['revoke an invite', `UPDATE invites SET revoked_at = now() WHERE workspace_id = $1`],
+    ['delete a project', `UPDATE projects SET deleted_at = now() WHERE workspace_id = $1`],
+    ['finish a task', `UPDATE tasks SET status = 'done' WHERE workspace_id = $1`],
+    ['remove a dependency', `DELETE FROM task_dependencies WHERE workspace_id = $1`],
+    ['edit a comment', `UPDATE comments SET body = 'hacked' WHERE workspace_id = $1`],
   ])('cannot %s: no row is found', async (_name, query) => {
     expect((await rawSql(sara, query, [B])).rowCount).toBe(0);
   });
@@ -177,13 +217,147 @@ describe('raw SQL writes from A into B', () => {
       `INSERT INTO audit_log (workspace_id, actor_user_id, action, entity_type, entity_id)
        VALUES ($1, 'sara', 'x', 'x', 'x')`,
     ],
+    [
+      'create a project',
+      `INSERT INTO projects (workspace_id, name, slug, created_by) VALUES ($1, 'x', 'x', 'sara')`,
+    ],
+    [
+      'create a task',
+      `INSERT INTO tasks (workspace_id, project_id, number, title, position, created_by)
+       SELECT $1, project_id, 9, 'x', 9, 'sara' FROM tasks LIMIT 1`,
+    ],
+    [
+      'add a dependency',
+      `INSERT INTO task_dependencies (workspace_id, project_id, task_id, depends_on_id, created_by)
+       SELECT $1, project_id, depends_on_id, task_id, 'sara' FROM task_dependencies LIMIT 1`,
+    ],
+    [
+      'write a comment',
+      `INSERT INTO comments (workspace_id, task_id, author_id, body)
+       SELECT $1, task_id, 'sara', 'x' FROM comments LIMIT 1`,
+    ],
     ['move an invite there', `UPDATE invites SET workspace_id = $1`],
+    ['move a project there', `UPDATE projects SET workspace_id = $1`],
     [
       'move a membership there',
       `UPDATE workspace_members SET workspace_id = $1 WHERE user_id = 'sara'`,
     ],
   ])('cannot %s: Postgres refuses', async (_name, query) => {
     await expect(rawSql(sara, query, [B])).rejects.toMatchObject({ code: REFUSED });
+  });
+});
+
+// Row-level security does not help here. Postgres skips it when it checks a foreign
+// key, so B's rows count as existing. Only the workspace_id inside each link stops
+// these. Every query writes a row of A, which row-level security allows.
+describe('links from A to something in B', () => {
+  const sara = { userId: 'sara', workspaceId: A };
+  const a = () => work[A]!;
+  const b = () => work[B]!;
+  const refused = (constraint: string) => ({ code: NO_SUCH_TARGET, constraint });
+
+  it("cannot put a task in B's project", async () => {
+    const query = `INSERT INTO tasks (workspace_id, project_id, number, title, position, created_by)
+                   VALUES ($1, $2, 9, 'x', 9, 'sara')`;
+    await expect(rawSql(sara, query, [A, b().project])).rejects.toMatchObject(
+      refused('tasks_project_fk'),
+    );
+  });
+
+  it('cannot assign a task to someone who is only in B', async () => {
+    const query = `UPDATE tasks SET assignee_id = 'lee' WHERE id = $1`;
+    await expect(rawSql(sara, query, [a().first])).rejects.toMatchObject(
+      refused('tasks_assignee_fk'),
+    );
+  });
+
+  it("cannot comment on B's task", async () => {
+    const query = `INSERT INTO comments (workspace_id, task_id, author_id, body)
+                   VALUES ($1, $2, 'sara', 'x')`;
+    await expect(rawSql(sara, query, [A, b().first])).rejects.toMatchObject(
+      refused('comments_task_fk'),
+    );
+  });
+
+  const addLink = `INSERT INTO task_dependencies (workspace_id, project_id, task_id, depends_on_id, created_by)
+                   VALUES ($1, $2, $3, $4, 'sara')`;
+
+  it("cannot wait for B's task", async () => {
+    const values = [A, a().project, a().first, b().first];
+    await expect(rawSql(sara, addLink, values)).rejects.toMatchObject(
+      refused('task_dependencies_depends_on_fk'),
+    );
+  });
+
+  it("cannot make B's task wait", async () => {
+    const values = [A, a().project, b().first, a().first];
+    await expect(rawSql(sara, addLink, values)).rejects.toMatchObject(
+      refused('task_dependencies_task_fk'),
+    );
+  });
+
+  it('gives the same error for a link that B already has, so nothing is revealed', async () => {
+    const values = [A, b().project, b().second, b().first];
+    await expect(rawSql(sara, addLink, values)).rejects.toMatchObject({ code: NO_SUCH_TARGET });
+  });
+
+  it('cannot link tasks of two projects, even in the same workspace', async () => {
+    const other = randomUUID();
+    const task = randomUUID();
+    await rawSql(
+      sara,
+      `INSERT INTO projects (id, workspace_id, name, slug, created_by) VALUES ($1, $2, 'Other', 'other', 'sara')`,
+      [other, A],
+    );
+    await rawSql(
+      sara,
+      `INSERT INTO tasks (id, workspace_id, project_id, number, title, position, created_by)
+       VALUES ($1, $2, $3, 1, 'x', 1, 'sara')`,
+      [task, A, other],
+    );
+    const values = [A, a().project, a().first, task];
+    await expect(rawSql(sara, addLink, values)).rejects.toMatchObject(
+      refused('task_dependencies_depends_on_fk'),
+    );
+  });
+});
+
+describe('rules the database keeps for work', () => {
+  const sara = { userId: 'sara', workspaceId: A };
+
+  it('refuses a due date before the start date', async () => {
+    const query = `UPDATE tasks SET start_on = '2030-01-02', due_on = '2030-01-01'`;
+    await expect(rawSql(sara, query)).rejects.toMatchObject({ constraint: 'tasks_due_after_start' });
+  });
+
+  it('refuses a task that waits for itself', async () => {
+    const query = `INSERT INTO task_dependencies (workspace_id, project_id, task_id, depends_on_id, created_by)
+                   VALUES ($1, $2, $3, $3, 'sara')`;
+    const values = [A, work[A]!.project, work[A]!.first];
+    await expect(rawSql(sara, query, values)).rejects.toMatchObject({
+      constraint: 'task_dependencies_not_itself',
+    });
+  });
+
+  it('refuses the same task number twice in one project', async () => {
+    const query = `UPDATE tasks SET number = 1 WHERE id = $1`;
+    await expect(rawSql(sara, query, [work[A]!.second])).rejects.toMatchObject({
+      constraint: 'tasks_project_number_key',
+    });
+  });
+
+  it('refuses to remove a member who still has tasks', async () => {
+    const query = `DELETE FROM workspace_members WHERE user_id = 'sara'`;
+    await expect(rawSql(sara, query)).rejects.toMatchObject({ constraint: 'tasks_assignee_fk' });
+  });
+
+  it.each(['projects', 'tasks', 'comments'])('never deletes rows from %s', async (table) => {
+    await expect(rawSql(sara, `DELETE FROM ${table}`)).rejects.toMatchObject({ code: REFUSED });
+  });
+
+  it('never changes a dependency, only adds or removes one', async () => {
+    const query = `UPDATE task_dependencies SET created_at = now()`;
+    await expect(rawSql(sara, query)).rejects.toMatchObject({ code: REFUSED });
   });
 });
 

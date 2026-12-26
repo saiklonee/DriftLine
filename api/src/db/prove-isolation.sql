@@ -1,7 +1,7 @@
 -- Proves the database rules by trying to break them as the limited app login.
 -- Run it with `npm run db:prove`. The first broken rule stops it with an error.
 -- Everything happens in one transaction that is undone at the end, so it leaves
--- no rows behind. This is a short check; the full test file is build step 3.
+-- no rows behind. This is a short check; api/src/test/isolation.test.ts tests more.
 --
 -- How to read it:
 --   set_config(name, value, true)  sets a value for this transaction only
@@ -37,6 +37,15 @@ INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_
   VALUES (current_workspace_id(), 'new@proof.invalid', 'member', 'proof-b', 'proof-lee', now() + interval '7 days');
 INSERT INTO audit_log (workspace_id, actor_user_id, action, entity_type, entity_id)
   VALUES (current_workspace_id(), 'proof-lee', 'workspace.created', 'workspace', current_workspace_id());
+INSERT INTO projects (id, workspace_id, name, slug, created_by)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000001', current_workspace_id(), 'Project B', 'proof', 'proof-lee');
+INSERT INTO tasks (id, workspace_id, project_id, number, title, assignee_id, position, created_by)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000002', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 1, 'Task B1', 'proof-lee', 1, 'proof-lee'),
+         ('bbbbbbbb-0000-4000-8000-000000000003', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 2, 'Task B2', NULL, 2, 'proof-lee');
+INSERT INTO task_dependencies (workspace_id, project_id, task_id, depends_on_id, created_by)
+  VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000003', 'bbbbbbbb-0000-4000-8000-000000000002', 'proof-lee');
+INSERT INTO comments (workspace_id, task_id, author_id, body)
+  VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000002', 'proof-lee', 'Comment B');
 
 SELECT set_config('app.user_id', 'proof-sara', true),
        set_config('app.workspace_id', 'aaaaaaaa-0000-4000-8000-000000000000', true);
@@ -48,11 +57,20 @@ INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_
   VALUES (current_workspace_id(), 'new@proof.invalid', 'member', 'proof-a', 'proof-sara', now() + interval '7 days');
 INSERT INTO audit_log (workspace_id, actor_user_id, action, entity_type, entity_id)
   VALUES (current_workspace_id(), 'proof-sara', 'workspace.created', 'workspace', current_workspace_id());
+INSERT INTO projects (id, workspace_id, name, slug, created_by)
+  VALUES ('aaaaaaaa-0000-4000-8000-000000000001', current_workspace_id(), 'Project A', 'proof', 'proof-sara');
+INSERT INTO tasks (id, workspace_id, project_id, number, title, assignee_id, position, created_by)
+  VALUES ('aaaaaaaa-0000-4000-8000-000000000002', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 1, 'Task A1', 'proof-sara', 1, 'proof-sara'),
+         ('aaaaaaaa-0000-4000-8000-000000000003', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 2, 'Task A2', NULL, 2, 'proof-sara');
+INSERT INTO task_dependencies (workspace_id, project_id, task_id, depends_on_id, created_by)
+  VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000002', 'proof-sara');
+INSERT INTO comments (workspace_id, task_id, author_id, body)
+  VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000002', 'proof-sara', 'Comment A');
 
 -- From here on we are Sara, inside workspace A ---------------------------------
 
 -- Each query has no WHERE on purpose: only row-level security is filtering.
--- Exactly one row each means A's row is visible and B's are not. Sara is in B too,
+-- Only A's rows may appear, and none of B's. Sara is in B too,
 -- so this also shows that her own row in B stays hidden while she works in A.
 DO $$
 BEGIN
@@ -60,7 +78,11 @@ BEGIN
   ASSERT (SELECT array_agg(user_id) FROM workspace_members) = ARRAY['proof-sara'], 'workspace_members leaked';
   ASSERT (SELECT array_agg(token_hash) FROM invites) = ARRAY['proof-a'], 'invites leaked';
   ASSERT (SELECT array_agg(actor_user_id) FROM audit_log) = ARRAY['proof-sara'], 'audit_log leaked';
-  RAISE NOTICE 'PASS  in workspace A, all 4 tables show A''s row and hide B''s';
+  ASSERT (SELECT array_agg(name) FROM projects) = ARRAY['Project A'], 'projects leaked';
+  ASSERT (SELECT array_agg(title ORDER BY title) FROM tasks) = ARRAY['Task A1', 'Task A2'], 'tasks leaked';
+  ASSERT (SELECT array_agg(created_by) FROM task_dependencies) = ARRAY['proof-sara'], 'task_dependencies leaked';
+  ASSERT (SELECT array_agg(body) FROM comments) = ARRAY['Comment A'], 'comments leaked';
+  RAISE NOTICE 'PASS  in workspace A, all 8 tables show A''s rows and hide B''s';
 END $$;
 
 DO $$
@@ -76,6 +98,18 @@ BEGIN
   DELETE FROM workspace_members WHERE user_id = 'proof-lee';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'removed a member of workspace B';
+  UPDATE projects SET name = 'Hacked' WHERE name = 'Project B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'changed a project of workspace B';
+  UPDATE tasks SET status = 'done' WHERE title LIKE 'Task B%';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'changed a task of workspace B';
+  DELETE FROM task_dependencies WHERE created_by = 'proof-lee';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'removed a dependency of workspace B';
+  UPDATE comments SET body = 'Hacked' WHERE body = 'Comment B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'changed a comment of workspace B';
   RAISE NOTICE 'PASS  updating or deleting B''s rows changes 0 rows';
 END $$;
 
@@ -94,6 +128,46 @@ BEGIN
   RAISE EXCEPTION 'moved an invite into workspace B';
 EXCEPTION WHEN insufficient_privilege THEN
   RAISE NOTICE 'PASS  moving an invite into B is refused: %', SQLERRM;
+END $$;
+
+-- Links from A into B ----------------------------------------------------------
+-- Row-level security does not check these: Postgres skips it for foreign keys.
+-- They are refused because every link carries the workspace_id as well.
+
+DO $$
+BEGIN
+  INSERT INTO tasks (workspace_id, project_id, number, title, position, created_by)
+    VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 9, 'x', 9, 'proof-sara');
+  RAISE EXCEPTION 'put a task of A in a project of B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  a task in B''s project is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  UPDATE tasks SET assignee_id = 'proof-lee';
+  RAISE EXCEPTION 'assigned a task of A to someone who is only in B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  assigning a task to someone outside A is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  INSERT INTO comments (workspace_id, task_id, author_id, body)
+    VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000002', 'proof-sara', 'x');
+  RAISE EXCEPTION 'commented on a task of B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  a comment on B''s task is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  INSERT INTO task_dependencies (workspace_id, project_id, task_id, depends_on_id, created_by)
+    VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001',
+            'aaaaaaaa-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000002', 'proof-sara');
+  RAISE EXCEPTION 'made a task of A wait for a task of B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  waiting for B''s task is refused: %', SQLERRM;
 END $$;
 
 -- The audit log: Sara attacks her own workspace's history ----------------------
@@ -142,6 +216,10 @@ BEGIN
     'Sara should see her own two memberships and nobody else''s';
   ASSERT (SELECT count(*) FROM invites) = 0, 'invites visible without a workspace';
   ASSERT (SELECT count(*) FROM audit_log) = 0, 'audit_log visible without a workspace';
+  ASSERT (SELECT count(*) FROM projects) = 0, 'projects visible without a workspace';
+  ASSERT (SELECT count(*) FROM tasks) = 0, 'tasks visible without a workspace';
+  ASSERT (SELECT count(*) FROM task_dependencies) = 0, 'task_dependencies visible without a workspace';
+  ASSERT (SELECT count(*) FROM comments) = 0, 'comments visible without a workspace';
   RAISE NOTICE 'PASS  with no workspace chosen, Sara sees only her own list: A and B';
 END $$;
 
@@ -160,7 +238,11 @@ BEGIN
   ASSERT (SELECT count(*) FROM workspace_members) = 0, 'workspace_members visible to nobody';
   ASSERT (SELECT count(*) FROM invites) = 0, 'invites visible to nobody';
   ASSERT (SELECT count(*) FROM audit_log) = 0, 'audit_log visible to nobody';
-  RAISE NOTICE 'PASS  with no user and no workspace, all 4 tables are empty';
+  ASSERT (SELECT count(*) FROM projects) = 0, 'projects visible to nobody';
+  ASSERT (SELECT count(*) FROM tasks) = 0, 'tasks visible to nobody';
+  ASSERT (SELECT count(*) FROM task_dependencies) = 0, 'task_dependencies visible to nobody';
+  ASSERT (SELECT count(*) FROM comments) = 0, 'comments visible to nobody';
+  RAISE NOTICE 'PASS  with no user and no workspace, all 8 tables are empty';
 END $$;
 
 -- Holding an invite link -------------------------------------------------------
@@ -174,6 +256,10 @@ BEGIN
   ASSERT (SELECT array_agg(name) FROM workspaces) = ARRAY['Workspace B'], 'a link shows the wrong workspaces';
   ASSERT (SELECT count(*) FROM workspace_members) = 0, 'a link shows members';
   ASSERT (SELECT count(*) FROM audit_log) = 0, 'a link shows the audit log';
+  ASSERT (SELECT count(*) FROM projects) = 0, 'a link shows projects';
+  ASSERT (SELECT count(*) FROM tasks) = 0, 'a link shows tasks';
+  ASSERT (SELECT count(*) FROM task_dependencies) = 0, 'a link shows dependencies';
+  ASSERT (SELECT count(*) FROM comments) = 0, 'a link shows comments';
   UPDATE invites SET role = 'admin';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'a link can change its invite';
