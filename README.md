@@ -3,18 +3,21 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stage 1 (Foundation) is done, and Stage 2 (Work) has begun. On
-[the live site](https://web-hcj2.vercel.app) you can sign up, create a workspace,
-invite people with a link, change their roles, add a photo and a logo, and read the audit log of every change.
-A browser test plays through that main path on every push.
-The plans are in [docs/STAGE-1.md](docs/STAGE-1.md) and [docs/STAGE-2.md](docs/STAGE-2.md).
+**Status:** Stages 1 (Foundation), 2 (Work) and 3 (Live) are done. On
+[the live site](https://web-hcj2.vercel.app) you can create a workspace, invite people and
+give them roles, plan projects with tasks on a list or a board, say which task waits for
+which, comment, and chat. You see what others do at once, and who is there. An audit log
+keeps every change. Finding the delays comes next, in Stage 4.
+Browser tests play through the main paths on every push.
+The plans are in [docs/STAGE-1.md](docs/STAGE-1.md), [docs/STAGE-2.md](docs/STAGE-2.md) and
+[docs/STAGE-3.md](docs/STAGE-3.md).
 
 ## Folders
 
 | Folder | What it is |
 |---|---|
 | `web` | React app: what people see |
-| `api` | Fastify server: checks requests and will save data |
+| `api` | Fastify server: checks requests, saves data and sends live updates |
 | `shared` | Zod schemas used by both, so they agree on the shape of data |
 
 ## Run it on your computer
@@ -88,6 +91,10 @@ needs grants and row-level security policies, written by hand as in
 - Photos and logos are shrunk to 128 x 128 in the browser, a few KB each, and saved in
   the database. That needs no extra service, but every list carries its pictures along.
   Larger files would need file storage.
+- The live connection needs one database connection that stays open, so the free database
+  cannot go to sleep while someone has a workspace open. A tab nobody looks at closes its
+  connection after a minute. [docs/STAGE-3.md](docs/STAGE-3.md) has the details.
+- What you have read in a chat is remembered in your browser, not in your account.
 - Driftline does not send emails yet, so you send the invite link yourself.
 - Logging in is limited to five tries a minute from one internet address. Someone
   with many addresses could still guess slowly, and people who share one address, as
@@ -156,8 +163,10 @@ This runs lint, type checks, tests and the build. The tests need Postgres runnin
 as set up above. They build their own database, `driftline_test`, from scratch on
 each run, so your development data is never touched.
 
-One more test uses the whole app in a real browser: someone signs up, creates a
-workspace and invites a second person, who signs up on a phone-sized screen and joins.
+Two more tests use the whole app in a real browser. In the first, someone signs up,
+creates a workspace and invites a second person, who signs up on a phone-sized screen and
+joins. In the second, two people have the same project open: one drags a card and the
+other sees it move, and a chat message written without a network arrives later.
 
 ```
 npx playwright install chromium
@@ -165,7 +174,7 @@ npm run test:e2e
 ```
 
 The first line downloads the browser and is needed once. The test starts the app by
-itself, or uses the one you already have running. It adds two made-up accounts to your
+itself, or uses the one you already have running. It adds four made-up accounts to your
 development database each time.
 
 On every push to `main` and every pull request, GitHub runs `npm run check`, the

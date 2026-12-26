@@ -5,12 +5,12 @@ will slip, by how much, and why.
 
 Read before working:
 - `docs/BRIEF.md`: the full brief for all 8 stages (the app is now called Driftline)
-- `docs/STAGE-2.md`: the plan for the current stage
-- `docs/STAGE-1.md`: the finished first stage, with the isolation rules
+- `docs/STAGE-1.md`, `docs/STAGE-2.md`, `docs/STAGE-3.md`: the finished stages, with the
+  rules they set. `docs/STAGE-1.md` has the isolation rules
 
 ## Current stage
-Stage 2, Work. Do not build anything from a later stage.
-Stage 1 is done. Stage 2: steps 1 and 2 are done. Step 3 starts only after my OK.
+Stages 1 to 3 are done. Stage 4, Risk, starts with a plan in `docs/STAGE-4.md`, and only
+after my OK. Do not build anything from a later stage.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run
@@ -25,7 +25,7 @@ Build the screens for a feature in the same step as the feature.
 - TypeScript stays on version 6 until typescript-eslint supports version 7.
 
 ## How to work
-- Do one build step from `docs/STAGE-2.md` at a time, then stop and wait for my OK.
+- Do one build step from the plan of the current stage at a time, then stop and wait for my OK.
 - Before each step, tell me in simple words what you will build and why.
 - After each step, tell me what works, what does not, and how I can check it myself.
 - This is my portfolio project and I must be able to explain every line in an
@@ -38,7 +38,8 @@ Build the screens for a feature in the same step as the feature.
 - Every tenant-owned row has a `workspace_id`, protected by query filters and by
   Postgres row-level security.
 - Tenant data is reached only through `withWorkspace(...)`.
-- Every write saves its audit row in the same transaction.
+- Every write locks the workspace first, and saves its audit row in the same transaction.
+  The audit row is also what the live updates are made from.
 - Passwords and sessions are handled by the auth library, never by our own crypto.
 
 ## Git

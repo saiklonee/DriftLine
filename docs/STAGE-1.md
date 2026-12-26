@@ -124,7 +124,7 @@ web/src/
 e2e/invite.spec.ts          the main path in a real browser, as two people (Playwright)
 ```
 
-`worker/` is created in Stage 3, when the first job exists.
+`worker/` is created in Stage 4, when the first job exists.
 
 ## Screens
 Sign up and log in, workspace list and create, accept invite, members, audit log,
