@@ -7,7 +7,8 @@
 -- everything depends on them: a superuser ignores every row-level security policy.
 
 -- Owns the tables and runs migrations. The running app never uses it.
-CREATE ROLE driftline_owner LOGIN PASSWORD 'driftline_owner_dev' NOSUPERUSER NOBYPASSRLS;
+-- CREATEDB lets the tests build their own database, driftline_test.
+CREATE ROLE driftline_owner LOGIN PASSWORD 'driftline_owner_dev' NOSUPERUSER NOBYPASSRLS CREATEDB;
 
 -- Used by the running app. It gets only the rights the migrations give it.
 CREATE ROLE driftline_app LOGIN PASSWORD 'driftline_app_dev' NOSUPERUSER NOBYPASSRLS;

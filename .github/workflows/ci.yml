@@ -35,8 +35,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run check
       - name: Create the database logins
         run: psql postgres://postgres:postgres_dev@localhost:5432/driftline -v ON_ERROR_STOP=1 -f api/src/db/local-roles.sql
+      - run: npm run check
       - run: npm run db:migrate
       - run: npm run db:prove
