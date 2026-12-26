@@ -1,6 +1,6 @@
 # Stage 2: Work
 
-Status: plan approved. Step 1 is built.
+Status: plan approved. Steps 1 and 2 are built.
 
 ## What you can do at the end
 Open a workspace, create a project with its own picture, add tasks, give them to people
@@ -105,7 +105,7 @@ tested for outsiders and for a failed audit row.
   waits for, and comments. It has its own address, so you can send someone the link.
 - **Board:** three columns. Cards move with the mouse, touch and the keyboard, and there
   is a "Move to" menu for people who cannot drag.
-- **Ctrl K** also finds projects and tasks.
+- **Ctrl K** also finds the projects and tasks of the open workspace.
 - Amber appears for the first time, on open tasks whose due date has passed.
 
 ## New library
@@ -117,8 +117,8 @@ version. Its docs are read again before step 4.
 ## Build steps
 Stop after each one and wait for approval. Each step has its screens.
 1. Tables, links that carry the workspace, RLS, isolation tests (done)
-2. Projects: API, workspace home, pictures, sidebar
-3. Tasks: API, list, task panel, and unassigning a removed member's tasks
+2. Projects: API, workspace home, pictures, sidebar, Ctrl K (done)
+3. Tasks: API, list, task panel, how many are done on each project, and unassigning a removed member's tasks
 4. Board with drag and drop
 5. Dependencies and comments
 6. Polish and the browser test
