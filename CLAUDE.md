@@ -5,12 +5,12 @@ will slip, by how much, and why.
 
 Read before working:
 - `docs/BRIEF.md`: the full brief for all 8 stages (the app is now called Driftline)
-- `docs/STAGE-1.md` to `docs/STAGE-5.md`: the finished stages, with the rules they set.
+- `docs/STAGE-1.md` to `docs/STAGE-8.md`: the finished stages, with the rules they set.
   `docs/STAGE-1.md` has the isolation rules, `docs/STAGE-5.md` what the AI may do
 
 ## Current stage
-Stages 1 to 5 are built. `docs/STAGE-5.md` says what is still open. Stage 6 starts with a plan
-in `docs/STAGE-6.md`, and only after my OK. Do not build anything from a later stage.
+All 8 stages are built. The end of each stage document says what is still open. New features
+start with a short plan, and only after my OK.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run
@@ -20,6 +20,7 @@ Build the screens for a feature in the same step as the feature.
 - `npm run check` runs lint, type checks, tests and the build. It needs Postgres running.
 - `npm run ai:measure` sends 100 made-up messages to the real AI and counts the mistakes. Run it
   after a change to the instructions in `api/src/ai/`. It needs `AI_API_KEY`.
+- `npm run load:measure` measures the speed with 100,000 items, on its own database.
 - `npm run test:e2e` runs the browser test. Playwright stays on the exact version whose
   browser is installed in the cloud sessions.
 - `npm run db:migrate` updates the database. `npm run db:prove` checks the isolation rules.
