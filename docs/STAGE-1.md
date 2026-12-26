@@ -134,9 +134,15 @@ Stop after each one and wait for approval.
 1. Repo, Docker Compose, lint, type checks, CI (done)
 2. Tables, database roles, RLS policies (done)
 3. `withWorkspace` and isolation tests, before any route exists (done)
-4. Auth and workspaces
-5. Invites, roles, audit log
-6. Screens and Playwright test
+4. Auth and workspaces, with their screens
+   - 4A: on your own machine: sign up, log in, workspace list and create, settings
+   - 4B: Neon and the live site. 4A is not merged to `main` before this, because
+     the live app would have login screens but no database
+5. Invites, roles, audit log, with their screens: accept invite, members, audit log
+6. Polish (mobile, keyboard, light and dark) and the Playwright test
+
+Screens were first planned for step 6 only. They now come with each step, so every
+feature can be tried by hand as soon as it is built.
 
 ## Done when
 - [ ] lint, type checks, tests and build pass

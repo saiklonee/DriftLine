@@ -9,7 +9,8 @@ Read before working:
 
 ## Current stage
 Stage 1, Foundation. Do not build anything from a later stage.
-Steps 1 to 3 are done. The next one is step 4 in `docs/STAGE-1.md`.
+Steps 1 to 3 are done. The next one is step 4A in `docs/STAGE-1.md`.
+Build the screens for a feature in the same step as the feature.
 
 ## Where things run
 - Development: Claude Code in the browser, or a laptop with Docker Desktop.
