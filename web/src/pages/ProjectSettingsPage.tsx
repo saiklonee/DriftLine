@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { can, type Project, type Workspace } from '@driftline/shared';
 import { DueDateForm } from '../components/DueDateForm';
+import { GithubSetting } from '../components/GithubSetting';
 import { NameForm } from '../components/NameForm';
 import { PersonMenu } from '../components/PersonMenu';
 import { PictureField } from '../components/PictureField';
@@ -87,6 +88,9 @@ function Settings({ workspace, project }: Props) {
             saveAndRefresh(changeProject(workspace.id, project.id, { managerId }))
           }
         />
+      </SettingsSection>
+      <SettingsSection title="GitHub" about="Shows pull requests at the tasks they are about.">
+        <GithubSetting workspace={workspace} project={project} />
       </SettingsSection>
       <SettingsSection
         title="Delete project"

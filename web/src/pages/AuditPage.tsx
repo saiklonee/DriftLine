@@ -1,5 +1,13 @@
 import { Fragment, type ReactNode } from 'react';
-import { can, type AuditEntry, type Power, type Role, type SuggestionKind, type TaskStatus } from '@driftline/shared';
+import {
+  can,
+  type AuditEntry,
+  type MergedPullRequest,
+  type Power,
+  type Role,
+  type SuggestionKind,
+  type TaskStatus,
+} from '@driftline/shared';
 import { Avatar } from '../components/Avatar';
 import { WorkspaceBar } from '../components/WorkspaceBar';
 import { Button } from '../components/ui/Button';
@@ -8,7 +16,7 @@ import { useAudit, useMembers } from '../lib/queries';
 import { formatDay } from '../lib/days';
 import { powersInWords, roleName } from '../lib/roles';
 import { useWorkspace } from '../lib/shell';
-import { countText } from '../lib/suggestions';
+import { countText, pullRequestName } from '../lib/suggestions';
 import { statusName } from '../lib/tasks';
 
 export function AuditPage() {
@@ -267,26 +275,85 @@ function describe(entry: AuditEntry): ReactNode {
       return <>saved a decision from {document}</>;
     case 'decision.deleted':
       return <>deleted a decision from {document}</>;
+    case 'github.connected':
+      return (
+        <>
+          started to connect <Strong>{projectName}</Strong> with GitHub
+        </>
+      );
+    case 'github.confirmed':
+      return (
+        <>
+          connected <Strong>{projectName}</Strong> with <Strong>{after?.repository}</Strong> on
+          GitHub
+        </>
+      );
+    case 'github.disconnected':
+      return (
+        <>
+          disconnected <Strong>{projectName}</Strong> from GitHub
+        </>
+      );
+    // GitHub itself is no member. It acts for the person who connected the project.
+    case 'pull_request.changed':
+      return (
+        <>
+          got news from GitHub about {task}: {pullRequest(after)} is{' '}
+          <Strong>{after?.state === 'draft' ? 'a draft' : after?.state}</Strong>
+        </>
+      );
+    case 'pull_request.unlinked':
+      return (
+        <>
+          got news from GitHub: {pullRequest(before)} is not about {task} any more
+        </>
+      );
+    case 'calendar.link_created':
+      return <>made a calendar link for their own tasks</>;
+    case 'calendar.link_removed':
+      return <>removed their calendar link</>;
     case 'suggestion.created':
       return (
         <>
-          got a suggestion from the AI in <Strong>{projectName}</Strong>: {suggestion(task, after)}
+          got a suggestion from {suggester(after)} in <Strong>{projectName}</Strong>:{' '}
+          {suggestion(task, after)}
         </>
       );
     case 'suggestion.approved':
-      return <>approved a suggestion of the AI: {suggestion(task, after)}</>;
+      return (
+        <>
+          approved a suggestion from {suggester(after)}: {suggestion(task, after)}
+        </>
+      );
     case 'suggestion.refused':
-      return <>dismissed a suggestion of the AI in <Strong>{projectName}</Strong></>;
+      return (
+        <>
+          dismissed a suggestion from {suggester(before)} in <Strong>{projectName}</Strong>
+        </>
+      );
     case 'suggestion.replaced':
-      return <>replaced a suggestion of the AI in <Strong>{projectName}</Strong> with a newer one</>;
+      return (
+        <>
+          replaced a suggestion from {suggester(before)} in <Strong>{projectName}</Strong> with a
+          newer one
+        </>
+      );
     case 'suggestion.withdrawn':
       return (
         <>
-          closed a suggestion of the AI in <Strong>{projectName}</Strong>, by deleting what it was
-          about
+          closed a suggestion from {suggester(before)} in <Strong>{projectName}</Strong>, by
+          deleting what it was about
         </>
       );
   }
+}
+
+function suggester(values: AuditEntry['after']) {
+  return values?.kind === 'done' ? 'GitHub' : 'the AI';
+}
+
+function pullRequest(values: AuditEntry['after']) {
+  return <Strong>{pullRequestName(values as MergedPullRequest)}</Strong>;
 }
 
 function suggestion(task: ReactNode, after: AuditEntry['after']): ReactNode {
@@ -310,6 +377,12 @@ function suggestion(task: ReactNode, after: AuditEntry['after']): ReactNode {
         <>
           <Strong>{countText(after!.decisionCount as number, 'decision')}</Strong> and{' '}
           <Strong>{countText(after!.taskCount as number)}</Strong> from a meeting
+        </>
+      );
+    case 'done':
+      return (
+        <>
+          {task} is done, because {pullRequest(after)} was merged
         </>
       );
   }

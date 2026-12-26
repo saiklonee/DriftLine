@@ -7,8 +7,20 @@ export default defineConfig({
   server: {
     // In development the browser talks only to Vite, and Vite passes /api
     // to Fastify. On Vercel, the rewrites in vercel.json do the same job.
-    // xfwd passes on the visitor's address, which the login limit counts by.
-    // ws passes on the live connection as well.
-    proxy: { '/api': { target: 'http://localhost:3000', xfwd: true, ws: true } },
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3000',
+        // Passes on the live connection as well.
+        ws: true,
+        // Like Vercel, says which address the visitor has. The login limit counts by it. The
+        // browser tests bring their own, so that they do not use up each other's limit.
+        configure(proxy) {
+          proxy.on('proxyReq', (toApi, request) => {
+            const address = request.headers['x-forwarded-for'] ?? request.socket.remoteAddress;
+            if (address) toApi.setHeader('x-forwarded-for', address);
+          });
+        },
+      },
+    },
   },
 });

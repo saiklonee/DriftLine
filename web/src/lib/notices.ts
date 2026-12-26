@@ -78,7 +78,10 @@ export function useNotices() {
         key: suggestion.id,
         kind: 'suggestion',
         title: titleOf(suggestion),
-        text: `${suggestion.authorName}: ${suggestion.source ?? ''}`,
+        text:
+          suggestion.kind === 'done'
+            ? `The pull request “${suggestion.source}” was merged.`
+            : `${suggestion.authorName}: ${suggestion.source ?? ''}`,
       },
       `/w/${workspace.slug}/suggestions`,
     );

@@ -1,4 +1,4 @@
-import type { FormEvent, ReactNode } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import {
   MOST_DOCUMENT_CHARACTERS,
   MOST_MEETING_CHARACTERS,
@@ -9,6 +9,7 @@ import { Button } from '../ui/Button';
 import { FormError } from '../ui/Messages';
 import { TextArea } from '../ui/TextArea';
 import { TextField } from '../ui/TextField';
+import { RecordingField } from './RecordingField';
 
 type Props = {
   kind: DocumentKind;
@@ -18,19 +19,25 @@ type Props = {
   onCancel: () => void;
   isSaving: boolean;
   error: Error | null;
+  /** Adds a button that turns a recording into a transcript. */
+  withRecording?: boolean;
   /** Something that has to be decided before saving. */
   children?: ReactNode;
 };
 
 /** Writing a document, new or not. */
 export function DocumentForm(props: Props) {
-  const { kind, draft, onChange, onSave, onCancel, isSaving, error, children } = props;
+  const { kind, draft, onChange, onSave, onCancel, isSaving, error, withRecording, children } =
+    props;
+  const [isListening, setIsListening] = useState(false);
+  // What you type while the AI listens would be lost when its text arrives.
+  const isLocked = isSaving || isListening;
   const isMeeting = kind === 'meeting';
   const isTooLongForAi = isMeeting && draft.body.length > MOST_MEETING_CHARACTERS;
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!isSaving) onSave();
+    if (!isLocked) onSave();
   }
 
   return (
@@ -40,7 +47,7 @@ export function DocumentForm(props: Props) {
         value={draft.title}
         onChange={(event) => onChange({ ...draft, title: event.target.value })}
         placeholder={isMeeting ? 'Kickoff with the client' : 'What this is about'}
-        readOnly={isSaving}
+        readOnly={isLocked}
         maxLength={200}
         required
         autoFocus={draft.title === ''}
@@ -49,6 +56,15 @@ export function DocumentForm(props: Props) {
         <p aria-hidden className="mb-1.5 font-medium">
           {isMeeting ? 'Transcript' : 'Text'}
         </p>
+        {withRecording && (
+          <RecordingField
+            isListening={isListening}
+            onListening={setIsListening}
+            onText={(text) =>
+              onChange({ ...draft, body: draft.body ? `${draft.body}\n\n${text}` : text })
+            }
+          />
+        )}
         <TextArea
           label={isMeeting ? 'Transcript' : 'Text'}
           placeholder={
@@ -58,7 +74,7 @@ export function DocumentForm(props: Props) {
           }
           value={draft.body}
           onChange={(event) => onChange({ ...draft, body: event.target.value })}
-          readOnly={isSaving}
+          readOnly={isLocked}
           maxLength={MOST_DOCUMENT_CHARACTERS}
           className="max-h-[60vh] min-h-72"
         />
@@ -78,7 +94,7 @@ export function DocumentForm(props: Props) {
       {children}
       <FormError error={error} />
       <div className="flex items-center gap-2">
-        <Button type="submit" isBusy={isSaving} disabled={draft.title.trim() === ''}>
+        <Button type="submit" isBusy={isSaving} disabled={draft.title.trim() === '' || isListening}>
           {isSaving ? 'Saving…' : 'Save'}
         </Button>
         <Button look="ghost" onClick={onCancel} disabled={isSaving}>

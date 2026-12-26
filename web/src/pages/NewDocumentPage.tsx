@@ -51,6 +51,7 @@ export function NewDocumentPage() {
             forgetDraft();
             void navigate(`${address}/docs`);
           }}
+          withRecording={kind === 'meeting' && workspace.isAiEnabled}
           isSaving={create.isPending}
           error={create.error}
         />

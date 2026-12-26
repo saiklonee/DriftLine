@@ -1,13 +1,13 @@
-import { CheckIcon, CopyIcon } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type FormEvent } from 'react';
+import type { FormEvent } from 'react';
 import type { NewInvite } from '@driftline/shared';
-import { createInvite } from '../lib/api';
+import { createInvite, type InviteLink as InviteLinkData } from '../lib/api';
 import { queryKeys } from '../lib/queries';
 import { roleAbout, roleKey, toChoice, useRolesToGive } from '../lib/roles';
 import { useWorkspace } from '../lib/shell';
 import { RoleLabel } from './RoleChip';
 import { Button } from './ui/Button';
+import { CopyField } from './ui/CopyField';
 import { Dialog } from './ui/Dialog';
 import { DialogButtons } from './ui/DialogButtons';
 import { FormError } from './ui/Messages';
@@ -41,7 +41,7 @@ function InviteSteps({ workspaceId, onDone }: { workspaceId: string; onDone: () 
   }
 
   if (invite.isSuccess) {
-    return <InviteLink link={invite.data} email={invite.variables.email} onDone={onDone} />;
+    return <InviteLink invite={invite.data} email={invite.variables.email} onDone={onDone} />;
   }
   return (
     <form onSubmit={submit} className="mt-5 flex flex-col gap-5">
@@ -84,51 +84,28 @@ function InviteSteps({ workspaceId, onDone }: { workspaceId: string; onDone: () 
           Cancel
         </Button>
         <Button type="submit" isBusy={invite.isPending}>
-          {invite.isPending ? 'Creating link…' : 'Create invite link'}
+          {invite.isPending ? 'Inviting…' : 'Invite'}
         </Button>
       </DialogButtons>
     </form>
   );
 }
 
-function InviteLink({ link, email, onDone }: { link: string; email: string; onDone: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [isCopied, setIsCopied] = useState(false);
+type InviteLinkProps = { invite: InviteLinkData; email: string; onDone: () => void };
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setIsCopied(true);
-    } catch {
-      // The browser said no. Select the link, so they can copy it themselves.
-      box.current?.querySelector('input')?.select();
-    }
-  }
-
+function InviteLink({ invite, email, onDone }: InviteLinkProps) {
+  const person = <span className="font-medium wrap-anywhere text-ink">{email}</span>;
   return (
     <div className="mt-2 flex flex-col gap-5">
       <p className="leading-relaxed text-pretty text-muted">
-        Driftline does not send emails yet, so send this link to{' '}
-        <span className="font-medium wrap-anywhere text-ink">{email}</span> yourself. It works once,
-        only for that address, and for 7 days.
+        {invite.isEmailed ? (
+          <>We sent this link to {person}. If it does not arrive, send it yourself.</>
+        ) : (
+          <>Send this link to {person} yourself.</>
+        )}{' '}
+        It works once, only for that address, and for 7 days.
       </p>
-      <div ref={box} className="flex items-end gap-2">
-        <TextField
-          label="Invite link"
-          value={link}
-          onFocus={(event) => event.target.select()}
-          className="flex-1"
-          readOnly
-        />
-        <Button onClick={() => void copy()} className="h-10 w-26" autoFocus>
-          {isCopied ? <CheckIcon size={16} aria-hidden /> : <CopyIcon size={16} aria-hidden />}
-          {isCopied ? 'Copied' : 'Copy'}
-        </Button>
-        {/* Tells screen readers, because they do not notice that the button changed. */}
-        <span role="status" className="sr-only">
-          {isCopied && 'Link copied'}
-        </span>
-      </div>
+      <CopyField label="Invite link" value={invite.link} autoFocus />
       <div className="flex items-center justify-between gap-4">
         <p className="text-[13px] text-muted">You cannot see this link again.</p>
         <Button look="quiet" onClick={onDone}>

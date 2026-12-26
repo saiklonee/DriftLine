@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Approval, Meeting, Suggestion } from '@driftline/shared';
+import type { Approval, Meeting, MergedPullRequest, Suggestion } from '@driftline/shared';
 import { approveSuggestion, refuseSuggestion } from './api';
 import { formatShortDay } from './days';
 import { queryKeys } from './queries';
@@ -17,6 +17,8 @@ export function titleOf({ kind, task, waitsFor, expectedOn, plan, meeting, sourc
     case 'meeting':
       // Its words are gone when the meeting was deleted.
       return meeting ? `${meetingText(meeting)} from “${source}”` : 'Something from a meeting';
+    case 'done':
+      return `${task?.title} may be done`;
   }
 }
 
@@ -28,6 +30,11 @@ export function meetingText({ decisions, tasks }: Pick<Meeting, 'decisions' | 't
   ]
     .filter(Boolean)
     .join(' and ');
+}
+
+/** "acme/shop#5", the way GitHub writes it. */
+export function pullRequestName({ repository, number }: MergedPullRequest) {
+  return `${repository}#${number}`;
 }
 
 export function countText(count: number, name = 'task') {

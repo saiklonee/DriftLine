@@ -24,6 +24,10 @@ export const buttonStyle = cva(
   },
 );
 
+/** For a link in a line of text. */
+export const linkStyle =
+  'font-medium text-ink underline decoration-field underline-offset-4 hover:decoration-current';
+
 type Props = ComponentProps<'button'> &
   VariantProps<typeof buttonStyle> & {
     /** Shows a spinner and ignores clicks. Use `disabled` when there is nothing to do yet. */

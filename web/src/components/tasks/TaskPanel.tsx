@@ -14,6 +14,7 @@ import { FormError, LoadError } from '../ui/Messages';
 import { Comments } from './Comments';
 import { EditableDay } from './EditableDay';
 import { EditableText } from './EditableText';
+import { PullRequests } from './PullRequests';
 import { StatusMenu } from './StatusMenu';
 import { TaskForecast } from './TaskForecast';
 import { WaitsFor } from './WaitsFor';
@@ -165,6 +166,7 @@ function Details({ task, allTasks }: { task: Task; allTasks: Task[] }) {
         onAdd={(dependsOnId) => actions.link(task, dependsOnId)}
         onRemove={(dependsOnId) => actions.unlink(task, dependsOnId)}
       />
+      <PullRequests taskId={task.id} />
       <Comments taskId={task.id} />
     </div>
   );

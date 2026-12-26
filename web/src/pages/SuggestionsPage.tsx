@@ -8,7 +8,7 @@ import { useProjects, useSuggestions } from '../lib/queries';
 import { useWorkspace } from '../lib/shell';
 import { titleOf } from '../lib/suggestions';
 
-/** Everything the AI suggests in this workspace, and what became of the last ones. */
+/** Everything the AI and GitHub suggest in this workspace, and what became of the last ones. */
 export function SuggestionsPage() {
   const workspace = useWorkspace();
   const suggestions = useSuggestions(workspace.id);
@@ -19,7 +19,7 @@ export function SuggestionsPage() {
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <h1 className="heading text-2xl">Suggestions</h1>
         <p className="mt-2 leading-relaxed text-pretty text-muted">
-          The AI reads new chat messages, and the meetings you give it. You decide what counts.
+          From new chat messages, meetings and merged pull requests. You decide what counts.
         </p>
         {suggestions.isPending && <LoadingSuggestions />}
         {!suggestions.data && suggestions.isError && (
@@ -51,7 +51,7 @@ function Lists({ pending, decided, isBehind }: ListsProps) {
           today. They are read the next time someone opens the project.
         </p>
       )}
-      {!workspace.isAiEnabled && <AiIsOff />}
+      {!workspace.isAiEnabled && groups.length === 0 && <AiIsOff />}
       {workspace.isAiEnabled && groups.length === 0 && (
         <div className="mx-auto max-w-sm py-14 text-center">
           <h2 className="heading text-lg">Nothing to decide</h2>

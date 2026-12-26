@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Button } from '../components/ui/Button';
+import { Button, linkStyle } from '../components/ui/Button';
 import { FormError } from '../components/ui/Messages';
 import { TextField } from '../components/ui/TextField';
 import { useAfterLogin } from '../lib/after-login';
@@ -67,11 +67,7 @@ export function SignUpPage() {
       </form>
       <p className="mt-6 text-muted">
         Already have an account?{' '}
-        <Link
-          to="/login"
-          state={afterLogin}
-          className="font-medium text-ink underline decoration-field underline-offset-4 hover:decoration-current"
-        >
+        <Link to="/login" state={afterLogin} className={linkStyle}>
           Log in
         </Link>
       </p>

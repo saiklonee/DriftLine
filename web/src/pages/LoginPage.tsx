@@ -1,15 +1,16 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Button } from '../components/ui/Button';
+import { Button, linkStyle } from '../components/ui/Button';
 import { FormError } from '../components/ui/Messages';
 import { TextField } from '../components/ui/TextField';
 import { useAfterLogin } from '../lib/after-login';
 import { logIn } from '../lib/api';
-import { queryKeys } from '../lib/queries';
+import { queryKeys, useFeatures } from '../lib/queries';
 
 export function LoginPage() {
   const afterLogin = useAfterLogin();
+  const canSendEmail = useFeatures().data?.canSendEmail;
   const queryClient = useQueryClient();
   const login = useMutation({
     mutationFn: logIn,
@@ -49,13 +50,16 @@ export function LoginPage() {
           {login.isPending ? 'Logging in…' : 'Log in'}
         </Button>
       </form>
-      <p className="mt-6 text-muted">
+      {canSendEmail && (
+        <p className="mt-6 text-muted">
+          <Link to="/forgot-password" state={afterLogin} className={linkStyle}>
+            Forgot your password?
+          </Link>
+        </p>
+      )}
+      <p className={canSendEmail ? 'mt-2 text-muted' : 'mt-6 text-muted'}>
         New to Driftline?{' '}
-        <Link
-          to="/sign-up"
-          state={afterLogin}
-          className="font-medium text-ink underline decoration-field underline-offset-4 hover:decoration-current"
-        >
+        <Link to="/sign-up" state={afterLogin} className={linkStyle}>
           Create an account
         </Link>
       </p>

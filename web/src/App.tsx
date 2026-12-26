@@ -8,6 +8,7 @@ import { BoardPage } from './pages/BoardPage';
 import { ChatPage } from './pages/ChatPage';
 import { DocsPage } from './pages/DocsPage';
 import { DocumentPage } from './pages/DocumentPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { HealthPage } from './pages/HealthPage';
 import { InvitePage } from './pages/InvitePage';
 import { LoginPage } from './pages/LoginPage';
@@ -18,6 +19,7 @@ import { PlanPage } from './pages/PlanPage';
 import { ProjectPage } from './pages/ProjectPage';
 import { ProjectSettingsPage } from './pages/ProjectSettingsPage';
 import { ProjectsPage } from './pages/ProjectsPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { RolesPage } from './pages/RolesPage';
 import { NewPlanPage } from './pages/NewPlanPage';
 import { SignUpPage } from './pages/SignUpPage';
@@ -34,6 +36,8 @@ export function App() {
       <Route element={<SignedOutLayout />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sign-up" element={<SignUpPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
       </Route>
       <Route element={<SignedInLayout />}>
         <Route path="/" element={<WorkspacesPage />} />

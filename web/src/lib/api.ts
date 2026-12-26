@@ -1,33 +1,40 @@
 import {
   auditPageSchema,
+  calendarSettingSchema,
   commentListSchema,
   currentUserSchema,
   customRoleListSchema,
   documentListSchema,
   documentSchema,
+  featuresSchema,
   foundListSchema,
   foundTaskListSchema,
+  githubSettingSchema,
   inviteListSchema,
   invitePreviewSchema,
-  inviteTokenSchema,
   memberListSchema,
   mentionListSchema,
   messagePageSchema,
+  newCalendarSchema,
   newDocumentAnswerSchema,
+  newInviteAnswerSchema,
   newSuggestionSchema,
   projectListSchema,
   projectSchema,
+  pullRequestListSchema,
   riskSchema,
   similarTaskListSchema,
   suggestionListSchema,
   taskListSchema,
   taskSchema,
+  transcriptSchema,
   weekSchema,
   workspaceListSchema,
   workspaceSchema,
   type Approval,
   type AuditPage,
   type Brief,
+  type CalendarSetting,
   type Comment,
   type CurrentUser,
   type CustomRole,
@@ -35,8 +42,10 @@ import {
   type Document,
   type DocumentChange,
   type DocumentInList,
+  type Features,
   type FoundList,
   type FoundTask,
+  type GithubSetting,
   type Invite,
   type InvitePreview,
   type Member,
@@ -51,6 +60,7 @@ import {
   type Project,
   type ProjectChange,
   type ProjectWeek,
+  type PullRequest,
   type Risk,
   type RoleChoice,
   type SimilarTask,
@@ -71,13 +81,14 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method: string, path: string, body?: object): Promise<unknown> {
+async function request(method: string, path: string, body?: object | Blob): Promise<unknown> {
+  const isFile = body instanceof Blob;
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: body ? { 'content-type': 'application/json' } : {},
-      body: body ? JSON.stringify(body) : undefined,
+      headers: body ? { 'content-type': isFile ? body.type : 'application/json' } : {},
+      body: isFile ? body : body && JSON.stringify(body),
     });
   } catch {
     throw new Error('Driftline could not be reached. Check your connection and try again.');
@@ -97,6 +108,19 @@ export async function signUp(input: { name: string; email: string; password: str
 
 export async function logIn(input: { email: string; password: string }) {
   await request('POST', '/api/auth/sign-in/email', input);
+}
+
+export async function getFeatures(): Promise<Features> {
+  return featuresSchema.parse(await request('GET', '/api/features'));
+}
+
+/** Sends an email with a link. The answer is the same when there is no such account. */
+export async function askForNewPassword(email: string) {
+  await request('POST', '/api/auth/request-password-reset', { email });
+}
+
+export async function setNewPassword(token: string, newPassword: string) {
+  await request('POST', '/api/auth/reset-password', { token, newPassword });
 }
 
 export async function logOut() {
@@ -168,11 +192,13 @@ export async function getInvites(workspaceId: string): Promise<Invite[]> {
 }
 
 /** Returns the link to send. The API never shows it again. */
-export async function createInvite(workspaceId: string, invite: NewInvite): Promise<string> {
+export type InviteLink = { link: string; isEmailed: boolean };
+
+export async function createInvite(workspaceId: string, invite: NewInvite): Promise<InviteLink> {
   const answer = await request('POST', `/api/workspaces/${workspaceId}/invites`, invite);
-  const { token } = inviteTokenSchema.parse(answer);
+  const { token, isEmailed } = newInviteAnswerSchema.parse(answer);
   // Browsers never send the part after # to a server, so the secret stays out of logs.
-  return `${window.location.origin}/invite#${token}`;
+  return { link: `${window.location.origin}/invite#${token}`, isEmailed };
 }
 
 export async function revokeInvite(workspaceId: string, inviteId: string) {
@@ -255,6 +281,50 @@ export async function addDependency(workspaceId: string, taskId: string, depends
 export async function removeDependency(workspaceId: string, taskId: string, dependsOnId: string) {
   const path = `/api/workspaces/${workspaceId}/tasks/${taskId}/dependencies/${dependsOnId}`;
   await request('DELETE', path);
+}
+
+export async function getPullRequests(workspaceId: string, taskId: string): Promise<PullRequest[]> {
+  const path = `/api/workspaces/${workspaceId}/tasks/${taskId}/pull-requests`;
+  return pullRequestListSchema.parse(await request('GET', path));
+}
+
+export async function getGithub(workspaceId: string, projectId: string): Promise<GithubSetting> {
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/github`;
+  return githubSettingSchema.parse(await request('GET', path));
+}
+
+export async function connectGithub(workspaceId: string, projectId: string) {
+  await request('POST', `/api/workspaces/${workspaceId}/projects/${projectId}/github`);
+}
+
+export async function disconnectGithub(workspaceId: string, projectId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/projects/${projectId}/github`);
+}
+
+export async function getCalendar(workspaceId: string): Promise<CalendarSetting> {
+  return calendarSettingSchema.parse(
+    await request('GET', `/api/workspaces/${workspaceId}/calendar`),
+  );
+}
+
+/** Returns the secret address, which nobody can see again. */
+export async function createCalendar(workspaceId: string): Promise<string> {
+  const answer = await request('POST', `/api/workspaces/${workspaceId}/calendar`);
+  return newCalendarSchema.parse(answer).address;
+}
+
+export async function deleteCalendar(workspaceId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/calendar`);
+}
+
+/** Lets the AI write down a recording. */
+export async function transcribe(
+  workspaceId: string,
+  projectId: string,
+  recording: Blob,
+): Promise<string> {
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/transcripts`;
+  return transcriptSchema.parse(await request('POST', path, recording)).text;
 }
 
 export async function getComments(workspaceId: string, taskId: string): Promise<Comment[]> {

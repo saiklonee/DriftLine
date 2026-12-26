@@ -62,6 +62,16 @@ function touchedBy({ action, projectId, taskId }: Change, workspaceId: string): 
     case 'decision':
       keys.push(queryKeys.documents(workspaceId));
       break;
+    case 'github':
+      keys.push(queryKeys.github(workspaceId));
+      break;
+    case 'calendar':
+      // You may have changed it in another window. Nobody else has to do anything.
+      keys.push(queryKeys.calendar(workspaceId));
+      break;
+    case 'pull_request':
+      keys.push(queryKeys.pullRequests(workspaceId, taskId!));
+      break;
     case 'suggestion':
       keys.push(queryKeys.suggestions(workspaceId));
       break;
@@ -77,7 +87,7 @@ function touchedBy({ action, projectId, taskId }: Change, workspaceId: string): 
   if (action.startsWith('message.')) {
     keys.push(queryKeys.messages(workspaceId, projectId!), queryKeys.mentions(workspaceId));
   }
-  if (taskId) {
+  if (taskId && !action.startsWith('pull_request.')) {
     keys.push(queryKeys.tasks(workspaceId, projectId!), queryKeys.comments(workspaceId, taskId));
   }
   return keys;

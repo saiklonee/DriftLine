@@ -1,11 +1,11 @@
-import { LightbulbIcon } from '@phosphor-icons/react';
+import { GitMergeIcon, LightbulbIcon } from '@phosphor-icons/react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { effectOf, type Project, type Suggestion, type Task } from '@driftline/shared';
 import { formatShortDay } from '../../lib/days';
 import { useTasks } from '../../lib/queries';
 import { useWorkspace } from '../../lib/shell';
-import { titleOf, useDecision } from '../../lib/suggestions';
+import { pullRequestName, titleOf, useDecision } from '../../lib/suggestions';
 import { useToday } from '../../lib/use-today';
 import { Button, buttonStyle } from '../ui/Button';
 import { DayField } from '../ui/DayField';
@@ -18,7 +18,7 @@ type Props = {
   withSource?: boolean;
 };
 
-/** One suggestion of the AI. Nothing changes until someone presses the button. */
+/** One suggestion, of the AI or from GitHub. Nothing changes until someone presses the button. */
 export function SuggestionCard({ suggestion, project, withSource }: Props) {
   const workspace = useWorkspace();
   const { kind, task, source, authorName } = suggestion;
@@ -28,9 +28,13 @@ export function SuggestionCard({ suggestion, project, withSource }: Props) {
       aria-label={titleOf(suggestion)}
       className="raised flex w-full animate-fade gap-3 rounded-2xl p-4 max-sm:p-3.5"
     >
-      <LightbulbIcon size={18} weight="fill" className="mt-0.5 shrink-0 text-accent" aria-hidden />
+      {kind === 'done' ? (
+        <GitMergeIcon size={18} weight="bold" className="mt-0.5 shrink-0 text-violet" aria-hidden />
+      ) : (
+        <LightbulbIcon size={18} weight="fill" className="mt-0.5 shrink-0 text-accent" aria-hidden />
+      )}
       <div className="min-w-0 flex-1">
-        {withSource && source && (
+        {withSource && source && kind !== 'done' && (
           <blockquote className="mb-2 leading-relaxed wrap-anywhere text-muted">
             <span className="font-medium text-ink">
               {authorName}
@@ -47,6 +51,9 @@ export function SuggestionCard({ suggestion, project, withSource }: Props) {
         )}
         {task && kind === 'blocker' && (
           <Blocker suggestion={suggestion} task={task} address={address} />
+        )}
+        {task && kind === 'done' && (
+          <Done suggestion={suggestion} task={task} address={address} />
         )}
         {(kind === 'plan' || kind === 'meeting') && (
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -133,6 +140,43 @@ function Blocker({ suggestion, task, address }: KindProps) {
             onClick={() => approve.mutate({ kind: 'blocker' })}
           >
             {approve.isPending ? 'Linking…' : 'Link them'}
+          </Button>
+        }
+      />
+    </>
+  );
+}
+
+function Done({ suggestion, task, address }: KindProps) {
+  const { approve, ...decision } = useDecision(suggestion);
+  const pullRequest = suggestion.pullRequest!;
+  return (
+    <>
+      <p className="leading-relaxed text-pretty">
+        Is <TaskLink task={task} address={address} /> done?
+      </p>
+      <p className="mt-1 leading-relaxed text-pretty wrap-anywhere text-muted">
+        “{suggestion.source}” was merged in{' '}
+        <a
+          href={pullRequest.url}
+          target="_blank"
+          rel="noreferrer"
+          className="underline decoration-line underline-offset-4 hover:decoration-current"
+        >
+          {pullRequestName(pullRequest)}
+        </a>
+        .
+      </p>
+      <Decision
+        decision={decision}
+        isDone={task.status === 'done'}
+        approve={
+          <Button
+            isBusy={approve.isPending}
+            disabled={decision.isBusy}
+            onClick={() => approve.mutate({ kind: 'done' })}
+          >
+            {approve.isPending ? 'Marking…' : 'Mark as done'}
           </Button>
         }
       />

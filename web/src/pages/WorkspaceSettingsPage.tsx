@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { can, type Workspace } from '@driftline/shared';
+import { CalendarSetting } from '../components/CalendarSetting';
 import { NameForm } from '../components/NameForm';
 import { PictureField } from '../components/PictureField';
 import { RoleChip } from '../components/RoleChip';
@@ -30,7 +31,7 @@ export function WorkspaceSettingsPage() {
         </div>
 
         {!can(workspace, 'workspace.edit') && (
-          <p className="mt-3 text-muted">Only owners and admins can change these settings.</p>
+          <p className="mt-3 text-muted">Only owners and admins can change the workspace.</p>
         )}
 
         <div className="mt-8 divide-y divide-line border-y border-line">
@@ -54,6 +55,12 @@ export function WorkspaceSettingsPage() {
             <p className="wrap-anywhere">
               <span className="text-muted">{window.location.host}</span>/w/{workspace.slug}
             </p>
+          </SettingsSection>
+          <SettingsSection
+            title="Calendar"
+            about="Your open tasks and the project deadlines, in the calendar you already use."
+          >
+            <CalendarSetting workspace={workspace} />
           </SettingsSection>
           <SettingsSection
             title="AI"
@@ -96,6 +103,9 @@ function AiSwitch({ workspace }: { workspace: Workspace }) {
         <li>
           They go to the AI service Groq, with the names of the members and the titles, dates and
           owners of the tasks. The email addresses of your accounts are not sent.
+        </li>
+        <li>
+          It writes down a recording only when someone uploads one. We do not keep the recording.
         </li>
         <li>It changes nothing by itself. Someone has to approve each suggestion.</li>
       </ul>

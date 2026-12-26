@@ -9,15 +9,19 @@ import {
 import {
   ApiError,
   getAuditPage,
+  getCalendar,
   getComments,
   getCurrentUser,
   getDocument,
   getDocuments,
+  getFeatures,
+  getGithub,
   getInvites,
   getMembers,
   getMentions,
   getMessages,
   getProjects,
+  getPullRequests,
   getRisk,
   getRoles,
   getSimilarTasks,
@@ -32,6 +36,7 @@ import { useToday } from './use-today';
 
 // TanStack Query keeps answers from the API in memory, under these names.
 export const queryKeys = {
+  features: ['features'],
   currentUser: ['current-user'],
   workspaces: ['workspaces'],
   // These start with 'workspaces' too, so refreshing or forgetting that key also
@@ -48,6 +53,14 @@ export const queryKeys = {
     'comments',
     taskId,
   ],
+  github: (workspaceId: string) => ['workspaces', workspaceId, 'github'],
+  pullRequests: (workspaceId: string, taskId: string) => [
+    'workspaces',
+    workspaceId,
+    'pull-requests',
+    taskId,
+  ],
+  calendar: (workspaceId: string) => ['workspaces', workspaceId, 'calendar'],
   messages: (workspaceId: string, projectId: string) => [
     'workspaces',
     workspaceId,
@@ -88,6 +101,11 @@ function forgetUserIfLoggedOut(error: Error) {
 export function forgetUser() {
   queryClient.setQueryData(queryKeys.currentUser, null);
   queryClient.removeQueries({ queryKey: queryKeys.workspaces });
+}
+
+/** What this server can do. It only changes with a new deployment. */
+export function useFeatures() {
+  return useQuery({ queryKey: queryKeys.features, queryFn: getFeatures, staleTime: Infinity });
 }
 
 export function useCurrentUser() {
@@ -155,6 +173,28 @@ export function useComments(workspaceId: string, taskId: string) {
   return useQuery({
     queryKey: queryKeys.comments(workspaceId, taskId),
     queryFn: () => getComments(workspaceId, taskId),
+  });
+}
+
+/** The connection of a project. Only for people who may change it. */
+export function useGithub(workspaceId: string, projectId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.github(workspaceId), projectId],
+    queryFn: () => getGithub(workspaceId, projectId),
+  });
+}
+
+export function usePullRequests(workspaceId: string, taskId: string) {
+  return useQuery({
+    queryKey: queryKeys.pullRequests(workspaceId, taskId),
+    queryFn: () => getPullRequests(workspaceId, taskId),
+  });
+}
+
+export function useCalendar(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.calendar(workspaceId),
+    queryFn: () => getCalendar(workspaceId),
   });
 }
 
