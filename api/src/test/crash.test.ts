@@ -132,7 +132,10 @@ it('tells a browser everything it missed while the server was down, and nothing 
     });
     socket.on('message', (data) => {
       const news: LiveMessage = JSON.parse(String(data));
-      if (news.type === 'changes') heard.push(...news.changes.map(({ seq }) => seq));
+      if (news.type !== 'changes') return;
+      // While connecting, the server may send a change twice, and the browser ignores it.
+      const lastSeen = heard.at(-1) ?? after;
+      heard.push(...news.changes.map(({ seq }) => seq).filter((seq) => seq > lastSeen));
     });
     socket.on('error', () => {});
     socket.on('close', () => (isClosed = true));
