@@ -23,8 +23,8 @@ export class CrashScreen extends Component<{ children: ReactNode }, { hasCrashed
         <Logo />
         <h1 className="heading mt-8 text-2xl">This page could not be shown</h1>
         <p className="mt-2 mb-6 max-w-sm text-pretty text-muted">
-          Your work is saved. Maybe there is a new version of Driftline, or your connection was
-          gone for a moment.
+          Maybe there is a new version of Driftline, or your connection was gone for a moment.
+          Everything you saved is still there.
         </p>
         <Button onClick={() => window.location.reload()}>Load the page again</Button>
       </main>

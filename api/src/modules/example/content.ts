@@ -42,7 +42,7 @@ export const about = {
   title: 'About this example',
   body: `This workspace is made up, so you can try everything. Only you can see it.
 
-## Try this first
+# Try this first
 
 1. Open the **chat** of Online shop. Maya writes that the payment keys are late.
 2. The card below her message shows what else would move. Approve it.

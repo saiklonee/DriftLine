@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { createWorkspace } from '../lib/api';
+import { useExample } from '../lib/example';
 import { queryKeys } from '../lib/queries';
 import { Folder } from './Folder';
 import { Button } from './ui/Button';
@@ -39,6 +40,8 @@ function CreateForm({ onDone }: { onDone: () => void }) {
     },
   });
 
+  const example = useExample(onDone);
+
   function submit(event: FormEvent) {
     event.preventDefault();
     create.mutate(name);
@@ -61,12 +64,21 @@ function CreateForm({ onDone }: { onDone: () => void }) {
         autoComplete="off"
         required
       />
-      <FormError error={create.error} />
-      <div className="flex justify-end gap-2">
+      <FormError error={create.error ?? example.error} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          look="ghost"
+          className="mr-auto -ml-2"
+          isBusy={example.isPending}
+          disabled={create.isPending}
+          onClick={() => example.mutate()}
+        >
+          {example.isPending ? 'Preparing…' : 'Try an example'}
+        </Button>
         <Button look="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" isBusy={create.isPending} disabled={name.trim() === ''}>
+        <Button type="submit" isBusy={create.isPending} disabled={name.trim() === '' || example.isPending}>
           {create.isPending ? 'Creating…' : 'Create workspace'}
         </Button>
       </div>
