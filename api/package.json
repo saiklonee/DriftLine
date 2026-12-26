@@ -9,6 +9,7 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
     "ai:measure": "tsx --env-file-if-exists=../.env src/evals/measure.ts",
+    "load:measure": "tsx --env-file-if-exists=../.env src/evals/measure-load.ts",
     "search:measure": "tsx --env-file-if-exists=../.env src/evals/measure-search.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
@@ -33,6 +34,7 @@
     "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.2",
     "drizzle-kit": "^0.31.11",
-    "tsx": "^4.23.16"
+    "tsx": "^4.23.16",
+    "ws": "^8.23.4"
   }
 }

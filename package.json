@@ -20,6 +20,7 @@
     "build": "npm run build -w shared && npm run build -w api -w web",
     "check": "npm run lint && npm run typecheck && npm test && npm run build",
     "ai:measure": "npm run ai:measure -w api --",
+    "load:measure": "npm run load:measure -w api",
     "search:measure": "npm run search:measure -w api",
     "db:migrate": "npm run db:migrate -w api",
     "db:prove": "npm run db:prove -w api",
