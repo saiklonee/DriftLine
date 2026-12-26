@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { imageSchema } from './image.js';
 
 export const roleSchema = z.enum(['owner', 'admin', 'member']);
 export type Role = z.infer<typeof roleSchema>;
@@ -8,6 +9,7 @@ export const workspaceSchema = z.object({
   name: z.string(),
   // The readable part of the address: /w/acme
   slug: z.string(),
+  logo: z.string().nullable(),
   // The role of the person asking, not of the workspace.
   role: roleSchema,
 });
@@ -23,6 +25,9 @@ export const workspaceNameSchema = z.object({
     .min(1, 'Enter a name.')
     .max(80, 'Use 80 characters or fewer.'),
 });
+
+// Null removes the logo.
+export const workspaceLogoSchema = z.object({ logo: imageSchema.nullable() });
 
 // The person types the workspace's name to confirm that they want to delete it.
 export const deleteWorkspaceSchema = z.object({ confirmName: z.string() });

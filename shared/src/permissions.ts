@@ -3,7 +3,7 @@ import type { Role } from './schemas/workspace.js';
 // Which roles may do what. The API uses this to refuse requests, and the web
 // app uses it to hide buttons. Only the API's answer protects anything.
 const allowedRoles = {
-  'workspace.rename': ['owner', 'admin'],
+  'workspace.edit': ['owner', 'admin'],
   'workspace.delete': ['owner'],
   'members.manage': ['owner', 'admin'],
   'invites.manage': ['owner', 'admin'],

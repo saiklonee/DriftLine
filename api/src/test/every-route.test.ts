@@ -38,6 +38,7 @@ afterAll(closeAll);
 const bodies: Record<string, object | undefined> = {
   'GET /api/workspaces/:id': undefined,
   'PATCH /api/workspaces/:id': { name: 'Changed' },
+  'PUT /api/workspaces/:id/logo': { logo: null },
   'DELETE /api/workspaces/:id': { confirmName: 'Private' },
   'GET /api/workspaces/:id/members': undefined,
   'PATCH /api/workspaces/:id/members/:userId': { role: 'admin' },

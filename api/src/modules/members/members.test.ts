@@ -61,6 +61,7 @@ describe('the member list', () => {
     ]);
     expect(Object.keys(members[0]!).sort()).toEqual([
       'email',
+      'image',
       'joinedAt',
       'name',
       'role',

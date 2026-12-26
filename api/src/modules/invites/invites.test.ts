@@ -60,6 +60,7 @@ describe('inviting', () => {
     expect((await preview(token)).json()).toEqual({
       workspaceId: workspace.id,
       workspaceName: 'Joining',
+      workspaceLogo: null,
       email: lee.email,
       role: 'admin',
       invitedBy: 'Sara',

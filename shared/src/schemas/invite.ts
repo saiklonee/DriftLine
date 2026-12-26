@@ -31,6 +31,7 @@ export const inviteTokenSchema = z.object({ token: z.string().min(1).max(100) })
 export const invitePreviewSchema = z.object({
   workspaceId: z.uuid(),
   workspaceName: z.string(),
+  workspaceLogo: z.string().nullable(),
   email: z.string(),
   role: roleSchema,
   invitedBy: z.string(),

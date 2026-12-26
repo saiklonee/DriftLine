@@ -17,7 +17,10 @@ const ORIGIN = 'http://localhost:5173';
 export const PASSWORD = 'correct horse battery';
 
 export type Person = { id: string; name: string; email: string; cookie: string };
-export type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+export type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+/** A real picture of one pixel. */
+export const PICTURE =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 export function send(
   method: Method,

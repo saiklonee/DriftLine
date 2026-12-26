@@ -5,6 +5,7 @@ export const memberSchema = z.object({
   userId: z.string(),
   name: z.string(),
   email: z.string(),
+  image: z.string().nullable(),
   role: roleSchema,
   joinedAt: z.coerce.date(), // JSON has no dates, so this turns the text back into one
 });

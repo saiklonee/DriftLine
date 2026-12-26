@@ -3,7 +3,7 @@ import { assignableRoles, can, canManageMember } from './permissions.js';
 
 describe('can', () => {
   it.each([
-    ['workspace.rename', { owner: true, admin: true, member: false }],
+    ['workspace.edit', { owner: true, admin: true, member: false }],
     ['workspace.delete', { owner: true, admin: false, member: false }],
     ['members.manage', { owner: true, admin: true, member: false }],
     ['invites.manage', { owner: true, admin: true, member: false }],

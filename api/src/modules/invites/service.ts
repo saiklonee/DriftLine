@@ -13,6 +13,7 @@ import {
 } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
 import { lockWorkspace, requirePermission, type Actor } from '../access.js';
+import { workspaceFields } from '../workspaces/service.js';
 
 const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
 
@@ -105,6 +106,7 @@ export async function previewInvite(token: string): Promise<InvitePreview> {
       .select({
         workspaceId: workspaces.id,
         workspaceName: workspaces.name,
+        workspaceLogo: workspaces.logo,
         email: invites.email,
         role: invites.role,
         invitedBy: user.name,
@@ -151,7 +153,7 @@ export async function acceptInvite(
     });
 
     const [workspace] = await tx
-      .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+      .select(workspaceFields)
       .from(workspaces)
       .where(and(eq(workspaces.id, workspaceId), isNull(workspaces.deletedAt)));
     // Deleted a moment ago. Throwing undoes everything above.

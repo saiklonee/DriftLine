@@ -22,6 +22,8 @@ export const workspaces = pgTable('workspaces', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
   slug: text('slug').notNull().unique(),
+  // A small picture as text (see imageSchema), or null.
+  logo: text('logo'),
   createdBy: text('created_by')
     .notNull()
     .references(() => user.id),

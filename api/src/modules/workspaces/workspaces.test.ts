@@ -38,7 +38,12 @@ afterAll(closeAll);
 describe('login', () => {
   it('returns the current user, without anything secret', async () => {
     const response = await send('GET', '/api/me', sara.cookie);
-    expect(response.json()).toEqual({ id: sara.id, name: 'Sara', email: sara.email });
+    expect(response.json()).toEqual({
+      id: sara.id,
+      name: 'Sara',
+      email: sara.email,
+      image: null,
+    });
   });
 
   it('sets a cookie that scripts and other sites cannot use', async () => {

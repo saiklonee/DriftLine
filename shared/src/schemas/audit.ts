@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const auditActionSchema = z.enum([
   'workspace.created',
   'workspace.renamed',
+  'workspace.logo_changed',
   'workspace.deleted',
   'invite.created',
   'invite.revoked',
@@ -19,6 +20,7 @@ const valuesSchema = z.record(z.string(), z.unknown()).nullable();
 export const auditEntrySchema = z.object({
   id: z.uuid(),
   action: auditActionSchema,
+  actorId: z.string(),
   actorName: z.string(),
   /** The member the change was about. Null when it was not about a member. */
   memberName: z.string().nullable(),

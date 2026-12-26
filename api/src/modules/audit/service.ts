@@ -32,6 +32,7 @@ export async function listAudit(
       .select({
         id: auditLog.id,
         action: auditLog.action,
+        actorId: actor.id,
         actorName: actor.name,
         memberName: member.name,
         before: auditLog.before,

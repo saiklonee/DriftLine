@@ -14,6 +14,7 @@ export async function listMembers(userId: string, workspaceId: string): Promise<
         userId: workspaceMembers.userId,
         name: user.name,
         email: user.email,
+        image: user.image,
         role: workspaceMembers.role,
         joinedAt: workspaceMembers.createdAt,
       })

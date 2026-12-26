@@ -1,7 +1,8 @@
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { CurrentUser } from '@driftline/shared';
+import { imageSchema, type CurrentUser } from '@driftline/shared';
 import { authDatabase } from './db/withWorkspace.js';
 import { HttpError } from './errors.js';
 
@@ -10,6 +11,13 @@ import { HttpError } from './errors.js';
 const auth = betterAuth({
   database: authDatabase,
   emailAndPassword: { enabled: true },
+  // Better Auth would save any text as a profile photo, so check it ourselves.
+  databaseHooks: {
+    user: {
+      create: { before: checkImage },
+      update: { before: checkImage },
+    },
+  },
   // Slows down password guessing: five tries a minute from one internet address.
   // Live, there can be several copies of this server, so they count together in
   // the database. By default the limit is only on in production. Turning it on
@@ -23,6 +31,14 @@ const auth = betterAuth({
     },
   },
 });
+
+async function checkImage({ image }: { image?: string | null }) {
+  if (!image) return;
+  const result = imageSchema.safeParse(image);
+  if (!result.success) {
+    throw new APIError('BAD_REQUEST', { message: result.error.issues[0]?.message });
+  }
+}
 
 /** Hands every /api/auth/* request (sign up, log in, log out) to Better Auth. */
 export async function authRoutes(app: FastifyInstance) {
@@ -65,6 +81,6 @@ export async function requireUser(
   const cookies = headers.getSetCookie();
   if (cookies.length > 0) reply.header('set-cookie', cookies);
 
-  const { id, name, email } = session.user;
-  return { id, name, email };
+  const { id, name, email, image } = session.user;
+  return { id, name, email, image: image ?? null };
 }

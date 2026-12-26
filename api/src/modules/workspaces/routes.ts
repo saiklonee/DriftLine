@@ -1,8 +1,14 @@
 import type { FastifyInstance } from 'fastify';
-import { deleteWorkspaceSchema, workspaceNameSchema, type Workspace } from '@driftline/shared';
+import {
+  deleteWorkspaceSchema,
+  workspaceLogoSchema,
+  workspaceNameSchema,
+  type Workspace,
+} from '@driftline/shared';
 import { requireUser } from '../../auth.js';
 import { workspaceIdFrom } from '../access.js';
 import {
+  changeLogo,
   createWorkspace,
   deleteWorkspace,
   getWorkspace,
@@ -34,6 +40,14 @@ export async function workspaceRoutes(app: FastifyInstance) {
     const { name } = workspaceNameSchema.parse(request.body);
     const actor = { userId: user.id, requestId: request.id };
     return renameWorkspace(actor, workspaceIdFrom(request), name);
+  });
+
+  app.put('/api/workspaces/:id/logo', async (request, reply) => {
+    const user = await requireUser(request, reply);
+    const { logo } = workspaceLogoSchema.parse(request.body);
+    const actor = { userId: user.id, requestId: request.id };
+    await changeLogo(actor, workspaceIdFrom(request), logo);
+    return reply.status(204).send();
   });
 
   app.delete('/api/workspaces/:id', async (request, reply) => {

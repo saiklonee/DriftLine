@@ -13,15 +13,18 @@ import {
 import { HttpError } from '../../errors.js';
 import { lockWorkspace, requirePermission, type Actor } from '../access.js';
 
+/** What everyone in a workspace may see of it. Their own role is added to this. */
+export const workspaceFields = {
+  id: workspaces.id,
+  name: workspaces.name,
+  slug: workspaces.slug,
+  logo: workspaces.logo,
+};
+
 export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   return withMyWorkspaces(userId, (tx) =>
     tx
-      .select({
-        id: workspaces.id,
-        name: workspaces.name,
-        slug: workspaces.slug,
-        role: workspaceMembers.role,
-      })
+      .select({ ...workspaceFields, role: workspaceMembers.role })
       .from(workspaces)
       .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
       .where(and(eq(workspaceMembers.userId, userId), isNull(workspaces.deletedAt)))
@@ -32,7 +35,7 @@ export async function listWorkspaces(userId: string): Promise<Workspace[]> {
 export async function getWorkspace(userId: string, workspaceId: string): Promise<Workspace> {
   return withWorkspace(userId, workspaceId, async (tx, role) => {
     const [workspace] = await tx
-      .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+      .select(workspaceFields)
       .from(workspaces)
       .where(eq(workspaces.id, workspaceId));
     if (!workspace) throw new NotAMemberError();
@@ -55,7 +58,7 @@ export async function createWorkspace(actor: Actor, name: string): Promise<Works
       entityId: workspaceId,
       after: { name, slug },
     });
-    return { id: workspaceId, name, slug, role: 'owner' };
+    return { id: workspaceId, name, slug, logo: null, role: 'owner' };
   });
 }
 
@@ -65,7 +68,7 @@ export async function renameWorkspace(
   name: string,
 ): Promise<Workspace> {
   return withWorkspace(actor.userId, workspaceId, async (tx, role) => {
-    requirePermission(role, 'workspace.rename');
+    requirePermission(role, 'workspace.edit');
     const before = await lockWorkspace(tx, workspaceId);
     await tx.update(workspaces).set({ name }).where(eq(workspaces.id, workspaceId));
     await writeAudit(tx, {
@@ -78,7 +81,31 @@ export async function renameWorkspace(
       before: { name: before.name },
       after: { name },
     });
-    return { id: workspaceId, name, slug: before.slug, role };
+    return { id: workspaceId, name, slug: before.slug, logo: before.logo, role };
+  });
+}
+
+/** Saves a new logo, or removes it when `logo` is null. */
+export async function changeLogo(
+  actor: Actor,
+  workspaceId: string,
+  logo: string | null,
+): Promise<void> {
+  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
+    requirePermission(role, 'workspace.edit');
+    const before = await lockWorkspace(tx, workspaceId);
+    await tx.update(workspaces).set({ logo }).where(eq(workspaces.id, workspaceId));
+    await writeAudit(tx, {
+      workspaceId,
+      actorUserId: actor.userId,
+      requestId: actor.requestId,
+      action: 'workspace.logo_changed',
+      entityType: 'workspace',
+      entityId: workspaceId,
+      // Only whether there was one. The pictures would make the history very large.
+      before: { hasLogo: before.logo !== null },
+      after: { hasLogo: logo !== null },
+    });
   });
 }
 
