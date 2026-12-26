@@ -125,6 +125,8 @@ test('an invite and a new password arrive by email', async ({ page, browser }) =
   await forgetful.setExtraHTTPHeaders({ 'x-forwarded-for': '192.0.2.9' });
   await forgetful.goto('/login');
   await forgetful.getByRole('link', { name: 'Forgot your password?' }).click();
+  // The login page has an email field too. Wait, so the address is not typed into that one.
+  await expect(forgetful.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
   await forgetful.getByLabel('Email').fill(guest);
   await forgetful.getByRole('button', { name: 'Send the link' }).click();
   await expect(forgetful.getByRole('heading', { name: 'Look at your email' })).toBeVisible();
