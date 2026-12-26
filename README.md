@@ -3,8 +3,8 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stage 1 (Foundation), build step 2 of 6. The project setup and the
-database tables with their security rules work. There are no features yet.
+**Status:** Stage 1 (Foundation), build step 3 of 6. The database keeps
+workspaces apart, and tests prove it. There are no features yet.
 The plan is in [docs/STAGE-1.md](docs/STAGE-1.md).
 
 ## Folders
@@ -40,6 +40,12 @@ The app does not use the database yet, but you can create it and check its rules
 
    If you started this database before build step 2, those logins are missing.
    Run `docker compose down -v` first. It deletes the old local database.
+
+   If you set it up during build step 2, the tests need one more permission:
+
+   ```
+   docker compose exec postgres psql -U postgres -c "ALTER ROLE driftline_owner CREATEDB"
+   ```
 3. Create the tables, then check that one workspace cannot see another:
 
    ```
@@ -78,6 +84,9 @@ TypeScript as a normal dependency: it must compile itself during every install.
 npm run check
 ```
 
-This runs lint, type checks, tests and the build. On every push to `main` and
-every pull request, GitHub runs it too, then runs the migrations and
-`npm run db:prove` on an empty Postgres.
+This runs lint, type checks, tests and the build. The tests need Postgres running,
+as set up above. They build their own database, `driftline_test`, from scratch on
+each run, so your development data is never touched.
+
+On every push to `main` and every pull request, GitHub runs it too, then runs the
+migrations and `npm run db:prove` on an empty Postgres.

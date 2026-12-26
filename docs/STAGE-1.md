@@ -38,7 +38,8 @@ Each request passes these checks in order:
 `withWorkspace(userId, workspaceId, tx => ...)` opens a transaction and sets
 `app.user_id` and `app.workspace_id` for that transaction only. Connections are
 pooled, so a value set for the whole connection could leak into the next request.
-If a value is missing, policies match no rows.
+If a value is missing, policies match no rows. RLS trusts the workspace id it is
+given, so `withWorkspace` also checks membership before it runs any work.
 
 Details to get right:
 - Migrations use an owner role. The app uses a limited role that cannot bypass
@@ -46,6 +47,8 @@ Details to get right:
 - "My workspaces" has no workspace yet, so two read-only policies let a user see
   their own membership rows and the names of those workspaces. Both switch off
   once a workspace is set.
+- `withWorkspace` does not look at `deleted_at` yet. Step 4 adds that check together
+  with the delete route.
 - An audit row must name the current user as the actor, so it cannot be faked.
 - Accepting an invite happens before membership, so one small database function
   finds an invite by token hash and does nothing else. It is added in step 5. FORCE
@@ -101,7 +104,9 @@ api/src/
   audit.ts                  writeAudit(tx, ...)
   modules/
     workspaces/  members/  invites/     routes.ts + service.ts in each
-  test/isolation.test.ts    the most important test file
+  test/
+    isolation.test.ts       the most important test file
+    create-test-database.ts builds driftline_test before the tests run
 web/src/
   pages/  components/  lib/api.ts
 e2e/                        Playwright
@@ -128,7 +133,7 @@ settings. Calm and dense: one accent colour, thin borders, no gradients.
 Stop after each one and wait for approval.
 1. Repo, Docker Compose, lint, type checks, CI (done)
 2. Tables, database roles, RLS policies (done)
-3. Isolation tests, before any route exists
+3. `withWorkspace` and isolation tests, before any route exists (done)
 4. Auth and workspaces
 5. Invites, roles, audit log
 6. Screens and Playwright test
@@ -136,9 +141,9 @@ Stop after each one and wait for approval.
 ## Done when
 - [ ] lint, type checks, tests and build pass
 - [ ] a user of workspace A gets 404 on every route of workspace B
-- [ ] raw SQL as the app role returns no rows from workspace B
+- [x] raw SQL as the app role returns no rows from workspace B
 - [ ] every write has an audit row, and a failed audit undoes the write
-- [ ] the app role cannot update or delete audit rows
+- [x] the app role cannot update or delete audit rows
 - [ ] the last owner cannot be removed, even with two requests at once
 - [ ] Playwright: sign up, create, invite, join as a second user
 - [ ] used by hand in a real browser: light, dark, mobile, keyboard

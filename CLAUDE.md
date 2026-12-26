@@ -9,13 +9,13 @@ Read before working:
 
 ## Current stage
 Stage 1, Foundation. Do not build anything from a later stage.
-Steps 1 and 2 are done. The next one is step 3 in `docs/STAGE-1.md`.
+Steps 1 to 3 are done. The next one is step 4 in `docs/STAGE-1.md`.
 
 ## Where things run
 - Development: Claude Code in the browser, or a laptop with Docker Desktop.
   In a cloud session, use the Postgres that is already installed there.
 - Live app: Vercel, configured in `vercel.json`. Live database: Neon, set up in step 4.
-- `npm run check` runs lint, type checks, tests and the build.
+- `npm run check` runs lint, type checks, tests and the build. It needs Postgres running.
 - `npm run db:migrate` updates the database. `npm run db:prove` checks the isolation rules.
 - TypeScript stays on version 6 until typescript-eslint supports version 7.
 
