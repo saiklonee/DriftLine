@@ -12,7 +12,7 @@ import { askAi } from './provider.js';
 
 // Finds delays and blockers in chat messages. This file has the question to the AI, and
 // the checks of its answer. It does not touch the database, so the measurement in
-// api/evals uses exactly the same code.
+// src/evals uses exactly the same code.
 
 export type ChatTask = Pick<
   Task,

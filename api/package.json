@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/index.js",
+    "ai:measure": "tsx --env-file-if-exists=../.env src/evals/measure.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:prove": "tsx src/db/prove-isolation.ts",
