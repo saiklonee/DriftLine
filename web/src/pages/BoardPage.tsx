@@ -1,5 +1,10 @@
 import { CollisionPriority } from '@dnd-kit/abstract';
-import { Accessibility, KeyboardSensor, PointerSensor } from '@dnd-kit/dom';
+import {
+  Accessibility,
+  KeyboardSensor,
+  PointerActivationConstraints,
+  PointerSensor,
+} from '@dnd-kit/dom';
 import { move as moveItem } from '@dnd-kit/helpers';
 import { DragDropProvider, useDroppable } from '@dnd-kit/react';
 import { useMemo, useState } from 'react';
@@ -69,7 +74,15 @@ function Board({ tasks }: { tasks: Task[] }) {
   return (
     <DragDropProvider
       sensors={[
-        PointerSensor,
+        // A click opens a card, so a drag needs more than a click: a mouse has to move a bit,
+        // and a finger has to stay for a moment, because moving it at once means scrolling.
+        PointerSensor.configure({
+          activationConstraints: ({ pointerType }) => [
+            pointerType === 'touch'
+              ? new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })
+              : new PointerActivationConstraints.Distance({ value: 5 }),
+          ],
+        }),
         // Enter opens a card, as on every link. Space picks it up.
         KeyboardSensor.configure({
           keyboardCodes: {
