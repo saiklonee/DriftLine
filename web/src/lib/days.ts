@@ -15,9 +15,8 @@ export function formatShortDay(day: string) {
   return daysAway < 180 ? shortFormat.format(date) : formatDay(day);
 }
 
-/** Today where the reader is, written like the days from the API: "2027-01-31". */
-export function today() {
-  const now = new Date();
+/** Today, or another moment, where the reader is, written like the days from the API: "2027-01-31". */
+export function today(now = new Date()) {
   const twoDigits = (number: number) => String(number).padStart(2, '0');
   return `${now.getFullYear()}-${twoDigits(now.getMonth() + 1)}-${twoDigits(now.getDate())}`;
 }

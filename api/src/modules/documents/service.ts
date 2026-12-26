@@ -75,6 +75,7 @@ export async function readDocument(
         id: decisions.id,
         text: decisions.text,
         quote: decisions.quote,
+        createdBy: decisions.createdBy,
         createdAt: decisions.createdAt,
       })
       .from(decisions)

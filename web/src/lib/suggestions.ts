@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Approval, Suggestion } from '@driftline/shared';
+import type { Approval, Meeting, Suggestion } from '@driftline/shared';
 import { approveSuggestion, refuseSuggestion } from './api';
 import { formatShortDay } from './days';
 import { queryKeys } from './queries';
 import { useWorkspace } from './shell';
 
 /** What it is about, in one sentence. */
-export function titleOf({ kind, task, waitsFor, expectedOn, plan }: Suggestion) {
+export function titleOf({ kind, task, waitsFor, expectedOn, plan, meeting, source }: Suggestion) {
   switch (kind) {
     case 'delay':
       return `${task?.title} may be finished on ${formatShortDay(expectedOn!)}`;
@@ -14,11 +14,24 @@ export function titleOf({ kind, task, waitsFor, expectedOn, plan }: Suggestion) 
       return `${task?.title} may have to wait for ${waitsFor?.title}`;
     case 'plan':
       return `A plan with ${countText(plan!.tasks.length)}`;
+    case 'meeting':
+      // Its words are gone when the meeting was deleted.
+      return meeting ? `${meetingText(meeting)} from “${source}”` : 'Something from a meeting';
   }
 }
 
-export function countText(count: number) {
-  return `${count} ${count === 1 ? 'task' : 'tasks'}`;
+/** "2 decisions and 3 tasks" */
+export function meetingText({ decisions, tasks }: Pick<Meeting, 'decisions' | 'tasks'>) {
+  return [
+    decisions.length > 0 && countText(decisions.length, 'decision'),
+    tasks.length > 0 && countText(tasks.length),
+  ]
+    .filter(Boolean)
+    .join(' and ');
+}
+
+export function countText(count: number, name = 'task') {
+  return `${count} ${name}${count === 1 ? '' : 's'}`;
 }
 
 /** Approving or dismissing one suggestion. `error` says why it did not work. */
@@ -33,6 +46,7 @@ export function useDecision({ id, projectId }: Suggestion) {
         queryKeys.tasks(workspace.id, projectId),
         queryKeys.projects(workspace.id),
         queryKeys.risk(workspace.id),
+        queryKeys.documents(workspace.id),
       ].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
   const approve = useMutation({

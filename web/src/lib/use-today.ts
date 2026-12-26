@@ -8,5 +8,5 @@ function subscribe(onChange: () => void) {
 
 /** Today's date. A page that stays open over night notices the new day. */
 export function useToday() {
-  return useSyncExternalStore(subscribe, today);
+  return useSyncExternalStore(subscribe, () => today());
 }

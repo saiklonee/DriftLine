@@ -3,6 +3,9 @@ import {
   commentListSchema,
   currentUserSchema,
   customRoleListSchema,
+  documentListSchema,
+  documentSchema,
+  foundListSchema,
   foundTaskListSchema,
   inviteListSchema,
   invitePreviewSchema,
@@ -10,13 +13,16 @@ import {
   memberListSchema,
   mentionListSchema,
   messagePageSchema,
+  newDocumentAnswerSchema,
   newSuggestionSchema,
   projectListSchema,
   projectSchema,
   riskSchema,
+  similarTaskListSchema,
   suggestionListSchema,
   taskListSchema,
   taskSchema,
+  weekSchema,
   workspaceListSchema,
   workspaceSchema,
   type Approval,
@@ -26,12 +32,17 @@ import {
   type CurrentUser,
   type CustomRole,
   type CustomRoleInput,
+  type Document,
+  type DocumentChange,
+  type DocumentInList,
+  type FoundList,
   type FoundTask,
   type Invite,
   type InvitePreview,
   type Member,
   type Mention,
   type MessagePage,
+  type NewDocument,
   type NewInvite,
   type NewMessage,
   type NewProject,
@@ -39,8 +50,10 @@ import {
   type Profile,
   type Project,
   type ProjectChange,
+  type ProjectWeek,
   type Risk,
   type RoleChoice,
+  type SimilarTask,
   type SuggestionList,
   type Task,
   type TaskChange,
@@ -307,6 +320,76 @@ export async function makePlan(
 ): Promise<string> {
   const path = `/api/workspaces/${workspaceId}/projects/${projectId}/plans`;
   return newSuggestionSchema.parse(await request('POST', path, brief)).suggestionId;
+}
+
+/** The documents of a project, the last changed one first. */
+export async function getDocuments(
+  workspaceId: string,
+  projectId: string,
+): Promise<DocumentInList[]> {
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/documents`;
+  return documentListSchema.parse(await request('GET', path));
+}
+
+export async function getDocument(workspaceId: string, documentId: string): Promise<Document> {
+  const path = `/api/workspaces/${workspaceId}/documents/${documentId}`;
+  return documentSchema.parse(await request('GET', path));
+}
+
+/** Returns the new id. */
+export async function createDocument(
+  workspaceId: string,
+  projectId: string,
+  document: NewDocument,
+): Promise<string> {
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/documents`;
+  return newDocumentAnswerSchema.parse(await request('POST', path, document)).id;
+}
+
+export async function changeDocument(workspaceId: string, id: string, change: DocumentChange) {
+  await request('PUT', `/api/workspaces/${workspaceId}/documents/${id}`, change);
+}
+
+export async function deleteDocument(workspaceId: string, id: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/documents/${id}`);
+}
+
+/** Takes up to a minute, because the AI reads the transcript now. */
+export async function readMeeting(workspaceId: string, documentId: string, heldOn: string) {
+  const path = `/api/workspaces/${workspaceId}/documents/${documentId}/read-meeting`;
+  await request('POST', path, { heldOn });
+}
+
+export async function deleteDecision(workspaceId: string, decisionId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/decisions/${decisionId}`);
+}
+
+/** Finds tasks, messages, comments, documents and decisions by their words and meaning. */
+export async function search(workspaceId: string, text: string): Promise<FoundList> {
+  const path = `/api/workspaces/${workspaceId}/search?q=${encodeURIComponent(text)}`;
+  return foundListSchema.parse(await request('GET', path));
+}
+
+/** Open tasks that may be the same as the one you are typing. */
+export async function getSimilarTasks(
+  workspaceId: string,
+  projectId: string,
+  title: string,
+): Promise<SimilarTask[]> {
+  const query = `title=${encodeURIComponent(title)}`;
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/similar-tasks?${query}`;
+  return similarTaskListSchema.parse(await request('GET', path));
+}
+
+/** What happened between two moments, project by project. */
+export async function getWeek(
+  workspaceId: string,
+  from: Date,
+  to: Date,
+  today: string,
+): Promise<ProjectWeek[]> {
+  const query = `from=${from.toISOString()}&to=${to.toISOString()}&today=${today}`;
+  return weekSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/week?${query}`));
 }
 
 /** Lets the AI read messages that it could not read when they were written. */

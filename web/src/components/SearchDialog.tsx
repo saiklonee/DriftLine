@@ -1,13 +1,27 @@
-import { DesktopIcon, MoonIcon, PlusIcon, SignOutIcon, SunIcon } from '@phosphor-icons/react';
+import {
+  ChatCircleIcon,
+  ChatTextIcon,
+  CheckCircleIcon,
+  DesktopIcon,
+  FileTextIcon,
+  ListChecksIcon,
+  MoonIcon,
+  PlusIcon,
+  SignOutIcon,
+  SunIcon,
+  type Icon,
+} from '@phosphor-icons/react';
 import { Command } from 'cmdk';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import type { Workspace } from '@driftline/shared';
-import { useFoundTasks, useProjects, useWorkspaces } from '../lib/queries';
+import type { Found, SearchKind, Workspace } from '@driftline/shared';
+import { useFoundTasks, useProjects, useSearch, useWorkspaces } from '../lib/queries';
 import { setTheme } from '../lib/theme';
+import { useSettled } from '../lib/use-settled';
 import { ProjectIcon } from './ProjectIcon';
 import { StatusIcon } from './tasks/StatusIcon';
 import { Dialog } from './ui/Dialog';
+import { Spinner } from './ui/Spinner';
 import { WorkspaceIcon } from './WorkspaceIcon';
 
 type Props = {
@@ -47,14 +61,14 @@ export function SearchDialog({ open, onOpenChange, onCreate, onLogOut }: Props) 
         <Command.Input
           value={text}
           onValueChange={setText}
-          placeholder={openWorkspace ? 'Find a task, a project or an action' : 'Find a workspace or an action'}
+          placeholder={openWorkspace ? 'Search this workspace' : 'Find a workspace or an action'}
           className="h-13 w-full border-b border-line bg-transparent px-4 text-base outline-none placeholder:text-muted"
         />
         <Command.List className="max-h-96 overflow-y-auto p-1.5">
           <Command.Empty className="px-3 py-8 text-center text-muted">Nothing matches.</Command.Empty>
           {openWorkspace && (
             <>
-              <Tasks
+              <Results
                 workspace={openWorkspace}
                 text={text.trim()}
                 onOpen={(address) => closeAnd(() => void navigate(address))()}
@@ -102,33 +116,106 @@ export function SearchDialog({ open, onOpenChange, onCreate, onLogOut }: Props) 
   );
 }
 
-type TasksProps = { workspace: Workspace; text: string; onOpen: (address: string) => void };
+type ResultsProps = { workspace: Workspace; text: string; onOpen: (address: string) => void };
 
-/** Tasks from every project of the workspace you are in. The API looks for them. */
-function Tasks({ workspace, text, onOpen }: TasksProps) {
-  // Wait until you stop typing for a moment, instead of asking after every letter.
-  const [searched, setSearched] = useState('');
-  useEffect(() => {
-    const timer = setTimeout(() => setSearched(text), 150);
-    return () => clearTimeout(timer);
-  }, [text]);
+/** What the API finds in every project of the workspace you are in. First the tasks with
+    this text in the title, then everything that is about it. */
+function Results({ workspace, text, onOpen }: ResultsProps) {
+  const searched = useSettled(text, 200);
   const tasks = useFoundTasks(workspace.id, searched).data ?? [];
-  if (text === '' || searched === '' || tasks.length === 0) return null;
+  const search = useSearch(workspace.id, searched);
+  if (text === '' || searched === '') return null;
+
+  const shown = new Set(tasks.map((task) => task.id));
+  const found = (search.data?.results ?? []).filter((result) => !shown.has(result.id));
   return (
-    <Command.Group heading="Tasks" className={groupStyle}>
-      {tasks.map((task) => (
-        <Row
-          key={task.id}
-          // The API chose these. With the text in it, the menu's own filter agrees.
-          value={`${text} ${task.id}`}
-          icon={<StatusIcon status={task.status} size={17} />}
-          note={task.projectName}
-          onSelect={() => onOpen(`/w/${workspace.slug}/p/${task.projectSlug}?task=${task.number}`)}
-        >
-          {task.title}
-        </Row>
-      ))}
-    </Command.Group>
+    <>
+      {tasks.length > 0 && (
+        <Command.Group heading="Tasks" className={groupStyle}>
+          {tasks.map((task) => (
+            <Row
+              key={task.id}
+              // The API chose these. With the text in it, the menu's own filter agrees.
+              value={`${text} ${task.id}`}
+              icon={<StatusIcon status={task.status} size={17} />}
+              note={task.projectName}
+              onSelect={() =>
+                onOpen(`/w/${workspace.slug}/p/${task.projectSlug}?task=${task.number}`)
+              }
+            >
+              {task.title}
+            </Row>
+          ))}
+        </Command.Group>
+      )}
+      {search.isFetching && (
+        <Command.Loading className="px-2.5 py-2 text-[13px] text-muted">
+          <span className="flex items-center gap-2">
+            <Spinner size={13} />
+            Searching…
+          </span>
+        </Command.Loading>
+      )}
+      {found.length > 0 && (
+        <Command.Group heading="About this" className={groupStyle}>
+          {found.map((result) => (
+            <FoundRow
+              key={`${result.kind}/${result.id}`}
+              value={`${text} ${result.kind} ${result.id}`}
+              found={result}
+              onSelect={() => onOpen(addressOf(result, workspace))}
+            />
+          ))}
+        </Command.Group>
+      )}
+    </>
+  );
+}
+
+const kinds: Record<SearchKind, { name: string; Icon: Icon }> = {
+  task: { name: 'Task', Icon: ListChecksIcon },
+  comment: { name: 'Comment', Icon: ChatTextIcon },
+  message: { name: 'Chat', Icon: ChatCircleIcon },
+  document: { name: 'Document', Icon: FileTextIcon },
+  decision: { name: 'Decision', Icon: CheckCircleIcon },
+};
+
+/** Where the words come from. */
+function addressOf({ kind, projectSlug, taskNumber, documentId }: Found, workspace: Workspace) {
+  const project = `/w/${workspace.slug}/p/${projectSlug}`;
+  if (taskNumber !== null) return `${project}?task=${taskNumber}`;
+  return kind === 'message' ? `${project}/chat` : `${project}/docs/${documentId}`;
+}
+
+type FoundRowProps = { value: string; found: Found; onSelect: () => void };
+
+function FoundRow({ value, found, onSelect }: FoundRowProps) {
+  const { name, Icon } = kinds[found.kind];
+  // A task without a description is only a title.
+  const hasText = found.text !== found.title;
+  return (
+    <Command.Item
+      value={value}
+      onSelect={onSelect}
+      className="flex cursor-pointer gap-3 rounded-lg px-2.5 py-2 data-[selected=true]:bg-hover"
+    >
+      <span className="flex h-5 w-5 shrink-0 items-center justify-center text-muted">
+        <Icon size={17} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-3">
+          <span className="truncate">{found.title}</span>
+          <span className="ml-auto max-w-[50%] shrink-0 truncate text-xs text-muted">
+            {name} in {found.projectName}
+          </span>
+        </span>
+        {hasText && (
+          <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug wrap-anywhere text-muted">
+            {found.text}
+          </span>
+        )}
+      </span>
+    </Command.Item>
   );
 }
 

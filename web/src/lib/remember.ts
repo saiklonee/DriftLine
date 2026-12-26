@@ -10,6 +10,11 @@ export function remember(key: string, value: string) {
   for (const listener of listeners) listener();
 }
 
+export function forget(key: string) {
+  localStorage.removeItem(key);
+  for (const listener of listeners) listener();
+}
+
 function subscribe(listener: () => void) {
   listeners.add(listener);
   // This event only comes from other tabs.

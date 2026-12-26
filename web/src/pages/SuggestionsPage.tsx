@@ -19,7 +19,7 @@ export function SuggestionsPage() {
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <h1 className="heading text-2xl">Suggestions</h1>
         <p className="mt-2 leading-relaxed text-pretty text-muted">
-          The AI reads new chat messages and says which tasks may move. You decide.
+          The AI reads new chat messages, and the meetings you give it. You decide what counts.
         </p>
         {suggestions.isPending && <LoadingSuggestions />}
         {!suggestions.data && suggestions.isError && (
@@ -125,7 +125,7 @@ function whatHappened({ status, decidedBy }: Suggestion) {
     case 'replaced':
       return 'Replaced by a newer one';
     default:
-      return 'The message or task was deleted';
+      return 'What it was about was deleted';
   }
 }
 

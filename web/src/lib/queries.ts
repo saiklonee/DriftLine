@@ -11,6 +11,8 @@ import {
   getAuditPage,
   getComments,
   getCurrentUser,
+  getDocument,
+  getDocuments,
   getInvites,
   getMembers,
   getMentions,
@@ -18,9 +20,12 @@ import {
   getProjects,
   getRisk,
   getRoles,
+  getSimilarTasks,
   getSuggestions,
   getTasks,
+  getWeek,
   getWorkspaces,
+  search,
   searchTasks,
 } from './api';
 import { useToday } from './use-today';
@@ -51,6 +56,11 @@ export const queryKeys = {
   ],
   mentions: (workspaceId: string) => ['workspaces', workspaceId, 'mentions'],
   suggestions: (workspaceId: string) => ['workspaces', workspaceId, 'suggestions'],
+  // All documents and the list of each project. Together, because a change of one shows in both.
+  documents: (workspaceId: string) => ['workspaces', workspaceId, 'documents'],
+  search: (workspaceId: string) => ['workspaces', workspaceId, 'search'],
+  similar: (workspaceId: string) => ['workspaces', workspaceId, 'similar'],
+  week: (workspaceId: string) => ['workspaces', workspaceId, 'week'],
   risk: (workspaceId: string) => ['workspaces', workspaceId, 'risk'],
   audit: (workspaceId: string) => ['workspaces', workspaceId, 'audit'],
 };
@@ -169,6 +179,46 @@ export function useSuggestions(workspaceId: string) {
   return useQuery({
     queryKey: queryKeys.suggestions(workspaceId),
     queryFn: () => getSuggestions(workspaceId),
+  });
+}
+
+export function useDocuments(workspaceId: string, projectId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.documents(workspaceId), 'of-project', projectId],
+    queryFn: () => getDocuments(workspaceId, projectId),
+  });
+}
+
+export function useDocument(workspaceId: string, documentId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.documents(workspaceId), documentId],
+    queryFn: () => getDocument(workspaceId, documentId),
+  });
+}
+
+/** Everything in the workspace that is about this text. */
+export function useSearch(workspaceId: string, text: string) {
+  return useQuery({
+    queryKey: [...queryKeys.search(workspaceId), text],
+    queryFn: () => search(workspaceId, text),
+    enabled: text.length >= 2,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useSimilarTasks(workspaceId: string, projectId: string, title: string) {
+  return useQuery({
+    queryKey: [...queryKeys.similar(workspaceId), projectId, title],
+    queryFn: () => getSimilarTasks(workspaceId, projectId, title),
+    enabled: title.length >= 3,
+  });
+}
+
+export function useWeek(workspaceId: string, from: Date, to: Date) {
+  const today = useToday();
+  return useQuery({
+    queryKey: [...queryKeys.week(workspaceId), from.toISOString(), today],
+    queryFn: () => getWeek(workspaceId, from, to, today),
   });
 }
 

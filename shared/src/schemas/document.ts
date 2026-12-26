@@ -36,6 +36,8 @@ export const decisionSchema = z.object({
   text: z.string(),
   /** The words of the meeting that prove it. */
   quote: z.string(),
+  /** Who approved it. */
+  createdBy: z.string(),
   createdAt: z.coerce.date(),
 });
 export type Decision = z.infer<typeof decisionSchema>;

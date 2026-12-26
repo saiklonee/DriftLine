@@ -90,8 +90,9 @@ function Entry({ entry, photo }: { entry: AuditEntry; photo?: string | null }) {
 
 /** Finishes the sentence that starts with the person's name. */
 function describe(entry: AuditEntry): ReactNode {
-  const { action, before, after, memberName, projectName, taskTitle } = entry;
+  const { action, before, after, memberName, projectName, taskTitle, documentTitle } = entry;
   const task = <Strong>{taskTitle}</Strong>;
+  const document = <Strong>{documentTitle ?? 'a document'}</Strong>;
   switch (action) {
     case 'workspace.created':
       return (
@@ -251,6 +252,21 @@ function describe(entry: AuditEntry): ReactNode {
           deleted a message in the chat of <Strong>{projectName}</Strong>
         </>
       );
+    case 'document.created':
+      return (
+        <>
+          {after?.kind === 'meeting' ? 'added the meeting' : 'wrote the document'} {document} in{' '}
+          <Strong>{projectName}</Strong>
+        </>
+      );
+    case 'document.changed':
+      return <>changed the document {document}</>;
+    case 'document.deleted':
+      return <>deleted the document {document}</>;
+    case 'decision.made':
+      return <>saved a decision from {document}</>;
+    case 'decision.deleted':
+      return <>deleted a decision from {document}</>;
     case 'suggestion.created':
       return (
         <>
@@ -287,6 +303,13 @@ function suggestion(task: ReactNode, after: AuditEntry['after']): ReactNode {
       return (
         <>
           a plan with <Strong>{countText(after!.taskCount as number)}</Strong>
+        </>
+      );
+    case 'meeting':
+      return (
+        <>
+          <Strong>{countText(after!.decisionCount as number, 'decision')}</Strong> and{' '}
+          <Strong>{countText(after!.taskCount as number)}</Strong> from a meeting
         </>
       );
   }

@@ -1,4 +1,5 @@
 import {
+  CalendarCheckIcon,
   CaretRightIcon,
   ClockCounterClockwiseIcon,
   FilesIcon,
@@ -194,6 +195,7 @@ function Pages({ workspace, address }: { workspace: Workspace; address: string }
         name="Suggestions"
         count={suggestionCount}
       />
+      <PageLink to={`${address}/week`} Icon={CalendarCheckIcon} name="This week" />
       <PageLink to={`${address}/members`} Icon={UsersIcon} name="Members" />
       {can(workspace, 'audit.read') && (
         <PageLink to={`${address}/audit`} Icon={ClockCounterClockwiseIcon} name="Audit log" />

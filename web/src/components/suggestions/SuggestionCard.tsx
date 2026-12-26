@@ -35,8 +35,11 @@ export function SuggestionCard({ suggestion, project, withSource }: Props) {
             <span className="font-medium text-ink">
               {authorName}
               {kind === 'plan' && ' asked for a plan'}
+              {kind === 'meeting' && ' let the AI read a meeting'}
             </span>
-            <span className="line-clamp-3">{kind === 'plan' ? source : `“${source}”`}</span>
+            {kind !== 'meeting' && (
+              <span className="line-clamp-3">{kind === 'plan' ? source : `“${source}”`}</span>
+            )}
           </blockquote>
         )}
         {task && kind === 'delay' && (
@@ -45,14 +48,18 @@ export function SuggestionCard({ suggestion, project, withSource }: Props) {
         {task && kind === 'blocker' && (
           <Blocker suggestion={suggestion} task={task} address={address} />
         )}
-        {kind === 'plan' && (
+        {(kind === 'plan' || kind === 'meeting') && (
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-medium">{titleOf(suggestion)}</p>
+            <p className="min-w-0 font-medium wrap-anywhere">{titleOf(suggestion)}</p>
             <Link
-              to={`${address}/plan/${suggestion.id}`}
+              to={
+                kind === 'plan'
+                  ? `${address}/plan/${suggestion.id}`
+                  : `${address}/docs/${suggestion.documentId}`
+              }
               className={buttonStyle({ look: 'quiet' })}
             >
-              Look at the plan
+              {kind === 'plan' ? 'Look at the plan' : 'Look at the meeting'}
             </Link>
           </div>
         )}

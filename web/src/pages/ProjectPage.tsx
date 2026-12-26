@@ -15,7 +15,7 @@ import { useMembers, useRisk } from '../lib/queries';
 import { lateText } from '../lib/risk';
 import { useProject, useWorkspace } from '../lib/shell';
 
-/** The top of a project. Below it is the list, the board, its health or the chat. */
+/** The top of a project. Below it is the list, the board, its health, the documents or the chat. */
 export function ProjectPage() {
   const context = useOutletContext();
   const workspace = useWorkspace();
