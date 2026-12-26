@@ -49,12 +49,14 @@ Details to get right:
   their own membership rows and the names of those workspaces. Both switch off
   once a workspace is set.
 - `withWorkspace` treats a deleted workspace as not found.
-- Two more doors cover the moments before a membership exists: `withMyWorkspaces`
-  reads your list, and `withNewWorkspace` creates a workspace under a new id.
+- Four more doors cover the moments before a membership exists: `withMyWorkspaces`
+  reads your list, `withNewWorkspace` creates a workspace under a new id, and
+  `withInvite` and `withInvitedWorkspace` open an invite link and join.
 - An audit row must name the current user as the actor, so it cannot be faked.
-- Accepting an invite happens before membership, so one small database function
-  finds an invite by token hash and does nothing else. It is added in step 5. FORCE
-  applies to the owner too, so the function will need its own narrow policy.
+- Accepting an invite happens before membership. The app sets the hash of the link's
+  token as `app.invite_hash`, and two read-only policies then show the one open invite
+  with that hash and the name of its workspace. (The first plan was a database
+  function that skips the policies. This needs no such exception.)
 
 ## API routes
 
@@ -106,9 +108,11 @@ api/src/
     withWorkspace.ts        the only ways to reach tenant data
   audit.ts                  writeAudit(tx, ...)
   modules/
-    workspaces/  members/  invites/     routes.ts + service.ts in each
+    access.ts               checks that every module shares
+    workspaces/  members/  invites/  audit/     routes.ts + service.ts in each
   test/
     isolation.test.ts       the most important test file
+    every-route.test.ts     404 for outsiders, and no change without an audit row
     create-test-database.ts builds driftline_test before the tests run
 web/src/
   index.css                 colours, fonts and surfaces: the design system
@@ -142,19 +146,19 @@ Stop after each one and wait for approval.
 4. Auth and workspaces, with their screens (done)
    - 4A: on your own machine: sign up, log in, workspace list and create, settings (done)
    - 4B: Neon and the live site, and a limit on password guesses (done)
-5. Invites, roles, audit log, with their screens: accept invite, members, audit log
+5. Invites, roles, audit log, with their screens: accept invite, members, audit log (done)
 6. Polish (mobile, keyboard, light and dark) and the Playwright test
 
 Screens were first planned for step 6 only. They now come with each step, so every
 feature can be tried by hand as soon as it is built.
 
 ## Done when
-- [ ] lint, type checks, tests and build pass
-- [ ] a user of workspace A gets 404 on every route of workspace B
+- [x] lint, type checks, tests and build pass
+- [x] a user of workspace A gets 404 on every route of workspace B
 - [x] raw SQL as the app role returns no rows from workspace B
-- [ ] every write has an audit row, and a failed audit undoes the write
+- [x] every write has an audit row, and a failed audit undoes the write
 - [x] the app role cannot update or delete audit rows
-- [ ] the last owner cannot be removed, even with two requests at once
+- [x] the last owner cannot be removed, even with two requests at once
 - [ ] Playwright: sign up, create, invite, join as a second user
 - [ ] used by hand in a real browser: light, dark, mobile, keyboard
 

@@ -9,7 +9,7 @@ Read before working:
 
 ## Current stage
 Stage 1, Foundation. Do not build anything from a later stage.
-Steps 1 to 4 are done and live. The next one is step 5 in `docs/STAGE-1.md`.
+Steps 1 to 5 are done. The next one is step 6 in `docs/STAGE-1.md`.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run

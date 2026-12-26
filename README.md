@@ -3,9 +3,10 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stage 1 (Foundation), build step 4 of 6 is done. On
-[the live site](https://web-hcj2.vercel.app) you can sign up, log in, and create,
-rename and delete workspaces. Inviting people is next.
+**Status:** Stage 1 (Foundation), build step 5 of 6 is done. On
+[the live site](https://web-hcj2.vercel.app) you can sign up, create a workspace,
+invite people with a link, change their roles, and read the audit log of every change.
+Polish and one full browser test are next.
 The plan is in [docs/STAGE-1.md](docs/STAGE-1.md).
 
 ## Folders
@@ -81,7 +82,10 @@ needs grants and row-level security policies, written by hand as in
 
 - Email addresses are not verified until Stage 7, so someone could sign up with an
   address that is not theirs. Sign-up also shows whether an email has an account.
-- You cannot invite anyone yet. That is build step 5.
+- Because of that, an invite link works like a key. If its address has no account yet,
+  anyone holding the link can create one with that address and join. Send the link
+  privately, and cancel it if it goes to the wrong person.
+- Driftline does not send emails yet, so you send the invite link yourself.
 - Logging in is limited to five tries a minute from one internet address. Someone
   with many addresses could still guess slowly, and people who share one address, as
   in an office, share the limit.
