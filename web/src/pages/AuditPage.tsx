@@ -185,7 +185,7 @@ function describe(entry: AuditEntry): ReactNode {
         </>
       );
     case 'task.changed':
-      return taskChange(task, after);
+      return taskChange(task, before, after);
     case 'task.moved':
       return before?.status === after?.status ? (
         <>
@@ -236,7 +236,11 @@ function describe(entry: AuditEntry): ReactNode {
 }
 
 /** One sentence part for every field that changed. After the first, the task is "it". */
-function taskChange(task: ReactNode, after: AuditEntry['after']): ReactNode {
+function taskChange(
+  task: ReactNode,
+  before: AuditEntry['before'],
+  after: AuditEntry['after'],
+): ReactNode {
   const parts: ((task: ReactNode) => ReactNode)[] = [];
   if (after?.title !== undefined) parts.push((it) => <>changed the title of {it}</>);
   if (after?.description !== undefined) parts.push((it) => <>changed the description of {it}</>);
@@ -249,7 +253,9 @@ function taskChange(task: ReactNode, after: AuditEntry['after']): ReactNode {
           assigned {it} to <Strong>{after.assignee}</Strong>
         </>
       ) : (
-        <>left {it} without a person</>
+        <>
+          took <Strong>{before?.assignee}</Strong> off {it}
+        </>
       ),
     );
   }

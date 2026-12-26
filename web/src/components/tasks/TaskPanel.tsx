@@ -44,6 +44,10 @@ export function TaskPanel({ number, onClose }: Props) {
             event.preventDefault();
             (event.currentTarget as HTMLElement).focus();
           }}
+          // While you change a text, Escape stops that. The next one closes the panel.
+          onEscapeKeyDown={(event) => {
+            if (document.activeElement?.hasAttribute('data-editing')) event.preventDefault();
+          }}
           onInteractOutside={(event) => event.preventDefault()}
           className="floating fixed inset-0 z-20 flex animate-panel flex-col overflow-y-auto focus:outline-none md:inset-y-4 md:right-4 md:left-auto md:w-[28rem] md:rounded-2xl"
         >

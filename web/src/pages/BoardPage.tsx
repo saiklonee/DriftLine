@@ -13,13 +13,13 @@ import { cn } from '../lib/cn';
 import { useMembers, useTasks } from '../lib/queries';
 import { useProject, useWorkspace } from '../lib/shell';
 import { blockersOf, statuses, statusName, useTaskActions } from '../lib/tasks';
-import { useShown } from '../lib/use-shown';
+import { STEP } from '../lib/use-shown';
 
 type Announcements = NonNullable<
   NonNullable<ConstructorParameters<typeof Accessibility>[1]>['announcements']
 >;
 
-/** The ids of the tasks in each column, from top to bottom. */
+/** The ids of the cards you can see in each column, from top to bottom. */
 type Columns = Record<TaskStatus, string[]>;
 
 export function BoardPage() {
@@ -34,7 +34,11 @@ function Board({ tasks }: { tasks: Task[] }) {
   // Only while a card is in the air: the order as it would be if you dropped it now.
   // A teammate's change waits until then, so nothing jumps away under your finger.
   const [dragged, setDragged] = useState<Columns | null>(null);
-  const columns = dragged ?? toColumns(tasks);
+  // A long column starts with its first cards. Dropping a card below them puts it right
+  // after the last one you see, not at the end of the hidden ones.
+  const [limits, setLimits] = useState({ todo: STEP, in_progress: STEP, done: STEP });
+  const saved = toColumns(tasks, limits);
+  const columns = dragged ?? saved;
   const byId = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
 
   function drop(id: string) {
@@ -42,9 +46,8 @@ function Board({ tasks }: { tasks: Task[] }) {
     const status = statuses.find((column) => columns[column].includes(id));
     if (!task || !status) return;
     const afterId = columns[status][columns[status].indexOf(id) - 1] ?? null;
-    const before = toColumns(tasks);
     const isSamePlace =
-      task.status === status && before[status].indexOf(id) === columns[status].indexOf(id);
+      task.status === status && saved[status].indexOf(id) === columns[status].indexOf(id);
     if (!isSamePlace) move(task, { status, afterId });
   }
 
@@ -90,7 +93,7 @@ function Board({ tasks }: { tasks: Task[] }) {
           announcements,
         }),
       ]}
-      onDragStart={() => setDragged(toColumns(tasks))}
+      onDragStart={() => setDragged(saved)}
       onDragOver={(event) => setDragged((current) => current && moveItem(current, event))}
       onDragEnd={({ canceled, operation }) => {
         if (!canceled && operation.source) drop(String(operation.source.id));
@@ -109,6 +112,10 @@ function Board({ tasks }: { tasks: Task[] }) {
             key={status}
             status={status}
             tasks={columns[status].flatMap((id) => byId.get(id) ?? [])}
+            hiddenCount={
+              tasks.filter((task) => task.status === status).length - saved[status].length
+            }
+            onShowMore={() => setLimits({ ...limits, [status]: limits[status] + STEP })}
             allTasks={tasks}
             onMove={move}
           />
@@ -121,11 +128,13 @@ function Board({ tasks }: { tasks: Task[] }) {
 type ColumnProps = {
   status: TaskStatus;
   tasks: Task[];
+  hiddenCount: number;
+  onShowMore: () => void;
   allTasks: Task[];
   onMove: ReturnType<typeof useTaskActions>['move'];
 };
 
-function Column({ status, tasks, allTasks, onMove }: ColumnProps) {
+function Column({ status, tasks, hiddenCount, onShowMore, allTasks, onMove }: ColumnProps) {
   // The column itself is a target too, or you could not drop on an empty one. A card
   // under the pointer comes first.
   const { ref, isDropTarget } = useDroppable({
@@ -134,7 +143,6 @@ function Column({ status, tasks, allTasks, onMove }: ColumnProps) {
     accept: 'task',
     collisionPriority: CollisionPriority.Low,
   });
-  const { shown, hiddenCount, showMore } = useShown(tasks);
   const members = useMembers(useWorkspace().id).data;
   const byId = useMemo(
     () => new Map<string | null, Member>(members?.map((member) => [member.userId, member])),
@@ -149,7 +157,7 @@ function Column({ status, tasks, allTasks, onMove }: ColumnProps) {
       <h2 className="flex h-11 shrink-0 items-center gap-2 px-3.5 text-[13px] font-medium">
         <StatusIcon status={status} size={16} />
         {statusName[status]}
-        <span className="font-normal text-muted">{tasks.length}</span>
+        <span className="font-normal text-muted">{tasks.length + hiddenCount}</span>
       </h2>
       <ul
         ref={ref}
@@ -158,7 +166,7 @@ function Column({ status, tasks, allTasks, onMove }: ColumnProps) {
           isDropTarget && 'bg-hover',
         )}
       >
-        {shown.map((task, index) => (
+        {tasks.map((task, index) => (
           <TaskCard
             key={task.id}
             task={task}
@@ -179,7 +187,7 @@ function Column({ status, tasks, allTasks, onMove }: ColumnProps) {
         )}
         {hiddenCount > 0 && (
           <li>
-            <Button look="ghost" onClick={showMore} className="w-full">
+            <Button look="ghost" onClick={onShowMore} className="w-full">
               Show more ({hiddenCount})
             </Button>
           </li>
@@ -190,9 +198,12 @@ function Column({ status, tasks, allTasks, onMove }: ColumnProps) {
   );
 }
 
-function toColumns(tasks: Task[]): Columns {
+function toColumns(tasks: Task[], limits: Record<TaskStatus, number>): Columns {
   const inColumn = (status: TaskStatus) =>
-    tasks.filter((task) => task.status === status).map((task) => task.id);
+    tasks
+      .filter((task) => task.status === status)
+      .slice(0, limits[status])
+      .map((task) => task.id);
   return { todo: inColumn('todo'), in_progress: inColumn('in_progress'), done: inColumn('done') };
 }
 

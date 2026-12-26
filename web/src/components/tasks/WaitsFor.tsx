@@ -80,7 +80,9 @@ function TaskPicker({ task, allTasks, isSaving, onPick }: PickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [text, setText] = useState('');
   return (
-    <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
+    // `modal` lets you scroll this list on phones, where the panel blocks all scrolling
+    // outside itself.
+    <Popover.Root open={isOpen} onOpenChange={setIsOpen} modal>
       <Popover.Trigger
         disabled={isSaving}
         className={buttonStyle({ look: 'ghost', className: 'mt-1.5 -ml-2 px-2' })}
@@ -90,6 +92,7 @@ function TaskPicker({ task, allTasks, isSaving, onPick }: PickerProps) {
       </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
+          aria-label="Choose a task"
           align="start"
           sideOffset={6}
           collisionPadding={14}

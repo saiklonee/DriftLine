@@ -112,6 +112,8 @@ export function openLiveConnection(workspaceId: string, after: number, listener:
 
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('online', onOnline);
+  // A connection does not notice by itself that the wifi is gone.
+  window.addEventListener('offline', retry);
   connect();
 
   return {
@@ -122,6 +124,7 @@ export function openLiveConnection(workspaceId: string, after: number, listener:
     close() {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', retry);
       clearInterval(beat);
       clearTimeout(retryTimer);
       clearTimeout(hiddenTimer);

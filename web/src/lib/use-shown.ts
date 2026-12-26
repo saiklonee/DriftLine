@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-const STEP = 100;
+export const STEP = 50;
 
 /** Draws a long list in parts. The browser gets slow with thousands of rows at once. */
 export function useShown<T>(items: T[]) {

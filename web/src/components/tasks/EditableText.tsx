@@ -36,6 +36,7 @@ export function EditableText({ label, saved, onSave, placeholder, maxLength, isT
       value={draft ?? saved}
       placeholder={placeholder}
       maxLength={maxLength}
+      data-editing={draft === null ? undefined : ''} // see onEscapeKeyDown in TaskPanel
       onChange={(event) => setDraft(event.target.value)}
       onBlur={() => void save()}
       onKeyDown={(event) => {
@@ -43,11 +44,7 @@ export function EditableText({ label, saved, onSave, placeholder, maxLength, isT
           event.preventDefault();
           event.currentTarget.blur();
         }
-        if (event.key === 'Escape' && draft !== null) {
-          // The first Escape stops typing. The next one closes the panel.
-          event.stopPropagation();
-          setDraft(null);
-        }
+        if (event.key === 'Escape') setDraft(null);
       }}
       className={className}
     />

@@ -133,9 +133,7 @@ function EditComment({ comment, onEdited, onClose }: EditProps) {
     <form
       onSubmit={submit}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation(); // or it would close the whole panel
-        onClose();
+        if (event.key === 'Escape') onClose();
       }}
       className="mt-1 flex flex-col gap-2"
     >
@@ -144,6 +142,7 @@ function EditComment({ comment, onEdited, onClose }: EditProps) {
         value={body}
         onChange={(event) => setBody(event.target.value)}
         maxLength={2000}
+        data-editing="" // see onEscapeKeyDown in TaskPanel
         autoFocus
       />
       <FormError error={save.error} />

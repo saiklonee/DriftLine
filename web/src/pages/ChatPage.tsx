@@ -62,7 +62,9 @@ export function ChatPage() {
           <ol className="flex flex-col gap-4 py-4">
             {chat.isPending && <LoadingMessages />}
             {chat.hasNextPage && (
-              <li className="flex flex-col items-center gap-2">
+              // The browser keeps what you look at in place while older messages load.
+              // It must hold on to a message, not to this button.
+              <li className="flex flex-col items-center gap-2 [overflow-anchor:none]">
                 <FormError error={chat.error} />
                 <Button
                   look="quiet"

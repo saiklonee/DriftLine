@@ -16,7 +16,7 @@ const NOBODY = 'nobody';
 export function AssigneeMenu({ members, assigneeId, onChange }: Props) {
   const assignee = members.find((member) => member.userId === assigneeId);
   return (
-    <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Root>
       <DropdownMenu.Trigger
         aria-label={`Assigned to ${assignee?.name ?? 'nobody'}. Change`}
         className={buttonStyle({ look: 'quiet', className: 'max-w-full min-w-0 shrink pl-2' })}
