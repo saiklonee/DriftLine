@@ -11,6 +11,8 @@ export const workspaceSchema = z.object({
   logo: z.string().nullable(),
   // The role of the person asking, not of the workspace.
   ...accessSchema.shape,
+  /** The owner lets the AI read the chat, and briefs. */
+  isAiEnabled: z.boolean(),
   /** The number of the last change in it. Live updates continue from here. */
   lastChange: z.int(),
 });

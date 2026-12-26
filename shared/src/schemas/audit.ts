@@ -5,6 +5,7 @@ export const auditActionSchema = z.enum([
   'workspace.created',
   'workspace.renamed',
   'workspace.logo_changed',
+  'workspace.ai_changed',
   'workspace.deleted',
   'invite.created',
   'invite.revoked',
@@ -31,6 +32,11 @@ export const auditActionSchema = z.enum([
   'comment.deleted',
   'message.sent',
   'message.deleted',
+  'suggestion.created',
+  'suggestion.approved',
+  'suggestion.refused',
+  'suggestion.replaced',
+  'suggestion.withdrawn',
 ]);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 

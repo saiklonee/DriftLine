@@ -6,6 +6,7 @@ import type { Access, Role } from './schemas/role.js';
 const allowedRoles = {
   'workspace.edit': ['owner', 'admin'],
   'workspace.delete': ['owner'],
+  'ai.switch': ['owner'],
   'roles.manage': ['owner'],
   'members.manage': ['owner', 'admin'],
   'invites.manage': ['owner', 'admin'],

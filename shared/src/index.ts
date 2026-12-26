@@ -1,6 +1,8 @@
 export * from './dependencies.js';
+export * from './effect.js';
 export * from './mentions.js';
 export * from './permissions.js';
+export * from './plan.js';
 export * from './risk.js';
 export * from './schemas/audit.js';
 export * from './schemas/comment.js';
@@ -13,6 +15,7 @@ export * from './schemas/name.js';
 export * from './schemas/project.js';
 export * from './schemas/risk.js';
 export * from './schemas/role.js';
+export * from './schemas/suggestion.js';
 export * from './schemas/task.js';
 export * from './schemas/user.js';
 export * from './schemas/workspace.js';

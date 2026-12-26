@@ -5,7 +5,7 @@ import { daySchema } from './project.js';
 export const taskStatusSchema = z.enum(['todo', 'in_progress', 'done']);
 export type TaskStatus = z.infer<typeof taskStatusSchema>;
 
-const titleSchema = z
+export const titleSchema = z
   .string()
   .trim()
   .min(1, 'Enter a title.')
