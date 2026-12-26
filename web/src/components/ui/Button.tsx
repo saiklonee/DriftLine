@@ -2,7 +2,8 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import type { ComponentProps } from 'react';
 import { cn } from '../../lib/cn';
 
-const button = cva(
+/** Exported for links that should look like a button. */
+export const buttonStyle = cva(
   'inline-flex shrink-0 items-center justify-center gap-2 rounded-[10px] font-medium whitespace-nowrap transition duration-150 select-none active:scale-[0.98] active:brightness-95 disabled:pointer-events-none disabled:opacity-45',
   {
     variants: {
@@ -22,8 +23,8 @@ const button = cva(
   },
 );
 
-type Props = ComponentProps<'button'> & VariantProps<typeof button>;
+type Props = ComponentProps<'button'> & VariantProps<typeof buttonStyle>;
 
 export function Button({ look, size, className, ...props }: Props) {
-  return <button type="button" className={cn(button({ look, size }), className)} {...props} />;
+  return <button type="button" className={cn(buttonStyle({ look, size }), className)} {...props} />;
 }

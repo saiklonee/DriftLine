@@ -1,4 +1,5 @@
-import { Navigate, Outlet, useLocation } from 'react-router';
+import { Navigate, Outlet } from 'react-router';
+import { useAfterLogin } from '../lib/after-login';
 import { useCurrentUser } from '../lib/queries';
 import { DelayStory } from './DelayStory';
 import { Logo } from './Logo';
@@ -7,8 +8,8 @@ import { Logo } from './Logo';
 // them to the page they first asked for.
 export function SignedOutLayout() {
   const user = useCurrentUser();
-  const { state } = useLocation() as { state: { from?: string } | null };
-  if (user.data) return <Navigate to={state?.from ?? '/'} replace />;
+  const { from } = useAfterLogin();
+  if (user.data) return <Navigate to={from ?? '/'} replace />;
 
   return (
     <div className="flex min-h-dvh lg:p-2">

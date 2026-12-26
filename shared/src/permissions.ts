@@ -23,9 +23,9 @@ export function canManageMember(mine: Role, theirs: Role): boolean {
   return can(mine, 'members.manage');
 }
 
-/** The roles that someone with role `mine` may give to others. */
+/** The roles that someone with role `mine` may give to others, least power first. */
 export function assignableRoles(mine: Role): Role[] {
-  if (mine === 'owner') return ['owner', 'admin', 'member'];
-  if (mine === 'admin') return ['admin', 'member'];
+  if (mine === 'owner') return ['member', 'admin', 'owner'];
+  if (mine === 'admin') return ['member', 'admin'];
   return [];
 }

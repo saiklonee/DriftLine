@@ -48,7 +48,7 @@ export function SearchDialog({ open, onOpenChange, onCreate, onLogOut }: Props) 
                   key={workspace.id}
                   value={`${workspace.name} ${workspace.slug}`}
                   icon={<FolderIcon color={folderColor(workspace.id)} />}
-                  onSelect={closeAnd(() => void navigate(`/w/${workspace.slug}/settings`))}
+                  onSelect={closeAnd(() => void navigate(`/w/${workspace.slug}`))}
                 >
                   {workspace.name}
                 </Row>

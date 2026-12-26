@@ -1,8 +1,19 @@
 import {
+  auditPageSchema,
   currentUserSchema,
+  inviteListSchema,
+  invitePreviewSchema,
+  inviteTokenSchema,
+  memberListSchema,
   workspaceListSchema,
   workspaceSchema,
+  type AuditPage,
   type CurrentUser,
+  type Invite,
+  type InvitePreview,
+  type Member,
+  type NewInvite,
+  type Role,
   type Workspace,
 } from '@driftline/shared';
 
@@ -72,4 +83,46 @@ export async function renameWorkspace(id: string, name: string): Promise<Workspa
 
 export async function deleteWorkspace(id: string, confirmName: string) {
   await request('DELETE', `/api/workspaces/${id}`, { confirmName });
+}
+
+export async function getMembers(workspaceId: string): Promise<Member[]> {
+  return memberListSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/members`));
+}
+
+export async function changeRole(workspaceId: string, userId: string, role: Role) {
+  await request('PATCH', `/api/workspaces/${workspaceId}/members/${userId}`, { role });
+}
+
+/** Removes someone, or leaves the workspace when it is your own id. */
+export async function removeMember(workspaceId: string, userId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/members/${userId}`);
+}
+
+export async function getInvites(workspaceId: string): Promise<Invite[]> {
+  return inviteListSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/invites`));
+}
+
+/** Returns the link to send. The API never shows it again. */
+export async function createInvite(workspaceId: string, invite: NewInvite): Promise<string> {
+  const answer = await request('POST', `/api/workspaces/${workspaceId}/invites`, invite);
+  const { token } = inviteTokenSchema.parse(answer);
+  // Browsers never send the part after # to a server, so the secret stays out of logs.
+  return `${window.location.origin}/invite#${token}`;
+}
+
+export async function revokeInvite(workspaceId: string, inviteId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/invites/${inviteId}`);
+}
+
+export async function previewInvite(token: string): Promise<InvitePreview> {
+  return invitePreviewSchema.parse(await request('POST', '/api/invites/preview', { token }));
+}
+
+export async function acceptInvite(token: string): Promise<Workspace> {
+  return workspaceSchema.parse(await request('POST', '/api/invites/accept', { token }));
+}
+
+export async function getAuditPage(workspaceId: string, before?: string): Promise<AuditPage> {
+  const query = before ? `?before=${before}` : '';
+  return auditPageSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/audit${query}`));
 }

@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { FormError } from '../components/ui/Messages';
 import { TextField } from '../components/ui/TextField';
+import { useAfterLogin } from '../lib/after-login';
 import { logIn } from '../lib/api';
 import { queryKeys } from '../lib/queries';
 
 export function LoginPage() {
-  const location = useLocation();
+  const afterLogin = useAfterLogin();
   const queryClient = useQueryClient();
   const login = useMutation({
     mutationFn: logIn,
@@ -28,7 +29,14 @@ export function LoginPage() {
       <h1 className="heading text-[28px] leading-tight">Log in</h1>
       <p className="mt-2 text-muted">See what will slip before it does.</p>
       <form onSubmit={submit} className="mt-8 flex flex-col gap-4">
-        <TextField label="Email" name="email" type="email" autoComplete="email" required />
+        <TextField
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          defaultValue={afterLogin.email}
+          required
+        />
         <TextField
           label="Password"
           name="password"
@@ -45,7 +53,7 @@ export function LoginPage() {
         New to Driftline?{' '}
         <Link
           to="/sign-up"
-          state={location.state}
+          state={afterLogin}
           className="font-medium text-ink underline decoration-field underline-offset-4 hover:decoration-current"
         >
           Create an account

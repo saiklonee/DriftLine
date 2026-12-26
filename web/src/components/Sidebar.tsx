@@ -1,12 +1,15 @@
 import {
   CaretRightIcon,
+  ClockCounterClockwiseIcon,
   GearSixIcon,
   MagnifyingGlassIcon,
   PlusIcon,
   SquaresFourIcon,
+  UsersIcon,
+  type Icon,
 } from '@phosphor-icons/react';
 import { Link, NavLink, useParams } from 'react-router';
-import type { CurrentUser, Workspace } from '@driftline/shared';
+import { can, type CurrentUser, type Workspace } from '@driftline/shared';
 import { cn } from '../lib/cn';
 import { folderColor } from '../lib/folder-color';
 import { useWorkspaces } from '../lib/queries';
@@ -83,13 +86,13 @@ export function Sidebar({ user, onSearch, onCreate, onLogOut }: Props) {
   );
 }
 
-// The open workspace shows its pages under it. There is one page so far.
+// The open workspace shows its pages under it.
 function WorkspaceBranch({ workspace, isOpen }: { workspace: Workspace; isOpen: boolean }) {
-  const settings = `/w/${workspace.slug}/settings`;
+  const address = `/w/${workspace.slug}`;
   return (
     <li>
       <Link
-        to={settings}
+        to={address}
         className={cn(
           'flex h-9 items-center gap-2 rounded-[10px] pr-2.5 pl-1.5 transition-colors hover:bg-hover hover:text-ink',
           isOpen ? 'text-ink' : 'text-muted',
@@ -104,18 +107,28 @@ function WorkspaceBranch({ workspace, isOpen }: { workspace: Workspace; isOpen: 
         <span className="truncate">{workspace.name}</span>
       </Link>
       {isOpen && (
-        <div className="mt-1 ml-3 animate-fade border-l border-line py-0.5 pl-3">
-          <NavLink to={settings} className={linkStyle}>
-            {({ isActive }) => (
-              <>
-                <GearSixIcon size={17} weight={isActive ? 'fill' : 'regular'} aria-hidden />
-                Settings
-              </>
-            )}
-          </NavLink>
+        <div className="mt-1 ml-3 flex animate-fade flex-col gap-0.5 border-l border-line py-0.5 pl-3">
+          <PageLink to={`${address}/members`} Icon={UsersIcon} name="Members" />
+          {can(workspace.role, 'audit.read') && (
+            <PageLink to={`${address}/audit`} Icon={ClockCounterClockwiseIcon} name="Audit log" />
+          )}
+          <PageLink to={`${address}/settings`} Icon={GearSixIcon} name="Settings" />
         </div>
       )}
     </li>
+  );
+}
+
+function PageLink({ to, Icon, name }: { to: string; Icon: Icon; name: string }) {
+  return (
+    <NavLink to={to} className={linkStyle}>
+      {({ isActive }) => (
+        <>
+          <Icon size={17} weight={isActive ? 'fill' : 'regular'} aria-hidden />
+          {name}
+        </>
+      )}
+    </NavLink>
   );
 }
 

@@ -34,6 +34,6 @@ it.each([
 
 it('lets only an owner make someone an owner', () => {
   expect(assignableRoles('owner')).toContain('owner');
-  expect(assignableRoles('admin')).toEqual(['admin', 'member']);
+  expect(assignableRoles('admin')).toEqual(['member', 'admin']);
   expect(assignableRoles('member')).toEqual([]);
 });

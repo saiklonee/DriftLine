@@ -1,49 +1,22 @@
 import { CheckCircleIcon } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate } from 'react-router';
 import { can, type Workspace } from '@driftline/shared';
 import { FolderIcon } from '../components/Folder';
 import { RoleChip } from '../components/RoleChip';
 import { TopBar } from '../components/TopBar';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
-import { FormError, LoadError } from '../components/ui/Messages';
+import { FormError } from '../components/ui/Messages';
 import { TextField } from '../components/ui/TextField';
 import { deleteWorkspace, renameWorkspace } from '../lib/api';
 import { folderColor } from '../lib/folder-color';
-import { queryKeys, useWorkspaces } from '../lib/queries';
+import { queryKeys } from '../lib/queries';
+import { useWorkspace } from '../lib/shell';
 
 export function WorkspaceSettingsPage() {
-  const { slug } = useParams();
-  // The address has the readable slug. Your own list says which id it is.
-  const workspaces = useWorkspaces();
-  if (workspaces.isPending) {
-    return (
-      <>
-        <TopBar />
-        <p role="status" className="p-10 text-muted">
-          Loading settings…
-        </p>
-      </>
-    );
-  }
-  if (workspaces.isError) {
-    return (
-      <>
-        <TopBar />
-        <LoadError error={workspaces.error} onRetry={() => void workspaces.refetch()} />
-      </>
-    );
-  }
-
-  const workspace = workspaces.data.find((item) => item.slug === slug);
-  if (!workspace) return <WorkspaceNotFound />;
-  // The key starts the forms fresh when you switch to another workspace.
-  return <Settings key={workspace.id} workspace={workspace} />;
-}
-
-function Settings({ workspace }: { workspace: Workspace }) {
+  const workspace = useWorkspace();
   return (
     <>
       <title>{`${workspace.name} settings | Driftline`}</title>
@@ -208,26 +181,5 @@ function DeleteForm({ workspace, onCancel }: DeleteFormProps) {
         </Button>
       </div>
     </form>
-  );
-}
-
-function WorkspaceNotFound() {
-  return (
-    <>
-      <title>Workspace not found | Driftline</title>
-      <TopBar />
-      <div className="m-auto max-w-sm px-5 py-20 text-center">
-        <h1 className="heading text-2xl">Workspace not found</h1>
-        <p className="mt-2 leading-relaxed text-pretty text-muted">
-          It may have been deleted, or you may not be a member.
-        </p>
-        <Link
-          to="/"
-          className="raised mt-6 inline-flex h-9 items-center rounded-[10px] px-3.5 font-medium"
-        >
-          Your workspaces
-        </Link>
-      </div>
-    </>
   );
 }

@@ -8,6 +8,11 @@ const looks = {
   member: { name: 'Member', tone: 'neutral', Icon: UserIcon },
 } as const;
 
+/** "admin" becomes "Admin". */
+export function roleName(role: Role) {
+  return looks[role].name;
+}
+
 /** The icon and the name of a role. */
 export function RoleLabel({ role }: { role: Role }) {
   const { name, Icon } = looks[role];

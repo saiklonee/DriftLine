@@ -43,7 +43,7 @@ export function WorkspaceTile({ workspace, isNew }: Props) {
   return (
     <Link
       ref={tile}
-      to={`/w/${workspace.slug}/settings`}
+      to={`/w/${workspace.slug}`}
       onMouseEnter={open}
       onMouseLeave={close}
       onFocus={open}

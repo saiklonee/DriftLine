@@ -1,14 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import { Button } from '../components/ui/Button';
 import { FormError } from '../components/ui/Messages';
 import { TextField } from '../components/ui/TextField';
+import { useAfterLogin } from '../lib/after-login';
 import { signUp } from '../lib/api';
 import { queryKeys } from '../lib/queries';
 
 export function SignUpPage() {
-  const location = useLocation();
+  const afterLogin = useAfterLogin();
   const queryClient = useQueryClient();
   const create = useMutation({
     mutationFn: signUp,
@@ -41,7 +42,14 @@ export function SignUpPage() {
           maxLength={80}
           required
         />
-        <TextField label="Email" name="email" type="email" autoComplete="email" required />
+        <TextField
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          defaultValue={afterLogin.email}
+          required
+        />
         <TextField
           label="Password"
           name="password"
@@ -61,7 +69,7 @@ export function SignUpPage() {
         Already have an account?{' '}
         <Link
           to="/login"
-          state={location.state}
+          state={afterLogin}
           className="font-medium text-ink underline decoration-field underline-offset-4 hover:decoration-current"
         >
           Log in

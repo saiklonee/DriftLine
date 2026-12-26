@@ -1,10 +1,28 @@
-import { MutationCache, QueryCache, QueryClient, useQuery } from '@tanstack/react-query';
-import { ApiError, getCurrentUser, getWorkspaces } from './api';
+import {
+  MutationCache,
+  QueryCache,
+  QueryClient,
+  useInfiniteQuery,
+  useQuery,
+} from '@tanstack/react-query';
+import {
+  ApiError,
+  getAuditPage,
+  getCurrentUser,
+  getInvites,
+  getMembers,
+  getWorkspaces,
+} from './api';
 
 // TanStack Query keeps answers from the API in memory, under these names.
 export const queryKeys = {
   currentUser: ['current-user'],
   workspaces: ['workspaces'],
+  // These start with 'workspaces' too, so refreshing or forgetting that key also
+  // refreshes or forgets everything inside every workspace.
+  members: (workspaceId: string) => ['workspaces', workspaceId, 'members'],
+  invites: (workspaceId: string) => ['workspaces', workspaceId, 'invites'],
+  audit: (workspaceId: string) => ['workspaces', workspaceId, 'audit'],
 };
 
 export const queryClient = new QueryClient({
@@ -38,4 +56,28 @@ export function useCurrentUser() {
 
 export function useWorkspaces() {
   return useQuery({ queryKey: queryKeys.workspaces, queryFn: getWorkspaces });
+}
+
+export function useMembers(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.members(workspaceId),
+    queryFn: () => getMembers(workspaceId),
+  });
+}
+
+export function useInvites(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.invites(workspaceId),
+    queryFn: () => getInvites(workspaceId),
+  });
+}
+
+/** Loads the history one page at a time. Each page says where the next one starts. */
+export function useAudit(workspaceId: string) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.audit(workspaceId),
+    queryFn: ({ pageParam }) => getAuditPage(workspaceId, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  });
 }

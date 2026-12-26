@@ -1,0 +1,70 @@
+import { CaretDownIcon, SignOutIcon, UserMinusIcon } from '@phosphor-icons/react';
+import { DropdownMenu } from 'radix-ui';
+import { assignableRoles, canManageMember, type Member, type Role } from '@driftline/shared';
+import { roleAbout } from '../lib/role-about';
+import { RoleLabel } from './RoleChip';
+import { buttonStyle } from './ui/Button';
+
+type Props = {
+  member: Member;
+  myRole: Role;
+  isMe: boolean;
+  disabled: boolean;
+  onChangeRole: (role: Role) => void;
+  onRemove: () => void;
+};
+
+/** Shows a person's role. Opens the choices you have for them. */
+export function MemberMenu({ member, myRole, isMe, disabled, onChangeRole, onRemove }: Props) {
+  const roles = canManageMember(myRole, member.role) ? assignableRoles(myRole) : [];
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger
+        disabled={disabled}
+        aria-label={`${member.name}: ${member.role}. Change`}
+        className={buttonStyle({ look: 'quiet', className: 'h-8 gap-1.5 px-2.5 text-[13px]' })}
+      >
+        <RoleLabel role={member.role} />
+        <CaretDownIcon size={11} className="text-muted" aria-hidden />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          align="end"
+          sideOffset={10}
+          collisionPadding={14}
+          className="floating z-50 w-72 animate-pop rounded-xl p-1.5"
+        >
+          {roles.length > 0 && (
+            <>
+              <DropdownMenu.RadioGroup
+                aria-label="Role"
+                value={member.role}
+                onValueChange={(role) => onChangeRole(role as Role)}
+              >
+                {roles.map((role) => (
+                  <DropdownMenu.RadioItem key={role} value={role} className={`${itemStyle} py-2`}>
+                    <span className="flex-1">
+                      <span className="flex items-center gap-1.5 font-medium text-ink">
+                        <RoleLabel role={role} />
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted">{roleAbout[role]}</span>
+                    </span>
+                    <DropdownMenu.ItemIndicator className="size-1.5 rounded-full bg-accent" />
+                  </DropdownMenu.RadioItem>
+                ))}
+              </DropdownMenu.RadioGroup>
+              <DropdownMenu.Separator className="-mx-1.5 my-1.5 h-px bg-line" />
+            </>
+          )}
+          <DropdownMenu.Item onSelect={onRemove} className={`${itemStyle} h-9 text-danger`}>
+            {isMe ? <SignOutIcon size={17} aria-hidden /> : <UserMinusIcon size={17} aria-hidden />}
+            {isMe ? 'Leave workspace' : 'Remove from workspace'}
+          </DropdownMenu.Item>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+const itemStyle =
+  'flex items-center gap-2.5 rounded-lg px-2.5 outline-none data-highlighted:bg-hover';

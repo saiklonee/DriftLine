@@ -1,0 +1,166 @@
+import { UserPlusIcon } from '@phosphor-icons/react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { can, canManageMember, type Member, type Role } from '@driftline/shared';
+import { Avatar } from '../components/Avatar';
+import { InviteDialog } from '../components/InviteDialog';
+import { MemberMenu } from '../components/MemberMenu';
+import { OpenInvites } from '../components/OpenInvites';
+import { RoleChip } from '../components/RoleChip';
+import { TopBar } from '../components/TopBar';
+import { Button } from '../components/ui/Button';
+import { Dialog } from '../components/ui/Dialog';
+import { FormError, LoadError } from '../components/ui/Messages';
+import { changeRole, removeMember } from '../lib/api';
+import { queryKeys, useCurrentUser, useMembers } from '../lib/queries';
+import { useWorkspace } from '../lib/shell';
+
+export function MembersPage() {
+  const workspace = useWorkspace();
+  const members = useMembers(workspace.id);
+  const [isInviting, setIsInviting] = useState(false);
+  const canInvite = can(workspace.role, 'invites.manage');
+
+  return (
+    <>
+      <title>{`${workspace.name} members | Driftline`}</title>
+      <TopBar path={[workspace.name, 'Members']} />
+      <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
+        <div className="flex min-h-9 items-center justify-between gap-3">
+          <h1 className="heading text-2xl">Members</h1>
+          {canInvite && (
+            <Button onClick={() => setIsInviting(true)}>
+              <UserPlusIcon size={17} weight="bold" aria-hidden />
+              Invite
+            </Button>
+          )}
+        </div>
+        {members.isPending && <LoadingMembers />}
+        {members.isError && (
+          <LoadError error={members.error} onRetry={() => void members.refetch()} />
+        )}
+        {members.data && <MemberList members={members.data} />}
+        {canInvite && <OpenInvites workspaceId={workspace.id} />}
+      </div>
+      <InviteDialog workspaceId={workspace.id} open={isInviting} onOpenChange={setIsInviting} />
+    </>
+  );
+}
+
+function MemberList({ members }: { members: Member[] }) {
+  const workspace = useWorkspace();
+  const myId = useCurrentUser().data?.id;
+  const queryClient = useQueryClient();
+  const [leaving, setLeaving] = useState<Member | null>(null);
+  const change = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: Role }) =>
+      changeRole(workspace.id, userId, role),
+    // Your own role is part of the workspace list, so refresh that too.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.workspaces }),
+  });
+
+  return (
+    <>
+      <div className="mt-3 empty:hidden">
+        <FormError error={change.error} />
+      </div>
+      <ul className="mt-6 divide-y divide-line border-y border-line">
+        {members.map((member) => {
+          const isMe = member.userId === myId;
+          return (
+            <li key={member.userId} className="flex items-center gap-3 py-3">
+              <Avatar name={member.name} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">
+                  {member.name}
+                  {isMe && <span className="font-normal text-muted"> (you)</span>}
+                </span>
+                <span className="block truncate text-[13px] text-muted">{member.email}</span>
+              </span>
+              {isMe || canManageMember(workspace.role, member.role) ? (
+                <MemberMenu
+                  member={member}
+                  myRole={workspace.role}
+                  isMe={isMe}
+                  disabled={change.isPending}
+                  onChangeRole={(role) => change.mutate({ userId: member.userId, role })}
+                  onRemove={() => setLeaving(member)}
+                />
+              ) : (
+                <RoleChip role={member.role} />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {leaving && (
+        <RemoveDialog
+          member={leaving}
+          isMe={leaving.userId === myId}
+          onClose={() => setLeaving(null)}
+        />
+      )}
+    </>
+  );
+}
+
+type RemoveDialogProps = { member: Member; isMe: boolean; onClose: () => void };
+
+function RemoveDialog({ member, isMe, onClose }: RemoveDialogProps) {
+  const workspace = useWorkspace();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => removeMember(workspace.id, member.userId),
+    onSuccess: async () => {
+      // Leave first, so this page does not briefly say "not found".
+      if (isMe) await navigate('/');
+      else onClose();
+      await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
+    },
+  });
+  const label = isMe ? 'Leave workspace' : 'Remove';
+
+  return (
+    <Dialog
+      open
+      onOpenChange={onClose}
+      title={isMe ? `Leave ${workspace.name}?` : `Remove ${member.name}?`}
+      description={
+        isMe
+          ? 'You lose access right away. To come back, you need a new invite.'
+          : `They lose access to ${workspace.name} right away. You can invite them again.`
+      }
+    >
+      <div className="mt-6 flex flex-col gap-5">
+        <FormError error={remove.error} />
+        <div className="flex justify-end gap-2">
+          <Button look="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button look="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            {remove.isPending ? 'One moment…' : label}
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function LoadingMembers() {
+  return (
+    <div role="status" className="mt-6 divide-y divide-line border-y border-line">
+      <span className="sr-only">Loading members</span>
+      {[1, 2, 3].map((number) => (
+        <div key={number} className="flex animate-pulse items-center gap-3 py-3">
+          <div className="size-8 rounded-full bg-hover" />
+          <div className="flex h-10 flex-col justify-center gap-2">
+            <div className="h-3.5 w-28 rounded bg-hover" />
+            <div className="h-3 w-44 rounded bg-hover" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
