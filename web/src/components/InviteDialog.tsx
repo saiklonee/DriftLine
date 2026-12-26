@@ -80,7 +80,7 @@ function InviteSteps({ workspaceId, onDone }: { workspaceId: string; onDone: () 
         <Button look="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" disabled={invite.isPending}>
+        <Button type="submit" isBusy={invite.isPending}>
           {invite.isPending ? 'Creating link…' : 'Create invite link'}
         </Button>
       </div>

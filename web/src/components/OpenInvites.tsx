@@ -44,7 +44,7 @@ export function OpenInvites({ workspaceId }: { workspaceId: string }) {
             </span>
             <Button
               look="ghost"
-              disabled={cancel.isPending}
+              isBusy={cancel.isPending && cancel.variables === invite.id}
               onClick={() => cancel.mutate(invite.id)}
               aria-label={`Cancel the invite for ${invite.email}`}
             >

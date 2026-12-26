@@ -1,22 +1,8 @@
-import {
-  CaretUpDownIcon,
-  DesktopIcon,
-  MoonIcon,
-  SignOutIcon,
-  SunIcon,
-  UserCircleIcon,
-} from '@phosphor-icons/react';
+import { CaretUpDownIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react';
 import { DropdownMenu } from 'radix-ui';
-import { useState } from 'react';
 import type { CurrentUser } from '@driftline/shared';
-import { getTheme, setTheme, type Theme } from '../lib/theme';
 import { Avatar } from './Avatar';
-
-const themes = [
-  { value: 'system', name: 'Match device', Icon: DesktopIcon },
-  { value: 'light', name: 'Light', Icon: SunIcon },
-  { value: 'dark', name: 'Dark', Icon: MoonIcon },
-] as const;
+import { ThemeSwitch } from './ThemeSwitch';
 
 type Props = { user: CurrentUser; onProfile: () => void; onLogOut: () => void };
 
@@ -45,7 +31,7 @@ export function UserMenu({ user, onProfile, onLogOut }: Props) {
             Your profile
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="-mx-1.5 my-1.5 h-px bg-line" />
-          <ThemeChoice />
+          <ThemeSwitch />
           <DropdownMenu.Separator className="-mx-1.5 my-1.5 h-px bg-line" />
           <DropdownMenu.Item onSelect={onLogOut} className={itemStyle}>
             <SignOutIcon size={17} aria-hidden />
@@ -58,33 +44,4 @@ export function UserMenu({ user, onProfile, onLogOut }: Props) {
 }
 
 const itemStyle =
-  'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-muted outline-none data-highlighted:bg-hover data-highlighted:text-ink data-[state=checked]:text-ink';
-
-function ThemeChoice() {
-  const [theme, setChosen] = useState(getTheme);
-  return (
-    <DropdownMenu.RadioGroup
-      aria-label="Theme"
-      value={theme}
-      onValueChange={(value) => {
-        setTheme(value as Theme);
-        setChosen(value as Theme);
-      }}
-    >
-      <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs text-muted">Theme</DropdownMenu.Label>
-      {themes.map(({ value, name, Icon }) => (
-        <DropdownMenu.RadioItem
-          key={value}
-          value={value}
-          // Keeps the menu open, so you can compare the themes.
-          onSelect={(event) => event.preventDefault()}
-          className={itemStyle}
-        >
-          <Icon size={17} weight={theme === value ? 'fill' : 'regular'} aria-hidden />
-          {name}
-          <DropdownMenu.ItemIndicator className="ml-auto size-1.5 rounded-full bg-accent" />
-        </DropdownMenu.RadioItem>
-      ))}
-    </DropdownMenu.RadioGroup>
-  );
-}
+  'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-muted outline-none data-highlighted:bg-hover data-highlighted:text-ink';

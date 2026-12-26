@@ -97,7 +97,7 @@ function WrongAccount({ myEmail }: { myEmail: string }) {
         You are logged in as {myEmail}. Log out to use the invited address.
       </p>
       <FormError error={leave.error} />
-      <Button look="quiet" size="large" disabled={leave.isPending} onClick={() => leave.mutate()}>
+      <Button look="quiet" size="large" isBusy={leave.isPending} onClick={() => leave.mutate()}>
         Log out
       </Button>
     </div>
@@ -118,7 +118,7 @@ function JoinButton({ token, name }: { token: string; name: string }) {
   return (
     <div className="flex w-full flex-col gap-4">
       <FormError error={join.error} />
-      <Button size="large" disabled={join.isPending} onClick={() => join.mutate()}>
+      <Button size="large" isBusy={join.isPending} onClick={() => join.mutate()}>
         <span className="truncate">{join.isPending ? 'Joining…' : `Join ${name}`}</span>
       </Button>
     </div>

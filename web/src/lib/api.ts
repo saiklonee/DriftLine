@@ -13,6 +13,7 @@ import {
   type InvitePreview,
   type Member,
   type NewInvite,
+  type Profile,
   type Role,
   type Workspace,
 } from '@driftline/shared';
@@ -127,9 +128,9 @@ export async function getAuditPage(workspaceId: string, before?: string): Promis
   return auditPageSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/audit${query}`));
 }
 
-/** Null removes the photo. */
-export async function changePhoto(image: string | null) {
-  await request('POST', '/api/auth/update-user', { image });
+/** Send only what changes. A null image removes the photo. */
+export async function changeProfile(change: Profile) {
+  await request('POST', '/api/auth/update-user', change);
 }
 
 /** Null removes the logo. */

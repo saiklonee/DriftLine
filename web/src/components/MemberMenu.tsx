@@ -1,31 +1,46 @@
 import { CaretDownIcon, SignOutIcon, UserMinusIcon } from '@phosphor-icons/react';
 import { DropdownMenu } from 'radix-ui';
+import { useState } from 'react';
 import { assignableRoles, canManageMember, type Member, type Role } from '@driftline/shared';
 import { roleAbout } from '../lib/role-about';
 import { RoleLabel } from './RoleChip';
 import { buttonStyle } from './ui/Button';
+import { Spinner } from './ui/Spinner';
 
 type Props = {
   member: Member;
   myRole: Role;
   isMe: boolean;
-  disabled: boolean;
+  /** The role that is being saved right now. */
+  savingRole?: Role;
   onChangeRole: (role: Role) => void;
   onRemove: () => void;
 };
 
 /** Shows a person's role. Opens the choices you have for them. */
-export function MemberMenu({ member, myRole, isMe, disabled, onChangeRole, onRemove }: Props) {
+export function MemberMenu({ member, myRole, isMe, savingRole, onChangeRole, onRemove }: Props) {
   const roles = canManageMember(myRole, member.role) ? assignableRoles(myRole) : [];
+  const [isOpen, setIsOpen] = useState(false);
+  const isSaving = savingRole !== undefined;
+
   return (
-    <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Root
+      modal={false}
+      open={isOpen}
+      onOpenChange={(open) => setIsOpen(open && !isSaving)}
+    >
       <DropdownMenu.Trigger
-        disabled={disabled}
-        aria-label={`${member.name}: ${member.role}. Change`}
+        aria-label={`${member.name}: ${member.role}. ${isSaving ? 'Saving' : 'Change'}`}
+        aria-busy={isSaving || undefined}
+        aria-disabled={isSaving || undefined}
         className={buttonStyle({ look: 'quiet', className: 'h-8 gap-1.5 px-2.5 text-[13px]' })}
       >
-        <RoleLabel role={member.role} />
-        <CaretDownIcon size={11} className="text-muted" aria-hidden />
+        <RoleLabel role={savingRole ?? member.role} />
+        {isSaving ? (
+          <Spinner size={13} />
+        ) : (
+          <CaretDownIcon size={11} className="text-muted" aria-hidden />
+        )}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content

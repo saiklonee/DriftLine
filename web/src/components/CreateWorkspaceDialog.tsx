@@ -66,7 +66,7 @@ function CreateForm({ onDone }: { onDone: () => void }) {
         <Button look="ghost" onClick={onDone}>
           Cancel
         </Button>
-        <Button type="submit" disabled={create.isPending || name.trim() === ''}>
+        <Button type="submit" isBusy={create.isPending} disabled={name.trim() === ''}>
           {create.isPending ? 'Creating…' : 'Create workspace'}
         </Button>
       </div>

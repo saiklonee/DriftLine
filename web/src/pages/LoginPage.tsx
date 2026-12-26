@@ -45,7 +45,7 @@ export function LoginPage() {
           required
         />
         <FormError error={login.error} />
-        <Button type="submit" size="large" disabled={login.isPending} className="mt-2">
+        <Button type="submit" size="large" isBusy={login.isPending} className="mt-2">
           {login.isPending ? 'Logging in…' : 'Log in'}
         </Button>
       </form>

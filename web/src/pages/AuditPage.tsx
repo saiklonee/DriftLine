@@ -57,7 +57,7 @@ function History({ workspaceId }: { workspaceId: string }) {
           <FormError error={audit.error} />
           <Button
             look="quiet"
-            disabled={audit.isFetchingNextPage}
+            isBusy={audit.isFetchingNextPage}
             onClick={() => void audit.fetchNextPage()}
           >
             {audit.isFetchingNextPage ? 'Loading…' : 'Show older'}

@@ -1,8 +1,8 @@
-import { CheckCircleIcon } from '@phosphor-icons/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { can, type Workspace } from '@driftline/shared';
+import { NameForm } from '../components/NameForm';
 import { PictureField } from '../components/PictureField';
 import { RoleChip } from '../components/RoleChip';
 import { WorkspaceBar } from '../components/WorkspaceBar';
@@ -93,51 +93,18 @@ function LogoField({ workspace }: { workspace: Workspace }) {
 }
 
 function RenameForm({ workspace }: { workspace: Workspace }) {
-  const [name, setName] = useState(workspace.name);
   const queryClient = useQueryClient();
-  const rename = useMutation({
-    mutationFn: (newName: string) => renameWorkspace(workspace.id, newName),
-    onSuccess: async (saved) => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
-      setName(saved.name);
-    },
-  });
-  const unchanged = name.trim() === '' || name.trim() === workspace.name;
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    rename.mutate(name);
-  }
-
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3">
-      <TextField
-        label="Workspace name"
-        hideLabel
-        value={name}
-        onChange={(event) => {
-          setName(event.target.value);
-          rename.reset(); // hides the last "Saved" or error
-        }}
-        maxLength={80}
-        autoComplete="off"
-        required
-      />
-      <FormError error={rename.error} />
-      <div className="flex items-center gap-3">
-        <Button type="submit" disabled={rename.isPending || unchanged}>
-          {rename.isPending ? 'Saving…' : 'Save name'}
-        </Button>
-        <p role="status">
-          {rename.isSuccess && (
-            <span className="flex animate-fade items-center gap-1.5 text-muted">
-              <CheckCircleIcon size={17} weight="fill" className="text-accent" aria-hidden />
-              Saved
-            </span>
-          )}
-        </p>
-      </div>
-    </form>
+    <NameForm
+      label="Workspace name"
+      hideLabel
+      autoComplete="off"
+      savedName={workspace.name}
+      onSave={async (name) => {
+        await renameWorkspace(workspace.id, name);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
+      }}
+    />
   );
 }
 
@@ -197,7 +164,8 @@ function DeleteForm({ workspace, onCancel }: DeleteFormProps) {
         <Button
           type="submit"
           look="danger"
-          disabled={remove.isPending || confirmName !== workspace.name}
+          isBusy={remove.isPending}
+          disabled={confirmName !== workspace.name}
         >
           {remove.isPending ? 'Deleting…' : 'Delete workspace'}
         </Button>

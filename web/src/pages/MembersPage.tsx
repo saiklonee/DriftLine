@@ -49,50 +49,20 @@ export function MembersPage() {
 }
 
 function MemberList({ members }: { members: Member[] }) {
-  const workspace = useWorkspace();
   const myId = useCurrentUser().data?.id;
-  const queryClient = useQueryClient();
   const [leaving, setLeaving] = useState<Member | null>(null);
-  const change = useMutation({
-    mutationFn: ({ userId, role }: { userId: string; role: Role }) =>
-      changeRole(workspace.id, userId, role),
-    // Your own role is part of the workspace list, so refresh that too.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.workspaces }),
-  });
 
   return (
     <>
-      <div className="mt-3 empty:hidden">
-        <FormError error={change.error} />
-      </div>
       <ul className="mt-6 divide-y divide-line border-y border-line">
-        {members.map((member) => {
-          const isMe = member.userId === myId;
-          return (
-            <li key={member.userId} className="flex items-center gap-3 py-3">
-              <Avatar name={member.name} image={member.image} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">
-                  {member.name}
-                  {isMe && <span className="font-normal text-muted"> (you)</span>}
-                </span>
-                <span className="block truncate text-[13px] text-muted">{member.email}</span>
-              </span>
-              {isMe || canManageMember(workspace.role, member.role) ? (
-                <MemberMenu
-                  member={member}
-                  myRole={workspace.role}
-                  isMe={isMe}
-                  disabled={change.isPending}
-                  onChangeRole={(role) => change.mutate({ userId: member.userId, role })}
-                  onRemove={() => setLeaving(member)}
-                />
-              ) : (
-                <RoleChip role={member.role} />
-              )}
-            </li>
-          );
-        })}
+        {members.map((member) => (
+          <MemberRow
+            key={member.userId}
+            member={member}
+            isMe={member.userId === myId}
+            onRemove={() => setLeaving(member)}
+          />
+        ))}
       </ul>
       {leaving && (
         <RemoveDialog
@@ -102,6 +72,54 @@ function MemberList({ members }: { members: Member[] }) {
         />
       )}
     </>
+  );
+}
+
+type MemberRowProps = { member: Member; isMe: boolean; onRemove: () => void };
+
+function MemberRow({ member, isMe, onRemove }: MemberRowProps) {
+  const workspace = useWorkspace();
+  const queryClient = useQueryClient();
+  // Each row saves on its own, so the others stay usable meanwhile.
+  const change = useMutation({
+    mutationFn: (role: Role) => changeRole(workspace.id, member.userId, role),
+    // Your own role is part of the workspace list, so refresh that too.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.workspaces }),
+  });
+
+  return (
+    <li className="py-3">
+      <div className="flex items-center gap-3">
+        <Avatar name={member.name} image={member.image} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">
+            {member.name}
+            {isMe && <span className="font-normal text-muted"> (you)</span>}
+          </span>
+          <span className="block truncate text-[13px] text-muted">{member.email}</span>
+        </span>
+        {isMe || canManageMember(workspace.role, member.role) ? (
+          <MemberMenu
+            member={member}
+            myRole={workspace.role}
+            isMe={isMe}
+            savingRole={change.isPending ? change.variables : undefined}
+            onChangeRole={(role) => change.mutate(role)}
+            onRemove={onRemove}
+          />
+        ) : (
+          <RoleChip role={member.role} />
+        )}
+      </div>
+      <div className="mt-2 empty:hidden">
+        <FormError error={change.error} />
+      </div>
+      {/* For screen readers. Everyone else sees it on the button. */}
+      <p role="status" className="sr-only">
+        {change.isPending && `Saving the role of ${member.name}`}
+        {change.isSuccess && `${member.name} is now ${member.role}`}
+      </p>
+    </li>
   );
 }
 
@@ -139,7 +157,7 @@ function RemoveDialog({ member, isMe, onClose }: RemoveDialogProps) {
           <Button look="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button look="danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+          <Button look="danger" isBusy={remove.isPending} onClick={() => remove.mutate()}>
             {remove.isPending ? 'One moment…' : label}
           </Button>
         </div>

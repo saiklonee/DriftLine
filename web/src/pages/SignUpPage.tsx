@@ -61,7 +61,7 @@ export function SignUpPage() {
           required
         />
         <FormError error={create.error} />
-        <Button type="submit" size="large" disabled={create.isPending} className="mt-2">
+        <Button type="submit" size="large" isBusy={create.isPending} className="mt-2">
           {create.isPending ? 'Creating account…' : 'Create account'}
         </Button>
       </form>

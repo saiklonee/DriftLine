@@ -33,7 +33,7 @@ export function PictureField({ name, picture, isSet, fit, onSave }: Props) {
       <div className="flex items-center gap-4">
         {picture}
         <div className="flex items-center gap-1">
-          <Button look="quiet" disabled={save.isPending} onClick={() => input.current?.click()}>
+          <Button look="quiet" isBusy={save.isPending} onClick={() => input.current?.click()}>
             {save.isPending ? 'Saving…' : `${isSet ? 'Change' : 'Upload'} ${name}`}
           </Button>
           {isSet && (
