@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { can, type Workspace } from '@driftline/shared';
 import { NameForm } from '../components/NameForm';
 import { PictureField } from '../components/PictureField';
 import { RoleChip } from '../components/RoleChip';
+import { SettingsSection } from '../components/SettingsSection';
 import { WorkspaceBar } from '../components/WorkspaceBar';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
@@ -20,7 +21,7 @@ export function WorkspaceSettingsPage() {
   return (
     <>
       <title>{`${workspace.name} settings | Driftline`}</title>
-      <WorkspaceBar page="Settings" />
+      <WorkspaceBar path={[{ name: 'Settings' }]} />
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <div className="flex items-center gap-4">
           <WorkspaceIcon workspace={workspace} size="large" />
@@ -35,44 +36,36 @@ export function WorkspaceSettingsPage() {
         <div className="mt-8 divide-y divide-line border-y border-line">
           {can(workspace.role, 'workspace.edit') && (
             <>
-              <Section title="Logo" about="Shown on the folder, in the sidebar and on invites.">
+              <SettingsSection
+                title="Logo"
+                about="Shown on the folder, in the sidebar and on invites."
+              >
                 <LogoField workspace={workspace} />
-              </Section>
-              <Section title="Name" about="Shown to everyone in the workspace.">
+              </SettingsSection>
+              <SettingsSection title="Name" about="Shown to everyone in the workspace.">
                 <RenameForm workspace={workspace} />
-              </Section>
+              </SettingsSection>
             </>
           )}
-          <Section title="Address" about="Stays the same when you rename, so links keep working.">
+          <SettingsSection
+            title="Address"
+            about="Stays the same when you rename, so links keep working."
+          >
             <p className="wrap-anywhere">
               <span className="text-muted">{window.location.host}</span>/w/{workspace.slug}
             </p>
-          </Section>
+          </SettingsSection>
           {can(workspace.role, 'workspace.delete') && (
-            <Section
+            <SettingsSection
               title="Delete workspace"
               about="Everyone loses access right away, and you cannot undo this here."
             >
               <DeleteWorkspace workspace={workspace} />
-            </Section>
+            </SettingsSection>
           )}
         </div>
       </div>
     </>
-  );
-}
-
-type SectionProps = { title: string; about: string; children: ReactNode };
-
-function Section({ title, about, children }: SectionProps) {
-  return (
-    <section className="grid gap-4 py-7 md:grid-cols-[14rem_1fr] md:gap-10">
-      <div>
-        <h2 className="font-medium">{title}</h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-pretty text-muted">{about}</p>
-      </div>
-      <div className="min-w-0">{children}</div>
-    </section>
   );
 }
 

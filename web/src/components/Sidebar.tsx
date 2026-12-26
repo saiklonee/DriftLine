@@ -1,6 +1,7 @@
 import {
   CaretRightIcon,
   ClockCounterClockwiseIcon,
+  FilesIcon,
   GearSixIcon,
   MagnifyingGlassIcon,
   PlusIcon,
@@ -8,11 +9,13 @@ import {
   UsersIcon,
   type Icon,
 } from '@phosphor-icons/react';
-import { Link, NavLink, useParams } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { Link, NavLink, useLocation, useParams } from 'react-router';
 import { can, type CurrentUser, type Workspace } from '@driftline/shared';
 import { cn } from '../lib/cn';
-import { useWorkspaces } from '../lib/queries';
+import { useProjects, useWorkspaces } from '../lib/queries';
 import { Logo } from './Logo';
+import { ProjectIcon } from './ProjectIcon';
 import { UserMenu } from './UserMenu';
 import { WorkspaceIcon } from './WorkspaceIcon';
 
@@ -106,22 +109,54 @@ function WorkspaceBranch({ workspace, isOpen }: { workspace: Workspace; isOpen: 
         <WorkspaceIcon workspace={workspace} />
         <span className="truncate">{workspace.name}</span>
       </Link>
-      {isOpen && (
-        <div className="mt-1 ml-3 flex animate-fade flex-col gap-0.5 border-l border-line py-0.5 pl-3">
-          <PageLink to={`${address}/members`} Icon={UsersIcon} name="Members" />
-          {can(workspace.role, 'audit.read') && (
-            <PageLink to={`${address}/audit`} Icon={ClockCounterClockwiseIcon} name="Audit log" />
-          )}
-          <PageLink to={`${address}/settings`} Icon={GearSixIcon} name="Settings" />
-        </div>
-      )}
+      {isOpen && <Pages workspace={workspace} address={address} />}
     </li>
   );
 }
 
-function PageLink({ to, Icon, name }: { to: string; Icon: Icon; name: string }) {
+function Pages({ workspace, address }: { workspace: Workspace; address: string }) {
+  const projects = useProjects(workspace.id).data ?? [];
+  const pages = useRef<HTMLDivElement>(null);
+  const { pathname } = useLocation();
+
+  // With many workspaces, the page you open can be below the visible part of the list.
+  useEffect(() => {
+    pages.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' });
+  }, [pathname, projects.length]);
+
   return (
-    <NavLink to={to} className={linkStyle}>
+    <div
+      ref={pages}
+      className="mt-1 ml-3 flex animate-fade flex-col gap-0.5 border-l border-line py-0.5 pl-3"
+    >
+      <PageLink to={address} end Icon={FilesIcon} name="Projects" />
+      {projects.length > 0 && (
+        <ul className="flex flex-col gap-0.5 pl-4">
+          {projects.map((project) => (
+            <li key={project.id}>
+              <NavLink to={`${address}/p/${project.slug}`} className={linkStyle}>
+                <ProjectIcon project={project} />
+                <span className="truncate">{project.name}</span>
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      )}
+      <PageLink to={`${address}/members`} Icon={UsersIcon} name="Members" />
+      {can(workspace.role, 'audit.read') && (
+        <PageLink to={`${address}/audit`} Icon={ClockCounterClockwiseIcon} name="Audit log" />
+      )}
+      <PageLink to={`${address}/settings`} Icon={GearSixIcon} name="Settings" />
+    </div>
+  );
+}
+
+// `end` means: only active on exactly this address, not on the pages below it.
+type PageLinkProps = { to: string; end?: boolean; Icon: Icon; name: string };
+
+function PageLink({ to, end, Icon, name }: PageLinkProps) {
+  return (
+    <NavLink to={to} end={end} className={linkStyle}>
       {({ isActive }) => (
         <>
           <Icon size={17} weight={isActive ? 'fill' : 'regular'} aria-hidden />

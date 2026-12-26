@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { Link } from 'react-router';
 import type { Workspace } from '@driftline/shared';
-import { folderColor } from '../lib/folder-color';
+import { colorFromId } from '../lib/color-from-id';
 import { gsap, motionAllowed, useGSAP } from '../lib/gsap';
 import { Folder } from './Folder';
 import { RoleLabel } from './RoleChip';
@@ -53,7 +53,7 @@ export function WorkspaceTile({ workspace, isNew }: Props) {
       <div className="mx-auto w-full max-w-48">
         <Folder
           name={workspace.name}
-          color={folderColor(workspace.id)}
+          color={colorFromId(workspace.id)}
           logo={workspace.logo}
           badge={<RoleLabel role={workspace.role} />}
         />

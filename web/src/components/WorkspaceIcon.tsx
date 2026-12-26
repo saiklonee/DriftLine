@@ -1,5 +1,5 @@
 import type { Workspace } from '@driftline/shared';
-import { folderColor } from '../lib/folder-color';
+import { colorFromId } from '../lib/color-from-id';
 import { FolderIcon } from './Folder';
 import { LogoTile } from './LogoTile';
 
@@ -18,7 +18,7 @@ export function WorkspaceIcon({ workspace, size = 'small' }: Props) {
   }
   return (
     <FolderIcon
-      color={folderColor(workspace.id)}
+      color={colorFromId(workspace.id)}
       className={isLarge ? 'h-10 w-12.5 shrink-0' : undefined}
     />
   );

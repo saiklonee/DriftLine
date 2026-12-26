@@ -5,6 +5,8 @@ import {
   invitePreviewSchema,
   inviteTokenSchema,
   memberListSchema,
+  projectListSchema,
+  projectSchema,
   workspaceListSchema,
   workspaceSchema,
   type AuditPage,
@@ -13,7 +15,10 @@ import {
   type InvitePreview,
   type Member,
   type NewInvite,
+  type NewProject,
   type Profile,
+  type Project,
+  type ProjectChange,
   type Role,
   type Workspace,
 } from '@driftline/shared';
@@ -121,6 +126,33 @@ export async function previewInvite(token: string): Promise<InvitePreview> {
 
 export async function acceptInvite(token: string): Promise<Workspace> {
   return workspaceSchema.parse(await request('POST', '/api/invites/accept', { token }));
+}
+
+export async function getProjects(workspaceId: string): Promise<Project[]> {
+  return projectListSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/projects`));
+}
+
+export async function createProject(workspaceId: string, project: NewProject): Promise<Project> {
+  const answer = await request('POST', `/api/workspaces/${workspaceId}/projects`, project);
+  return projectSchema.parse(answer);
+}
+
+/** Send only what changes. A null date removes the due date. */
+export async function changeProject(workspaceId: string, projectId: string, change: ProjectChange) {
+  await request('PATCH', `/api/workspaces/${workspaceId}/projects/${projectId}`, change);
+}
+
+/** Null removes the picture. */
+export async function changeProjectImage(
+  workspaceId: string,
+  projectId: string,
+  image: string | null,
+) {
+  await request('PUT', `/api/workspaces/${workspaceId}/projects/${projectId}/image`, { image });
+}
+
+export async function deleteProject(workspaceId: string, projectId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/projects/${projectId}`);
 }
 
 export async function getAuditPage(workspaceId: string, before?: string): Promise<AuditPage> {

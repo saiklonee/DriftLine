@@ -1,5 +1,5 @@
 import { useOutletContext } from 'react-router';
-import type { Workspace } from '@driftline/shared';
+import type { Project, Workspace } from '@driftline/shared';
 
 /** What the app frame lets a page do. */
 export type Shell = {
@@ -14,4 +14,9 @@ export function useShell() {
 /** The workspace in the address. Only for pages inside WorkspaceLayout. */
 export function useWorkspace() {
   return useOutletContext<Shell & { workspace: Workspace }>().workspace;
+}
+
+/** The project in the address. Only for pages inside ProjectLayout. */
+export function useProject() {
+  return useOutletContext<Shell & { workspace: Workspace; project: Project }>().project;
 }

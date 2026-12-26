@@ -4,9 +4,12 @@ import { Link } from 'react-router';
 import { useShell } from '../lib/shell';
 import { Button } from './ui/Button';
 
+/** One step of the path. The page you are on needs no link. */
+export type Step = { name: string; to?: string };
+
 type Props = {
   /** Where you are, below "Workspaces". */
-  path?: string[];
+  path?: Step[];
   /** Shown at the right end. */
   children?: ReactNode;
 };
@@ -27,14 +30,25 @@ export function TopBar({ path = [], children }: Props) {
               Workspaces
             </Link>
           </li>
+          {/* Phones have room for the last two steps. A long name is cut off, but
+              the page you are on keeps its space. */}
           {path.map((step, index) => (
-            <li key={index} className="group flex min-w-0 items-center gap-2 last:shrink-0 last:text-ink">
+            <li
+              key={index}
+              className="group flex min-w-0 items-center gap-2 last:max-w-36 last:shrink-0 last:text-ink md:last:max-w-80 max-md:not-nth-last-[-n+2]:hidden"
+            >
               <CaretRightIcon
                 size={10}
-                className="shrink-0 text-muted max-md:group-nth-2:hidden"
+                className="shrink-0 text-muted max-md:group-nth-2:hidden max-md:group-nth-last-2:hidden"
                 aria-hidden
               />
-              <span className="truncate">{step}</span>
+              {step.to ? (
+                <Link to={step.to} className="truncate transition-colors hover:text-ink">
+                  {step.name}
+                </Link>
+              ) : (
+                <span className="truncate">{step.name}</span>
+              )}
             </li>
           ))}
         </ol>

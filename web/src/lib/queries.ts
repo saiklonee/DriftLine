@@ -11,6 +11,7 @@ import {
   getCurrentUser,
   getInvites,
   getMembers,
+  getProjects,
   getWorkspaces,
 } from './api';
 
@@ -22,6 +23,7 @@ export const queryKeys = {
   // refreshes or forgets everything inside every workspace.
   members: (workspaceId: string) => ['workspaces', workspaceId, 'members'],
   invites: (workspaceId: string) => ['workspaces', workspaceId, 'invites'],
+  projects: (workspaceId: string) => ['workspaces', workspaceId, 'projects'],
   audit: (workspaceId: string) => ['workspaces', workspaceId, 'audit'],
 };
 
@@ -69,6 +71,13 @@ export function useInvites(workspaceId: string) {
   return useQuery({
     queryKey: queryKeys.invites(workspaceId),
     queryFn: () => getInvites(workspaceId),
+  });
+}
+
+export function useProjects(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.projects(workspaceId),
+    queryFn: () => getProjects(workspaceId),
   });
 }
 

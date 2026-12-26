@@ -125,6 +125,26 @@
     0 24px 60px -12px light-dark(rgb(20 20 30 / 0.28), rgb(0 0 0 / 0.75));
 }
 
+/* A project is a sheet of planning paper with a folded corner. --fold is the size
+   of the fold. Registering it as a length lets it grow smoothly. */
+@property --fold {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 20px;
+}
+@utility paper {
+  background-image:
+    linear-gradient(transparent 35%, light-dark(#ffffff, #26262b)),
+    repeating-linear-gradient(
+      90deg,
+      light-dark(rgb(20 20 30 / 0.055), rgb(255 255 255 / 0.045)) 0 1px,
+      transparent 1px 20px
+    ),
+    linear-gradient(light-dark(#ffffff, #2a2a30), light-dark(#fbfbfd, #242429));
+  box-shadow: inset 0 0 0 1px light-dark(rgb(20 20 30 / 0.12), rgb(255 255 255 / 0.1));
+  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+}
+
 /* A folder is one colour, --folder, mixed lighter and darker for each part.
    The top of the front is frosted glass, so the paper behind it shows through. */
 @utility folder-front {

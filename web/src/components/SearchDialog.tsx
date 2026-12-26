@@ -1,9 +1,11 @@
 import { DesktopIcon, MoonIcon, PlusIcon, SignOutIcon, SunIcon } from '@phosphor-icons/react';
 import { Command } from 'cmdk';
 import type { ReactNode } from 'react';
-import { useNavigate } from 'react-router';
-import { useWorkspaces } from '../lib/queries';
+import { useNavigate, useParams } from 'react-router';
+import type { Workspace } from '@driftline/shared';
+import { useProjects, useWorkspaces } from '../lib/queries';
 import { setTheme } from '../lib/theme';
+import { ProjectIcon } from './ProjectIcon';
 import { Dialog } from './ui/Dialog';
 import { WorkspaceIcon } from './WorkspaceIcon';
 
@@ -16,7 +18,9 @@ type Props = {
 
 export function SearchDialog({ open, onOpenChange, onCreate, onLogOut }: Props) {
   const navigate = useNavigate();
+  const { slug } = useParams();
   const workspaces = useWorkspaces().data ?? [];
+  const openWorkspace = workspaces.find((workspace) => workspace.slug === slug);
 
   function closeAnd(action: () => void) {
     return () => {
@@ -35,11 +39,17 @@ export function SearchDialog({ open, onOpenChange, onCreate, onLogOut }: Props) 
     >
       <Command label="Search" loop>
         <Command.Input
-          placeholder="Find a workspace or an action"
+          placeholder="Find a project, a workspace or an action"
           className="h-13 w-full border-b border-line bg-transparent px-4 text-base outline-none placeholder:text-muted"
         />
         <Command.List className="max-h-96 overflow-y-auto p-1.5">
           <Command.Empty className="px-3 py-8 text-center text-muted">Nothing matches.</Command.Empty>
+          {openWorkspace && (
+            <Projects
+              workspace={openWorkspace}
+              onOpen={(address) => closeAnd(() => void navigate(address))()}
+            />
+          )}
           {workspaces.length > 0 && (
             <Command.Group heading="Workspaces" className={groupStyle}>
               {workspaces.map((workspace) => (
@@ -74,6 +84,29 @@ export function SearchDialog({ open, onOpenChange, onCreate, onLogOut }: Props) 
         </Command.List>
       </Command>
     </Dialog>
+  );
+}
+
+type ProjectsProps = { workspace: Workspace; onOpen: (address: string) => void };
+
+/** The projects of the workspace you are in. */
+function Projects({ workspace, onOpen }: ProjectsProps) {
+  const projects = useProjects(workspace.id).data ?? [];
+  if (projects.length === 0) return null;
+  return (
+    <Command.Group heading="Projects" className={groupStyle}>
+      {projects.map((project) => (
+        <Row
+          key={project.id}
+          // Two projects can have the same name, but not the same slug.
+          value={`${project.name} ${project.slug}`}
+          icon={<ProjectIcon project={project} />}
+          onSelect={() => onOpen(`/w/${workspace.slug}/p/${project.slug}`)}
+        >
+          {project.name}
+        </Row>
+      ))}
+    </Command.Group>
   );
 }
 

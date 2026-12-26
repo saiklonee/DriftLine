@@ -1,0 +1,35 @@
+import { CalendarBlankIcon } from '@phosphor-icons/react';
+import type { CSSProperties } from 'react';
+import { Link } from 'react-router';
+import type { Project } from '@driftline/shared';
+import { colorFromId } from '../lib/color-from-id';
+import { formatDay } from '../lib/days';
+import { ProjectIcon } from './ProjectIcon';
+
+/** A project drawn as a sheet of planning paper. The corner folds further when you
+    point at it. */
+export function ProjectTile({ project, address }: { project: Project; address: string }) {
+  return (
+    <Link
+      to={address}
+      // A shadow on the paper itself would be cut off together with its corner.
+      className="block h-full rounded-xl drop-shadow-[0_1px_2px_rgb(0_0_0/0.14)] transition-[--fold,translate,filter] duration-200 ease-out [--fold:20px] hover:-translate-y-0.5 hover:drop-shadow-[0_6px_10px_rgb(0_0_0/0.16)] hover:[--fold:32px] focus-visible:[--fold:32px]"
+      style={{ '--sheet': colorFromId(project.id) } as CSSProperties}
+    >
+      <div className="paper relative flex h-full min-h-44 flex-col rounded-xl p-4">
+        <span
+          aria-hidden
+          className="absolute top-0 right-0 size-(--fold) rounded-bl-lg bg-(--sheet)"
+        />
+        <ProjectIcon project={project} size="large" />
+        <span className="mt-auto line-clamp-2 pt-6 text-[15px] font-medium wrap-anywhere">
+          {project.name}
+        </span>
+        <span className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted">
+          <CalendarBlankIcon size={15} aria-hidden />
+          {project.dueOn ? `Due ${formatDay(project.dueOn)}` : 'No due date'}
+        </span>
+      </div>
+    </Link>
+  );
+}

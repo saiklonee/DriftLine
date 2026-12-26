@@ -17,8 +17,9 @@ test('an owner invites someone, who signs up and joins', async ({ browser }) => 
   await owner.getByRole('button', { name: 'New workspace' }).first().click();
   await owner.getByLabel('Name').fill(workspace);
   await owner.getByRole('button', { name: 'Create workspace' }).click();
-  // The new folder drops into the list. Opening it shows the members page.
+  // The new folder drops into the list. Opening it shows its projects.
   await owner.getByRole('main').getByRole('link', { name: workspace }).click();
+  await owner.getByRole('link', { name: 'Members', exact: true }).click();
   await owner.getByRole('button', { name: 'Invite', exact: true }).click();
   await owner.getByRole('dialog').getByLabel('Email').fill(`guest-${run}@example.com`);
   await owner.getByRole('button', { name: 'Create invite link' }).click();

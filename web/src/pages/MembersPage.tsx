@@ -25,7 +25,7 @@ export function MembersPage() {
   return (
     <>
       <title>{`${workspace.name} members | Driftline`}</title>
-      <WorkspaceBar page="Members" />
+      <WorkspaceBar path={[{ name: 'Members' }]} />
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <div className="flex min-h-9 items-center justify-between gap-3">
           <h1 className="heading text-2xl">Members</h1>

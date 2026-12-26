@@ -12,9 +12,9 @@ const colors = [
   '#7f9440', // olive
 ];
 
-/** The same workspace always gets the same colour, and nothing has to be saved.
-    Two workspaces can share one. */
-export function folderColor(id: string) {
+/** The same workspace or project always gets the same colour, and nothing has to
+    be saved. Two of them can share one. */
+export function colorFromId(id: string) {
   let sum = 0;
   for (const character of id) sum += character.charCodeAt(0);
   return colors[sum % colors.length]!;

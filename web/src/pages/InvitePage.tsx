@@ -9,7 +9,7 @@ import { Button, buttonStyle } from '../components/ui/Button';
 import { FormError } from '../components/ui/Messages';
 import type { AfterLogin } from '../lib/after-login';
 import { ApiError, acceptInvite, logOut, previewInvite } from '../lib/api';
-import { folderColor } from '../lib/folder-color';
+import { colorFromId } from '../lib/color-from-id';
 import { forgetUser, queryKeys, useCurrentUser } from '../lib/queries';
 
 // The page behind an invite link: /invite#secret. It opens without a login, so
@@ -57,7 +57,7 @@ function Invitation({ invite, token, myEmail }: InvitationProps) {
       <div className="mb-8 w-48">
         <Folder
           name={invite.workspaceName}
-          color={folderColor(invite.workspaceId)}
+          color={colorFromId(invite.workspaceId)}
           logo={invite.workspaceLogo}
           badge={<RoleLabel role={invite.role} />}
         />
