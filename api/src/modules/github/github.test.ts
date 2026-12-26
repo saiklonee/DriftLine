@@ -134,7 +134,7 @@ describe('who may call', () => {
     expect((await callHook(mixed, 'pull_request', pullRequestEvent())).statusCode).toBe(401);
   });
 
-  it('is the only address that accepts changes from anywhere', async () => {
+  it('is one of the few addresses that accept changes from anywhere', async () => {
     const changes = routes.filter((name) => !/^(GET|HEAD) /.test(name));
     expect(changes.length).toBeGreaterThan(30);
     const open: string[] = [];
@@ -144,7 +144,15 @@ describe('who may call', () => {
       const isRefused = response.statusCode === 403 && response.json().message.includes('did not come');
       if (!isRefused) open.push(name);
     }
-    expect(open).toEqual(['POST /api/hooks/github/:connectionId']);
+    // Connected apps call these from their own servers. They use a token, never a cookie.
+    expect(open).toEqual([
+      'POST /api/auth/oauth2/register',
+      'POST /api/auth/oauth2/token',
+      'POST /api/auth/oauth2/revoke',
+      'POST /api/mcp',
+      'DELETE /api/mcp',
+      'POST /api/hooks/github/:connectionId',
+    ]);
   });
 
   it('says 400 for something signed that is not what GitHub sends', async () => {

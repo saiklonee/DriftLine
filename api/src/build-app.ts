@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import type { Features, Health } from '@driftline/shared';
-import { authRoutes } from './auth.js';
+import { appLoginRoutes, authRoutes } from './auth.js';
 import { isEmailReady } from './email/provider.js';
 import { handleError, HttpError } from './errors.js';
 import { liveRoutes } from './live/routes.js';
+import { mcpRoutes } from './mcp/routes.js';
 import { auditRoutes } from './modules/audit/routes.js';
 import { commentRoutes } from './modules/comments/routes.js';
 import { calendarRoutes } from './modules/calendar/routes.js';
+import { connectionRoutes } from './modules/connections/routes.js';
 import { documentRoutes, recordingRoutes } from './modules/documents/routes.js';
 import { exampleRoutes } from './modules/example/routes.js';
 import { githubHook, githubRoutes } from './modules/github/routes.js';
@@ -38,7 +40,8 @@ export function buildApp(options: FastifyServerOptions = {}) {
   // Browsers add the Origin header themselves, and a page cannot fake it. A live
   // connection starts as a GET, but another website could then read what we send.
   app.addHook('onRequest', async (request) => {
-    // Only for GitHub, which signs what it sends (see modules/github/routes.ts).
+    // Only for GitHub, which signs what it sends (see modules/github/routes.ts), and for
+    // connected apps, which send a token. Neither of them uses a cookie.
     if (request.routeOptions.config.isFromAnywhere) return;
     const isRead = request.method === 'GET' || request.method === 'HEAD';
     const changesNothing = isRead && !request.headers.upgrade;
@@ -58,6 +61,9 @@ export function buildApp(options: FastifyServerOptions = {}) {
   });
 
   app.register(authRoutes);
+  app.register(appLoginRoutes);
+  app.register(connectionRoutes);
+  app.register(mcpRoutes);
   app.register(workspaceRoutes);
   app.register(exampleRoutes);
   app.register(memberRoutes);

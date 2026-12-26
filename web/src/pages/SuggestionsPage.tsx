@@ -19,7 +19,7 @@ export function SuggestionsPage() {
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <h1 className="heading text-2xl">Suggestions</h1>
         <p className="mt-2 leading-relaxed text-pretty text-muted">
-          From new chat messages, meetings and merged pull requests. You decide what counts.
+          From new chat messages, meetings, merged pull requests and connected apps. You decide what counts.
         </p>
         {suggestions.isPending && <LoadingSuggestions />}
         {!suggestions.data && suggestions.isError && (

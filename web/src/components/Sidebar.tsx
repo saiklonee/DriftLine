@@ -28,10 +28,11 @@ type Props = {
   onSearch: () => void;
   onCreate: () => void;
   onProfile: () => void;
+  onConnections: () => void;
   onLogOut: () => void;
 };
 
-export function Sidebar({ user, onSearch, onCreate, onProfile, onLogOut }: Props) {
+export function Sidebar({ user, onSearch, onCreate, onProfile, onConnections, onLogOut }: Props) {
   const { slug } = useParams();
   const workspaces = useWorkspaces().data ?? [];
   // The workspace you are in is open, until you close it here.
@@ -91,7 +92,12 @@ export function Sidebar({ user, onSearch, onCreate, onProfile, onLogOut }: Props
         </ul>
       </nav>
 
-      <UserMenu user={user} onProfile={onProfile} onLogOut={onLogOut} />
+      <UserMenu
+        user={user}
+        onProfile={onProfile}
+        onConnections={onConnections}
+        onLogOut={onLogOut}
+      />
     </div>
   );
 }

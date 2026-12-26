@@ -7,6 +7,7 @@ Read before working:
 - `docs/BRIEF.md`: the full brief for all 8 stages (the app is now called Driftline)
 - `docs/STAGE-1.md` to `docs/STAGE-8.md`: the finished stages, with the rules they set.
   `docs/STAGE-1.md` has the isolation rules, `docs/STAGE-5.md` what the AI may do
+- `docs/MCP.md`: how Claude connects, and the rules for it
 
 ## Current stage
 All 8 stages are built. The end of each stage document says what is still open. New features

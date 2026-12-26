@@ -202,11 +202,18 @@ describe('the setup itself', () => {
     ]);
   });
 
-  it('has only the five login tables without a workspace', () => {
+  it('has only the login tables without a workspace', () => {
     // If this fails, you added a table. Give it a workspace_id and policies.
     const unprotected = tables.filter((table) => !protectedTables.some((p) => p.name === table.name));
     expect(unprotected.map((table) => table.name)).toEqual([
       'account',
+      'oauth_access_token',
+      'oauth_client',
+      'oauth_client_assertion',
+      'oauth_client_resource',
+      'oauth_consent',
+      'oauth_refresh_token',
+      'oauth_resource',
       'rate_limit',
       'session',
       'user',

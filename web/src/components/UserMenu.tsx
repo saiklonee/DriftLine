@@ -1,12 +1,17 @@
-import { CaretUpDownIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react';
+import { CaretUpDownIcon, PlugsConnectedIcon, SignOutIcon, UserCircleIcon } from '@phosphor-icons/react';
 import { DropdownMenu } from 'radix-ui';
 import type { CurrentUser } from '@driftline/shared';
 import { Avatar } from './Avatar';
 import { ThemeSwitch } from './ThemeSwitch';
 
-type Props = { user: CurrentUser; onProfile: () => void; onLogOut: () => void };
+type Props = {
+  user: CurrentUser;
+  onProfile: () => void;
+  onConnections: () => void;
+  onLogOut: () => void;
+};
 
-export function UserMenu({ user, onProfile, onLogOut }: Props) {
+export function UserMenu({ user, onProfile, onConnections, onLogOut }: Props) {
   return (
     // Not modal: the page behind stays readable for screen readers.
     <DropdownMenu.Root modal={false}>
@@ -29,6 +34,10 @@ export function UserMenu({ user, onProfile, onLogOut }: Props) {
           <DropdownMenu.Item onSelect={onProfile} className={itemStyle}>
             <UserCircleIcon size={17} aria-hidden />
             Your profile
+          </DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={onConnections} className={itemStyle}>
+            <PlugsConnectedIcon size={17} aria-hidden />
+            Connect Claude
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="-mx-1.5 my-1.5 h-px bg-line" />
           <ThemeSwitch />

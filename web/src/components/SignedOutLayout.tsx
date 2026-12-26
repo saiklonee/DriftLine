@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { useAfterLogin } from '../lib/after-login';
+import { isOfApi, useAfterLogin } from '../lib/after-login';
 import { useCurrentUser } from '../lib/queries';
 import { DelayStory } from './DelayStory';
+import { LoadingApp } from './LoadingApp';
 import { Logo } from './Logo';
 
 // Wraps the login and sign-up pages. As soon as somebody is logged in, it sends
@@ -11,7 +13,14 @@ export function SignedOutLayout() {
   const { from } = useAfterLogin();
   // The link in an email also works in a browser that is still logged in.
   const isResetting = useLocation().pathname === '/reset-password';
-  if (user.data && !isResetting) return <Navigate to={from ?? '/'} replace />;
+  const isDone = Boolean(user.data) && !isResetting;
+  const connectAt = isDone && from && isOfApi(from) ? from : null;
+  useEffect(() => {
+    if (connectAt) window.location.replace(connectAt);
+  }, [connectAt]);
+
+  if (connectAt) return <LoadingApp />;
+  if (isDone) return <Navigate to={from ?? '/'} replace />;
 
   return (
     <div className="flex min-h-dvh lg:p-2">

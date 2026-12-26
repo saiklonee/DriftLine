@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import { LoadingApp } from './components/LoadingApp';
 import { SignedOutLayout } from './components/SignedOutLayout';
+import { ConnectPage } from './pages/ConnectPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { InvitePage } from './pages/InvitePage';
 import { LoginPage } from './pages/LoginPage';
@@ -23,6 +24,7 @@ export function App() {
         </Route>
         {/* Works with and without a login. */}
         <Route path="/invite" element={<InvitePage />} />
+        <Route path="/connect" element={<ConnectPage />} />
         <Route path="/*" element={<SignedInApp />} />
       </Routes>
     </Suspense>

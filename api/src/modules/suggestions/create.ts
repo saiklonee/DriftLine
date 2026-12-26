@@ -23,14 +23,54 @@ export function aboutSuggestion(actor: Actor, workspaceId: string, suggestion: A
   };
 }
 
-/** Saves one thing that the AI found in the chat, and closes an older one about the same. */
-export async function saveFound(
+/** Saves one thing that the AI found in the chat. */
+export function saveFound(
   tx: WorkspaceTx,
   actor: Actor,
-  { workspaceId, projectId }: Place,
+  place: Place,
   { messageId, taskId, quote, proposal: { kind, ...proposal } }: Found,
   authorId: string,
 ): Promise<NewAuditEntry[]> {
+  return saveAboutTask(tx, actor, {
+    ...place,
+    kind,
+    taskId,
+    messageId,
+    source: quote,
+    proposal,
+    createdBy: authorId,
+  });
+}
+
+/** Saves a delay that a connected app reported for a person. */
+export function saveReported(
+  tx: WorkspaceTx,
+  actor: Actor,
+  place: Place,
+  { taskId, app, reason, expectedOn }: Record<'taskId' | 'app' | 'reason' | 'expectedOn', string>,
+): Promise<NewAuditEntry[]> {
+  return saveAboutTask(tx, actor, {
+    ...place,
+    kind: 'delay',
+    taskId,
+    app,
+    source: reason,
+    proposal: { expectedOn },
+    createdBy: actor.userId,
+  });
+}
+
+/** Adds a card about one task, and closes an older one about the same. */
+async function saveAboutTask(
+  tx: WorkspaceTx,
+  actor: Actor,
+  suggestion: typeof suggestions.$inferInsert & {
+    kind: 'delay' | 'blocker';
+    taskId: string;
+    proposal: object;
+  },
+): Promise<NewAuditEntry[]> {
+  const { workspaceId, projectId, kind, taskId, messageId, app, proposal } = suggestion;
   const isSameThing = and(
     eq(suggestions.projectId, projectId),
     eq(suggestions.taskId, taskId),
@@ -50,16 +90,7 @@ export async function saveFound(
 
   const [saved] = await tx
     .insert(suggestions)
-    .values({
-      workspaceId,
-      projectId,
-      kind,
-      taskId,
-      messageId,
-      source: quote,
-      proposal,
-      createdBy: authorId,
-    })
+    .values(suggestion)
     // The rule against doubles: one message, one task, one kind.
     .onConflictDoNothing()
     .returning({ id: suggestions.id, projectId: suggestions.projectId });
@@ -74,7 +105,7 @@ export async function saveFound(
       action: 'suggestion.created',
       // Without the words of the message, because it can be deleted. The suggestion's own
       // row has them, and nobody can change them there.
-      after: { kind, taskId, messageId, ...proposal },
+      after: { kind, taskId, messageId, app, ...proposal },
     },
     ...(await close(tx, actor, workspaceId, 'replaced', inArray(suggestions.id, outdated))),
   ];
@@ -209,11 +240,16 @@ async function close(
     .update(suggestions)
     .set({ status })
     .where(and(eq(suggestions.workspaceId, workspaceId), eq(suggestions.status, 'pending'), which))
-    .returning({ id: suggestions.id, projectId: suggestions.projectId, kind: suggestions.kind });
-  return closed.map(({ kind, ...suggestion }) => ({
+    .returning({
+      id: suggestions.id,
+      projectId: suggestions.projectId,
+      kind: suggestions.kind,
+      app: suggestions.app,
+    });
+  return closed.map(({ kind, app, ...suggestion }) => ({
     ...aboutSuggestion(actor, workspaceId, suggestion),
     action: `suggestion.${status}` as const,
-    before: { kind, status: 'pending' },
+    before: { kind, app: app ?? undefined, status: 'pending' },
     after: { kind, status },
   }));
 }

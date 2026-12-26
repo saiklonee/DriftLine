@@ -18,10 +18,10 @@ type Props = {
   withSource?: boolean;
 };
 
-/** One suggestion, of the AI or from GitHub. Nothing changes until someone presses the button. */
+/** One suggestion, of the AI, from GitHub or from a connected app. Nothing changes until someone presses the button. */
 export function SuggestionCard({ suggestion, project, withSource }: Props) {
   const workspace = useWorkspace();
-  const { kind, task, source, authorName } = suggestion;
+  const { kind, task, source, authorName, app } = suggestion;
   const address = `/w/${workspace.slug}/p/${project.slug}`;
   return (
     <article
@@ -38,6 +38,7 @@ export function SuggestionCard({ suggestion, project, withSource }: Props) {
           <blockquote className="mb-2 leading-relaxed wrap-anywhere text-muted">
             <span className="font-medium text-ink">
               {authorName}
+              {app && ` through ${app}`}
               {kind === 'plan' && ' asked for a plan'}
               {kind === 'meeting' && ' let the AI read a meeting'}
             </span>

@@ -7,6 +7,7 @@ export * from './risk.js';
 export * from './schemas/audit.js';
 export * from './schemas/calendar.js';
 export * from './schemas/comment.js';
+export * from './schemas/connection.js';
 export * from './schemas/document.js';
 export * from './schemas/features.js';
 export * from './schemas/github.js';

@@ -169,6 +169,13 @@
       "when": 1798292462868,
       "tag": "0023_example_people",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798311954411,
+      "tag": "0024_connected_apps",
+      "breakpoints": true
     }
   ]
 }

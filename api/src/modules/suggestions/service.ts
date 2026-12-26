@@ -32,7 +32,7 @@ import { applyLink } from '../tasks/dependencies.js';
 import { applyChange, applyMove, findTask } from '../tasks/service.js';
 import { createDecisions } from '../documents/decisions.js';
 import { askForPerson } from './ask.js';
-import { aboutSuggestion, savePlan } from './create.js';
+import { aboutSuggestion, savePlan, saveReported } from './create.js';
 import { createPlannedTasks, createTasks } from './planned-tasks.js';
 import { proposalSchemas } from './proposal.js';
 
@@ -119,6 +119,7 @@ async function findSuggestions(
       status: suggestion.status,
       messageId: suggestion.messageId,
       documentId: suggestion.documentId,
+      app: suggestion.app,
       source: isSourceGone ? null : suggestion.source,
       createdAt: suggestion.createdAt,
       decidedAt: suggestion.decidedAt,
@@ -292,6 +293,7 @@ async function decide(
   changes: (NewAuditEntry | null)[],
 ) {
   const { id: suggestionId, kind, taskId, messageId, documentId } = suggestion;
+  const app = suggestion.app ?? undefined; // Left out of the history when there is none.
   await tx
     .update(suggestions)
     .set({ status, approved, decidedBy: actor.userId, decidedAt: new Date() })
@@ -309,14 +311,35 @@ async function decide(
     {
       ...aboutSuggestion(actor, workspaceId, suggestion),
       action: `suggestion.${status}`,
-      before: { kind, status: 'pending' },
-      after: { kind, status, taskId, messageId, ...inHistory },
+      before: { kind, app, status: 'pending' },
+      after: { kind, app, status, taskId, messageId, ...inHistory },
     },
     // Each change says which suggestion it comes from, so it can be followed back.
     ...changes
       .filter((change) => change !== null)
       .map((change) => ({ ...change, after: { ...(change.after as object), suggestionId } })),
   );
+}
+
+/** A connected app reports a delay for a person. Like all others, it only becomes a card. */
+export async function reportDelay(
+  actor: Actor,
+  workspaceId: string,
+  taskId: string,
+  report: { app: string; reason: string; expectedOn: string },
+): Promise<void> {
+  await withWorkspace(actor.userId, workspaceId, async (tx) => {
+    await lockWorkspace(tx, workspaceId);
+    const { projectId, status, expectedOn } = await findTask(tx, workspaceId, taskId);
+    if (status === 'done') throw new HttpError(409, 'This task is done already.');
+    if (report.expectedOn === expectedOn) {
+      throw new HttpError(409, 'The task has this expected finish already.');
+    }
+    const place = { workspaceId, projectId };
+    const [first, ...rest] = await saveReported(tx, actor, place, { taskId, ...report });
+    if (!first) throw new HttpError(409, 'The same suggestion already waits for a decision.');
+    await writeAudit(tx, first, ...rest);
+  });
 }
 
 /** Asks the AI for a plan, and saves it as a suggestion. It creates no tasks yet. */

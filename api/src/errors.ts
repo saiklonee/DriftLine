@@ -18,27 +18,36 @@ export function handleError(
   request: FastifyRequest,
   reply: FastifyReply,
 ) {
+  const { statusCode, message } = readableError(error, request.log);
+  return reply.status(statusCode).send({ message });
+}
+
+type Log = { warn: (error: unknown) => void; error: (error: unknown) => void };
+
+/** What a person may read about an error. The details of an unexpected one stay in our log. */
+export function readableError(error: unknown, log: Log): { statusCode: number; message: string } {
   if (error instanceof NotAMemberError) {
-    return reply.status(404).send({ message: 'Workspace not found.' });
+    return { statusCode: 404, message: 'Workspace not found.' };
   }
   if (error instanceof InvalidInviteError) {
-    return reply.status(404).send({
+    return {
+      statusCode: 404,
       message: 'This invite link does not work any more. Ask for a new one.',
-    });
+    };
   }
   if (error instanceof ZodError) {
-    return reply.status(400).send({ message: error.issues[0]?.message ?? 'Invalid request.' });
+    return { statusCode: 400, message: error.issues[0]?.message ?? 'Invalid request.' };
   }
   if (error instanceof HttpError) {
     // 500 and above is a problem on our side, such as an AI that does not answer.
-    if (error.statusCode >= 500) request.log.warn(error);
-    return reply.status(error.statusCode).send({ message: error.message });
+    if (error.statusCode >= 500) log.warn(error);
+    return { statusCode: error.statusCode, message: error.message };
   }
   // Fastify's own complaints, for example about text that is not JSON.
-  if ('statusCode' in error && error.statusCode && error.statusCode < 500) {
-    return reply.status(error.statusCode).send({ message: error.message });
+  const { statusCode } = error as FastifyError;
+  if (error instanceof Error && statusCode && statusCode < 500) {
+    return { statusCode, message: error.message };
   }
-  // Unexpected: keep the details in our log and out of the answer.
-  request.log.error(error);
-  return reply.status(500).send({ message: 'Something went wrong. Try again.' });
+  log.error(error);
+  return { statusCode: 500, message: 'Something went wrong. Try again.' };
 }

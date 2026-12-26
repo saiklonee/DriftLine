@@ -35,6 +35,12 @@ workspace with this chat in it. Your email address is not checked, so a made-up 
 |---|---|
 | ![The Health page: this project will be 3 days late, the task where the delay begins, and a timeline of all open tasks.](docs/images/project-health.png) | ![Searching for "free delivery" finds the decision "Shipping is free above 50 euros".](docs/images/search-by-meaning.png) |
 
+### Works with Claude
+
+Connect Driftline in Claude (any number of accounts) and ask about delays, projects,
+documents and the week. Claude sees what your role allows, and can only suggest a delay,
+which a person approves. See [docs/MCP.md](docs/MCP.md).
+
 ## Built with
 
 | Part | Tools |

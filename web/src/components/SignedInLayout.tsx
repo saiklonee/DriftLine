@@ -6,6 +6,7 @@ import { logOut } from '../lib/api';
 import { forgetUser, useCurrentUser } from '../lib/queries';
 import { useReturnFocus } from '../lib/return-focus';
 import type { Shell } from '../lib/shell';
+import { ConnectionsDialog } from './ConnectionsDialog';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
 import { LoadingApp } from './LoadingApp';
 import { ProfileDialog } from './ProfileDialog';
@@ -20,7 +21,9 @@ export function SignedInLayout() {
   const location = useLocation();
   const leave = useMutation({ mutationFn: logOut, onSuccess: forgetUser });
   // Only one of these can be open at a time.
-  const [open, setOpen] = useState<'menu' | 'search' | 'create' | 'profile' | null>(null);
+  const [open, setOpen] = useState<
+    'menu' | 'search' | 'create' | 'profile' | 'connections' | null
+  >(null);
   const isSignedIn = Boolean(user.data);
   const returnFocus = useReturnFocus();
 
@@ -58,6 +61,7 @@ export function SignedInLayout() {
       onSearch={() => setOpen('search')}
       onCreate={() => setOpen('create')}
       onProfile={() => setOpen('profile')}
+      onConnections={() => setOpen('connections')}
       onLogOut={() => leave.mutate()}
     />
   );
@@ -122,6 +126,7 @@ export function SignedInLayout() {
         open={open === 'profile'}
         onOpenChange={closeWhenFalse}
       />
+      <ConnectionsDialog open={open === 'connections'} onOpenChange={closeWhenFalse} />
     </div>
   );
 }

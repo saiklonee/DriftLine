@@ -555,13 +555,15 @@ export const suggestions = pgTable(
     messageId: uuid('message_id'),
     // The transcript that a meeting comes from.
     documentId: uuid('document_id'),
-    // The words it comes from: a part of the message, the whole brief, or the title of the
-    // transcript or pull request.
+    // The connected app that reported it for a person, such as Claude.
+    app: text('app'),
+    // The words it comes from: a part of the message, the whole brief, the reason that the
+    // app gave, or the title of the transcript or pull request.
     source: text('source').notNull(),
     // See `Proposal` in modules/suggestions/proposal.ts. `approved` is what a person made of it.
     proposal: jsonb('proposal').notNull(),
     approved: jsonb('approved'),
-    // Who wrote the message or the brief, or connected GitHub.
+    // Who wrote the message or the brief, or connected GitHub or the app.
     createdBy: text('created_by')
       .notNull()
       .references(() => user.id),
@@ -603,7 +605,9 @@ export const suggestions = pgTable(
     check(
       'suggestions_has_its_source',
       sql`(${table.kind}::text IN ('plan', 'meeting')) = (${table.taskId} IS NULL)
-        AND (${table.kind}::text IN ('delay', 'blocker')) = (${table.messageId} IS NOT NULL)
+        AND (${table.kind}::text IN ('delay', 'blocker'))
+          = (${table.messageId} IS NOT NULL OR ${table.app} IS NOT NULL)
+        AND (${table.app} IS NULL OR (${table.kind}::text = 'delay' AND ${table.messageId} IS NULL))
         AND (${table.kind}::text = 'meeting') = (${table.documentId} IS NOT NULL)`,
     ),
   ],

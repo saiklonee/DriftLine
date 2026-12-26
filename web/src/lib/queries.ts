@@ -11,6 +11,7 @@ import {
   getAuditPage,
   getCalendar,
   getComments,
+  getConnections,
   getCurrentUser,
   getDocument,
   getDocuments,
@@ -38,6 +39,7 @@ import { useToday } from './use-today';
 export const queryKeys = {
   features: ['features'],
   currentUser: ['current-user'],
+  connections: ['connections'],
   workspaces: ['workspaces'],
   // These start with 'workspaces' too, so refreshing or forgetting that key also
   // refreshes or forgets everything inside every workspace.
@@ -189,6 +191,10 @@ export function usePullRequests(workspaceId: string, taskId: string) {
     queryKey: queryKeys.pullRequests(workspaceId, taskId),
     queryFn: () => getPullRequests(workspaceId, taskId),
   });
+}
+
+export function useConnections(isOpen: boolean) {
+  return useQuery({ queryKey: queryKeys.connections, queryFn: getConnections, enabled: isOpen });
 }
 
 export function useCalendar(workspaceId: string) {

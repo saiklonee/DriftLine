@@ -1,7 +1,9 @@
+import { z } from 'zod';
 import {
   auditPageSchema,
   calendarSettingSchema,
   commentListSchema,
+  connectionListSchema,
   currentUserSchema,
   customRoleListSchema,
   documentListSchema,
@@ -36,6 +38,7 @@ import {
   type Brief,
   type CalendarSetting,
   type Comment,
+  type ConnectionList,
   type CurrentUser,
   type CustomRole,
   type CustomRoleInput,
@@ -125,6 +128,29 @@ export async function setNewPassword(token: string, newPassword: string) {
 
 export async function logOut() {
   await request('POST', '/api/auth/sign-out', {});
+}
+
+/** The apps that you connected, and the address to give to a new one. */
+export async function getConnections(): Promise<ConnectionList> {
+  return connectionListSchema.parse(await request('GET', '/api/connections'));
+}
+
+export async function disconnectApp(connectionId: string) {
+  await request('DELETE', `/api/connections/${encodeURIComponent(connectionId)}`);
+}
+
+/** The name that an app gave itself. */
+export async function getAppName(clientId: string): Promise<string> {
+  const path = `/api/auth/oauth2/public-client?client_id=${encodeURIComponent(clientId)}`;
+  const app = z.object({ client_name: z.string().optional() }).parse(await request('GET', path));
+  return app.client_name || 'An app';
+}
+
+/** Allows or refuses what the app asked for. The answer is where the app wants to go on. */
+export async function answerApp(question: string, isAllowed: boolean): Promise<string> {
+  const body = { accept: isAllowed, oauth_query: question };
+  const answer = await request('POST', '/api/auth/oauth2/consent', body);
+  return z.object({ url: z.string() }).parse(answer).url;
 }
 
 /** The logged-in user, or null when nobody is logged in. */

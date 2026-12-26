@@ -8,6 +8,8 @@ export default defineConfig({
     // In development the browser talks only to Vite, and Vite passes /api
     // to Fastify. On Vercel, the rewrites in vercel.json do the same job.
     proxy: {
+      // Where apps such as Claude read how to log in.
+      '/.well-known/oauth-': 'http://localhost:3000',
       '/api': {
         target: 'http://localhost:3000',
         // Passes on the live connection as well.

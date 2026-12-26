@@ -349,6 +349,7 @@ function describe(entry: AuditEntry): ReactNode {
 }
 
 function suggester(values: AuditEntry['after']) {
+  if (values?.app) return String(values.app);
   return values?.kind === 'done' ? 'GitHub' : 'the AI';
 }
 

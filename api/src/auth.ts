@@ -1,5 +1,6 @@
+import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
 import { betterAuth } from 'better-auth';
-import { APIError } from 'better-auth/api';
+import { APIError, isAPIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
 import { waitUntil } from '@vercel/functions';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -9,6 +10,8 @@ import { describeError, withoutValues } from './describe-error.js';
 import { resetEmail } from './email/emails.js';
 import { isEmailReady, sendEmail } from './email/provider.js';
 import { HttpError } from './errors.js';
+import { appLogin, tokenCheck } from './mcp/login.js';
+import { disconnectAll } from './modules/connections/service.js';
 
 // Better Auth hashes passwords, creates sessions and sets the session cookie.
 // It reads BETTER_AUTH_SECRET and BETTER_AUTH_URL from the environment.
@@ -20,6 +23,8 @@ const auth = betterAuth({
     revokeSessionsOnPasswordReset: true,
     // Without an email service, Better Auth refuses to start a reset.
     sendResetPassword: isEmailReady() ? sendResetPassword : undefined,
+    // The same for the apps that they connected.
+    onPasswordReset: ({ user }) => disconnectAll(user.id),
   },
   // Only a hash of the reset code is saved, like the token of an invite.
   verification: { storeIdentifier: 'hashed' },
@@ -52,6 +57,8 @@ const auth = betterAuth({
       '/sign-up/email': { window: 60, max: 5 },
     },
   },
+  // Lets people connect apps such as Claude with their account.
+  plugins: [appLogin, tokenCheck],
 });
 
 /** The code stands behind a #, which browsers do not send, so no server log ever has it. */
@@ -73,24 +80,72 @@ export async function authRoutes(app: FastifyInstance) {
   app.route({
     method: ['GET', 'POST'],
     url: '/api/auth/*',
-    async handler(request, reply) {
-      // Better Auth speaks the web's standard Request and Response, not Fastify's.
-      const response = await auth.handler(
-        new Request(new URL(request.url, process.env.BETTER_AUTH_URL), {
-          method: request.method,
-          headers: fromNodeHeaders(request.headers),
-          body: request.body ? JSON.stringify(request.body) : undefined,
-        }),
-      );
-      reply.status(response.status);
-      response.headers.forEach((value, name) => reply.header(name, value));
-      return reply.send(await response.text());
-    },
+    handler: (request, reply) =>
+      askBetterAuth(request, reply, request.body ? JSON.stringify(request.body) : undefined),
   });
 
   app.get('/api/me', async (request, reply): Promise<CurrentUser> => {
     return requireUser(request, reply);
   });
+}
+
+/** Where apps get their tokens. They call from their own servers, without any cookie. */
+export async function appLoginRoutes(app: FastifyInstance) {
+  // They send forms as well as JSON, so the body is passed on as it is.
+  app.removeAllContentTypeParsers();
+  app.addContentTypeParser(
+    '*',
+    { parseAs: 'string' },
+    async (_request: FastifyRequest, body: string) => body,
+  );
+
+  for (const step of ['register', 'token', 'revoke']) {
+    app.post(
+      `/api/auth/oauth2/${step}`,
+      { config: { isFromAnywhere: true } },
+      (request, reply) => {
+        // A cookie would mean that a browser was tricked into calling this.
+        delete request.headers.cookie;
+        return askBetterAuth(request, reply, request.body as string | undefined);
+      },
+    );
+  }
+
+  // Here apps read where the steps above are. The address is a rule of OAuth.
+  const describe = oauthProviderAuthServerMetadata(auth);
+  app.get('/.well-known/oauth-authorization-server/api/auth', async (request, reply) =>
+    passOn(await describe(toWebRequest(request)), reply),
+  );
+}
+
+async function askBetterAuth(request: FastifyRequest, reply: FastifyReply, body?: string) {
+  return passOn(await auth.handler(toWebRequest(request, body)), reply);
+}
+
+// Better Auth speaks the web's standard Request and Response, not Fastify's.
+export function toWebRequest(request: FastifyRequest, body?: string) {
+  return new Request(new URL(request.url, process.env.BETTER_AUTH_URL), {
+    method: request.method,
+    headers: fromNodeHeaders(request.headers),
+    body,
+  });
+}
+
+export async function passOn(response: Response, reply: FastifyReply) {
+  reply.status(response.status);
+  response.headers.forEach((value, name) => reply.header(name, value));
+  return reply.send(await response.text());
+}
+
+/** Who is behind the token that a connected app sent? Null when it does not work any more. */
+export async function readAppToken(token: string) {
+  try {
+    const { userId, ...app } = await auth.api.readToken({ body: { token } });
+    return userId ? { userId, ...app } : null;
+  } catch (error) {
+    if (isAPIError(error) && error.statusCode < 500) return null;
+    throw error;
+  }
 }
 
 declare module 'fastify' {

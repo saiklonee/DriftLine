@@ -3,8 +3,8 @@ import { pullRequestSchema } from './github.js';
 import { daySchema } from './project.js';
 import { taskSchema, titleSchema } from './task.js';
 
-// What the AI or GitHub proposes. A suggestion changes nothing by itself: a person approves it, and
-// may correct it first.
+// What the AI, GitHub or a connected app proposes. A suggestion changes nothing by itself: a
+// person approves it, and may correct it first.
 
 /** delay: a new expected finish. blocker: one task waits for another. plan: new tasks.
     meeting: the decisions and tasks of a transcript. done: its pull request was merged. */
@@ -105,7 +105,9 @@ export const suggestionSchema = z.object({
   messageId: z.uuid().nullable(),
   /** The transcript it comes from. */
   documentId: z.uuid().nullable(),
-  /** Who wrote the message or the brief, or connected GitHub. */
+  /** The connected app that reported it for the author, such as Claude. */
+  app: z.string().nullable(),
+  /** Who wrote the message or the brief, or connected GitHub or the app. */
   authorName: z.string(),
   createdAt: z.coerce.date(),
   /** Null while it is pending, and when nobody decided it. */
