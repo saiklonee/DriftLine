@@ -1,7 +1,8 @@
 import 'fastify'; // Vercel looks for this import to recognise a Fastify app.
 import { buildApp } from './build-app.js';
+import { describeError } from './describe-error.js';
 
-const app = buildApp({ logger: true });
+const app = buildApp({ logger: { serializers: { err: describeError } } });
 const port = Number(process.env.PORT ?? 3000);
 
 // No top-level await here: Vercel waits for this file to finish loading before
