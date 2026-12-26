@@ -7,7 +7,7 @@ import { forgetUser, useCurrentUser } from '../lib/queries';
 import { useReturnFocus } from '../lib/return-focus';
 import type { Shell } from '../lib/shell';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
-import { Logo } from './Logo';
+import { LoadingApp } from './LoadingApp';
 import { ProfileDialog } from './ProfileDialog';
 import { SearchDialog } from './SearchDialog';
 import { Sidebar } from './Sidebar';
@@ -47,15 +47,7 @@ export function SignedInLayout() {
     return () => window.removeEventListener('keydown', openSearch);
   }, [isSignedIn]);
 
-  if (user.isPending) {
-    return (
-      <div role="status" aria-label="Loading Driftline" className="flex h-dvh items-center justify-center">
-        <span className="animate-pulse">
-          <Logo />
-        </span>
-      </div>
-    );
-  }
+  if (user.isPending) return <LoadingApp />;
   if (user.isError) return <LoadError error={user.error} onRetry={() => void user.refetch()} />;
   // Remember the page, so logging in brings you back to it.
   if (!user.data) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
