@@ -129,6 +129,16 @@ function describe(entry: AuditEntry): ReactNode {
           changed the role of <Strong>{memberName}</Strong> from {role(before)} to {role(after)}
         </>
       );
+    case 'member.job_title_changed':
+      return after?.jobTitle ? (
+        <>
+          set the job title of <Strong>{memberName}</Strong> to <Strong>{after.jobTitle}</Strong>
+        </>
+      ) : (
+        <>
+          removed the job title of <Strong>{memberName}</Strong>
+        </>
+      );
     case 'member.removed':
       return (
         <>

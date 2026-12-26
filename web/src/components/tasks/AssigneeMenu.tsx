@@ -1,6 +1,7 @@
 import { CaretDownIcon, UserCircleDashedIcon } from '@phosphor-icons/react';
 import { DropdownMenu } from 'radix-ui';
 import type { Member } from '@driftline/shared';
+import { cn } from '../../lib/cn';
 import { menuItemStyle, menuStyle } from '../../lib/menu-style';
 import { Avatar } from '../Avatar';
 import { buttonStyle } from '../ui/Button';
@@ -40,10 +41,15 @@ export function AssigneeMenu({ members, assigneeId, onChange }: Props) {
               <DropdownMenu.RadioItem
                 key={member?.userId ?? NOBODY}
                 value={member?.userId ?? NOBODY}
-                className={menuItemStyle}
+                className={cn(menuItemStyle, 'h-auto min-h-9 py-1')}
               >
                 <Face member={member} />
-                <span className="flex-1 truncate">{member?.name ?? 'Nobody'}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{member?.name ?? 'Nobody'}</span>
+                  {member?.jobTitle && (
+                    <span className="block truncate text-xs text-muted">{member.jobTitle}</span>
+                  )}
+                </span>
                 <DropdownMenu.ItemIndicator className="size-1.5 rounded-full bg-accent" />
               </DropdownMenu.RadioItem>
             ))}

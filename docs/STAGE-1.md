@@ -20,7 +20,8 @@ picture saved as text. A person's photo is saved the same way, in the library's
 `user.image`.
 
 **workspace_members**: workspace_id, user_id, role (owner | admin | member),
-created_at. Primary key: workspace_id + user_id. Index on user_id.
+job_title, created_at. The job title is only text, such as "Web designer". What someone may
+do comes from the role alone. Primary key: workspace_id + user_id. Index on user_id.
 
 **invites**: id, workspace_id, email, role (admin | member), token_hash (unique),
 invited_by, expires_at (7 days), accepted_at, revoked_at. Only the hash of the
@@ -74,6 +75,7 @@ Details to get right:
 | DELETE /api/workspaces/:id | owner | soft delete, type the name to confirm |
 | GET /api/workspaces/:id/members | member | people and roles |
 | PATCH /api/workspaces/:id/members/:userId | admin | change role |
+| PUT /api/workspaces/:id/members/:userId/job-title | admin, or yourself | set or remove a job title |
 | DELETE /api/workspaces/:id/members/:userId | admin, or yourself | remove or leave |
 | GET, POST /api/workspaces/:id/invites | admin | list, create |
 | DELETE /api/workspaces/:id/invites/:id | admin | revoke |

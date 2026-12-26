@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { can, canManageMember, type Member, type Role } from '@driftline/shared';
 import { Avatar } from '../components/Avatar';
 import { InviteDialog } from '../components/InviteDialog';
+import { JobTitleDialog } from '../components/JobTitleDialog';
 import { MemberMenu } from '../components/MemberMenu';
 import { OpenInvites } from '../components/OpenInvites';
 import { RoleChip } from '../components/RoleChip';
@@ -51,6 +52,7 @@ export function MembersPage() {
 function MemberList({ members }: { members: Member[] }) {
   const myId = useCurrentUser().data?.id;
   const [leaving, setLeaving] = useState<Member | null>(null);
+  const [editing, setEditing] = useState<Member | null>(null);
   const owners = members.filter((member) => member.role === 'owner');
 
   return (
@@ -62,10 +64,18 @@ function MemberList({ members }: { members: Member[] }) {
             member={member}
             isMe={member.userId === myId}
             isOnlyOwner={member.role === 'owner' && owners.length === 1}
+            onEditJobTitle={() => setEditing(member)}
             onRemove={() => setLeaving(member)}
           />
         ))}
       </ul>
+      {editing && (
+        <JobTitleDialog
+          member={editing}
+          isMe={editing.userId === myId}
+          onClose={() => setEditing(null)}
+        />
+      )}
       {leaving && (
         <RemoveDialog
           member={leaving}
@@ -81,10 +91,11 @@ type MemberRowProps = {
   member: Member;
   isMe: boolean;
   isOnlyOwner: boolean;
+  onEditJobTitle: () => void;
   onRemove: () => void;
 };
 
-function MemberRow({ member, isMe, isOnlyOwner, onRemove }: MemberRowProps) {
+function MemberRow({ member, isMe, isOnlyOwner, onEditJobTitle, onRemove }: MemberRowProps) {
   const workspace = useWorkspace();
   const queryClient = useQueryClient();
   // Each row saves on its own, so the others stay usable meanwhile.
@@ -103,7 +114,21 @@ function MemberRow({ member, isMe, isOnlyOwner, onRemove }: MemberRowProps) {
             {member.name}
             {isMe && <span className="font-normal text-muted"> (you)</span>}
           </span>
-          <span className="block truncate text-[13px] text-muted">{member.email}</span>
+          <span className="flex gap-2.5 text-[13px] text-muted">
+            {member.jobTitle && (
+              <span className="max-w-full shrink-0 truncate text-ink">{member.jobTitle}</span>
+            )}
+            {isMe && !member.jobTitle && (
+              <button
+                type="button"
+                onClick={onEditJobTitle}
+                className="shrink-0 rounded text-accent hover:underline"
+              >
+                Add your job title
+              </button>
+            )}
+            <span className="truncate">{member.email}</span>
+          </span>
         </span>
         {isMe || canManageMember(workspace.role, member.role) ? (
           <MemberMenu
@@ -113,6 +138,7 @@ function MemberRow({ member, isMe, isOnlyOwner, onRemove }: MemberRowProps) {
             isOnlyOwner={isOnlyOwner}
             savingRole={change.isPending ? change.variables : undefined}
             onChangeRole={(role) => change.mutate(role)}
+            onEditJobTitle={onEditJobTitle}
             onRemove={onRemove}
           />
         ) : (

@@ -53,6 +53,8 @@ export const workspaceMembers = pgTable(
       .notNull()
       .references(() => user.id),
     role: workspaceRole('role').notNull(),
+    // Only words, such as "Web designer". What someone may do comes from the role.
+    jobTitle: text('job_title'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

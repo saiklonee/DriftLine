@@ -28,6 +28,15 @@ test('an owner invites someone, who signs up and joins', async ({ browser }) => 
   // The owner now sees the new member, and the audit log says how they came in.
   await owner.reload();
   await expect(owner.getByRole('button', { name: 'Gus Guest: member' })).toBeVisible();
+
+  // A job title says what someone does. It is not a role, so Gus stays a member.
+  await owner.getByRole('button', { name: 'Gus Guest: member' }).click();
+  await owner.getByRole('menuitem', { name: 'Add job title' }).click();
+  await owner.getByRole('button', { name: 'Web designer' }).click();
+  await owner.getByRole('button', { name: 'Save' }).click();
+  await expect(owner.getByRole('listitem').filter({ hasText: 'Gus Guest' })).toContainText('Web designer');
+  await expect(owner.getByRole('button', { name: 'Gus Guest: member' })).toBeVisible();
+
   await owner.getByRole('link', { name: 'Audit log' }).click();
   await expect(owner.getByText(/joined/)).toBeVisible();
 });

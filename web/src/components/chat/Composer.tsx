@@ -102,6 +102,11 @@ export function Composer({ projectName, people, onSend }: Props) {
             >
               <Avatar name={person.name} image={person.image} className="size-6 text-[9px]" />
               <span className="truncate">{person.name}</span>
+              {person.jobTitle && (
+                <span className="ml-auto max-w-1/2 shrink-0 truncate text-xs text-muted">
+                  {person.jobTitle}
+                </span>
+              )}
             </li>
           ))}
         </ul>

@@ -1,9 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { changeRoleSchema, type Member } from '@driftline/shared';
+import { changeJobTitleSchema, changeRoleSchema, type Member } from '@driftline/shared';
 import { requireUser } from '../../auth.js';
 import { workspaceIdFrom } from '../access.js';
-import { changeRole, listMembers, removeMember } from './service.js';
+import { changeJobTitle, changeRole, listMembers, removeMember } from './service.js';
 
 export async function memberRoutes(app: FastifyInstance) {
   app.get('/api/workspaces/:id/members', async (request, reply): Promise<Member[]> => {
@@ -16,6 +16,14 @@ export async function memberRoutes(app: FastifyInstance) {
     const { role } = changeRoleSchema.parse(request.body);
     const actor = { userId: user.id, requestId: request.id };
     await changeRole(actor, workspaceIdFrom(request), memberIdFrom(request), role);
+    return reply.status(204).send();
+  });
+
+  app.put('/api/workspaces/:id/members/:userId/job-title', async (request, reply) => {
+    const user = await requireUser(request, reply);
+    const { jobTitle } = changeJobTitleSchema.parse(request.body);
+    const actor = { userId: user.id, requestId: request.id };
+    await changeJobTitle(actor, workspaceIdFrom(request), memberIdFrom(request), jobTitle);
     return reply.status(204).send();
   });
 

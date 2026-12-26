@@ -49,6 +49,52 @@ async function lastAudit(workspace: Workspace) {
   return rows[0];
 }
 
+describe('the job title', () => {
+  const setTitle = (workspace: Workspace, by: Person, person: Person, jobTitle: string) =>
+    send('PUT', `${urlOf(workspace, person)}/job-title`, by.cookie, { jobTitle });
+  async function titleOfLee(workspace: Workspace) {
+    const response = await send('GET', `/api/workspaces/${workspace.id}/members`, sara.cookie);
+    return response.json().find((member: Member) => member.userId === lee.id).jobTitle;
+  }
+
+  it('can be chosen by the person, and changes no rights', async () => {
+    const workspace = await team('member');
+    expect(await titleOfLee(workspace)).toBeNull();
+    expect((await setTitle(workspace, lee, lee, '  Owner ')).statusCode).toBe(204);
+    expect(await titleOfLee(workspace)).toBe('Owner');
+    expect(await rolesIn(workspace)).toEqual({ Sara: 'owner', Lee: 'member' });
+    expect(await lastAudit(workspace)).toMatchObject({
+      action: 'member.job_title_changed',
+      actor_user_id: lee.id,
+      entity_id: lee.id,
+      before: { jobTitle: null },
+      after: { jobTitle: 'Owner' },
+    });
+  });
+
+  it('can be set by an admin for a member, but not for the owner', async () => {
+    const workspace = await team('member', 'admin');
+    expect((await setTitle(workspace, tom, lee, 'Developer')).statusCode).toBe(204);
+    expect(await titleOfLee(workspace)).toBe('Developer');
+    expect((await setTitle(workspace, tom, sara, 'Tester')).statusCode).toBe(403);
+    expect((await setTitle(workspace, lee, tom, 'Tester')).statusCode).toBe(403);
+  });
+
+  it('goes away when the field is empty, and has at most 40 characters', async () => {
+    const workspace = await team('member');
+    await setTitle(workspace, lee, lee, 'Developer');
+    await setTitle(workspace, lee, lee, '   ');
+    expect(await titleOfLee(workspace)).toBeNull();
+    expect((await setTitle(workspace, lee, lee, 'x'.repeat(41))).statusCode).toBe(400);
+  });
+
+  it('belongs to one workspace', async () => {
+    const [one, other] = [await team('member'), await team('member')];
+    await setTitle(one, lee, lee, 'Developer');
+    expect(await titleOfLee(other)).toBeNull();
+  });
+});
+
 describe('the member list', () => {
   it('shows people and roles to any member, owners first', async () => {
     const workspace = await team('member', 'admin');
@@ -62,6 +108,7 @@ describe('the member list', () => {
     expect(Object.keys(members[0]!).sort()).toEqual([
       'email',
       'image',
+      'jobTitle',
       'joinedAt',
       'name',
       'role',

@@ -116,6 +116,11 @@ export async function changeRole(workspaceId: string, userId: string, role: Role
   await request('PATCH', `/api/workspaces/${workspaceId}/members/${userId}`, { role });
 }
 
+/** An empty title removes it. */
+export async function changeJobTitle(workspaceId: string, userId: string, jobTitle: string) {
+  await request('PUT', `/api/workspaces/${workspaceId}/members/${userId}/job-title`, { jobTitle });
+}
+
 /** Removes someone, or leaves the workspace when it is your own id. */
 export async function removeMember(workspaceId: string, userId: string) {
   await request('DELETE', `/api/workspaces/${workspaceId}/members/${userId}`);

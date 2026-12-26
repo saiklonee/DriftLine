@@ -91,14 +91,19 @@ function WhoIsHere({ members, isHere, children }: WhoProps) {
             sideOffset={10}
             collisionPadding={14}
             // What screen readers say, instead of the list below.
-            aria-label={shown.map((member) => `${member.name}: ${placeOf(member)}`).join(', ')}
+            aria-label={shown
+              .map((member) => [member.name, member.jobTitle, placeOf(member)].filter(Boolean).join(', '))
+              .join('. ')}
             className="floating z-50 flex max-w-72 animate-pop flex-col gap-2.5 rounded-xl p-3"
           >
             {shown.map((member) => (
               <span key={member.userId} className="flex items-center gap-2.5">
                 <PersonHere member={member} isHere={isHere(member)} />
                 <span className="min-w-0">
-                  <span className="block truncate leading-snug">{member.name}</span>
+                  <span className="block truncate leading-snug">
+                    {member.name}
+                    {member.jobTitle && <span className="text-muted">, {member.jobTitle}</span>}
+                  </span>
                   <span className="block truncate text-xs text-muted">{placeOf(member)}</span>
                 </span>
               </span>

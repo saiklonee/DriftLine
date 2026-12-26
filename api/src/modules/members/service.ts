@@ -17,6 +17,7 @@ export async function listMembers(userId: string, workspaceId: string): Promise<
         email: user.email,
         image: user.image,
         role: workspaceMembers.role,
+        jobTitle: workspaceMembers.jobTitle,
         joinedAt: workspaceMembers.createdAt,
       })
       .from(workspaceMembers)
@@ -56,6 +57,32 @@ export async function changeRole(
       entityId: memberId,
       before: { role: member.role },
       after: { role },
+    });
+  });
+}
+
+/** You choose your own. Whoever may change someone's role may change this too. */
+export async function changeJobTitle(
+  actor: Actor,
+  workspaceId: string,
+  memberId: string,
+  jobTitle: string | null,
+): Promise<void> {
+  await withWorkspace(actor.userId, workspaceId, async (tx) => {
+    const { mine, member } = await lockMembers(tx, workspaceId, actor.userId, memberId);
+    if (memberId !== actor.userId && !canManageMember(mine, member.role)) throw notAllowed();
+    if (member.jobTitle === jobTitle) return;
+
+    await tx.update(workspaceMembers).set({ jobTitle }).where(isMember(workspaceId, memberId));
+    await writeAudit(tx, {
+      workspaceId,
+      actorUserId: actor.userId,
+      requestId: actor.requestId,
+      action: 'member.job_title_changed',
+      entityType: 'member',
+      entityId: memberId,
+      before: { jobTitle: member.jobTitle },
+      after: { jobTitle },
     });
   });
 }
@@ -113,7 +140,12 @@ export async function removeMember(
 async function lockMembers(tx: WorkspaceTx, workspaceId: string, myId: string, memberId: string) {
   await lockWorkspace(tx, workspaceId);
   const members = await tx
-    .select({ userId: workspaceMembers.userId, role: workspaceMembers.role, name: user.name })
+    .select({
+      userId: workspaceMembers.userId,
+      role: workspaceMembers.role,
+      jobTitle: workspaceMembers.jobTitle,
+      name: user.name,
+    })
     .from(workspaceMembers)
     .innerJoin(user, eq(user.id, workspaceMembers.userId))
     .where(eq(workspaceMembers.workspaceId, workspaceId));

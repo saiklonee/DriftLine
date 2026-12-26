@@ -67,6 +67,7 @@ const bodies: Record<string, object | (() => object) | undefined> = {
   'DELETE /api/workspaces/:id': { confirmName: 'Private' },
   'GET /api/workspaces/:id/members': undefined,
   'PATCH /api/workspaces/:id/members/:userId': { role: 'admin' },
+  'PUT /api/workspaces/:id/members/:userId/job-title': { jobTitle: 'Developer' },
   'DELETE /api/workspaces/:id/members/:userId': undefined,
   'GET /api/workspaces/:id/invites': undefined,
   'POST /api/workspaces/:id/invites': { email: 'new@test.invalid', role: 'member' },

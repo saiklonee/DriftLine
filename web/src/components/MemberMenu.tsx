@@ -1,4 +1,4 @@
-import { CaretDownIcon, SignOutIcon, UserMinusIcon } from '@phosphor-icons/react';
+import { BriefcaseIcon, CaretDownIcon, SignOutIcon, UserMinusIcon } from '@phosphor-icons/react';
 import { DropdownMenu } from 'radix-ui';
 import { useId, useState } from 'react';
 import { assignableRoles, canManageMember, type Member, type Role } from '@driftline/shared';
@@ -16,6 +16,7 @@ type Props = {
   /** The role that is being saved right now. */
   savingRole?: Role;
   onChangeRole: (role: Role) => void;
+  onEditJobTitle: () => void;
   onRemove: () => void;
 };
 
@@ -27,6 +28,7 @@ export function MemberMenu({
   isOnlyOwner,
   savingRole,
   onChangeRole,
+  onEditJobTitle,
   onRemove,
 }: Props) {
   const roles = canManageMember(myRole, member.role) ? assignableRoles(myRole) : [];
@@ -94,6 +96,10 @@ export function MemberMenu({
               <DropdownMenu.Separator className="-mx-1.5 my-1.5 h-px bg-line" />
             </>
           )}
+          <DropdownMenu.Item onSelect={onEditJobTitle} className={`${itemStyle} h-9`}>
+            <BriefcaseIcon size={17} className="text-muted" aria-hidden />
+            {member.jobTitle ? 'Change job title' : 'Add job title'}
+          </DropdownMenu.Item>
           <DropdownMenu.Item
             onSelect={onRemove}
             disabled={isOnlyOwner}

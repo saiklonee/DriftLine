@@ -85,6 +85,13 @@
       "when": 1798274492160,
       "tag": "0011_mentions_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798276116279,
+      "tag": "0012_job_title",
+      "breakpoints": true
     }
   ]
 }
