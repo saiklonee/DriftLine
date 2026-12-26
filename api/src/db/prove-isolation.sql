@@ -48,6 +48,8 @@ INSERT INTO comments (workspace_id, task_id, author_id, body)
   VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000002', 'proof-lee', 'Comment B');
 INSERT INTO messages (id, workspace_id, project_id, author_id, body)
   VALUES ('bbbbbbbb-0000-4000-8000-000000000004', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'proof-lee', 'Message B');
+INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
+  VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000004', 'proof-lee', 'Mention B');
 
 SELECT set_config('app.user_id', 'proof-sara', true),
        set_config('app.workspace_id', 'aaaaaaaa-0000-4000-8000-000000000000', true);
@@ -70,6 +72,8 @@ INSERT INTO comments (workspace_id, task_id, author_id, body)
   VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000002', 'proof-sara', 'Comment A');
 INSERT INTO messages (id, workspace_id, project_id, author_id, body)
   VALUES ('aaaaaaaa-0000-4000-8000-000000000004', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'proof-sara', 'Message A');
+INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
+  VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000004', 'proof-sara', 'Mention A');
 
 -- From here on we are Sara, inside workspace A ---------------------------------
 
@@ -87,7 +91,8 @@ BEGIN
   ASSERT (SELECT array_agg(created_by) FROM task_dependencies) = ARRAY['proof-sara'], 'task_dependencies leaked';
   ASSERT (SELECT array_agg(body) FROM comments) = ARRAY['Comment A'], 'comments leaked';
   ASSERT (SELECT array_agg(body) FROM messages) = ARRAY['Message A'], 'messages leaked';
-  RAISE NOTICE 'PASS  in workspace A, all 9 tables show A''s rows and hide B''s';
+  ASSERT (SELECT array_agg(name) FROM message_mentions) = ARRAY['Mention A'], 'message_mentions leaked';
+  RAISE NOTICE 'PASS  in workspace A, all 10 tables show A''s rows and hide B''s';
 END $$;
 
 DO $$
@@ -189,6 +194,15 @@ END $$;
 
 DO $$
 BEGIN
+  INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
+    VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000004', 'proof-sara', 'x');
+  RAISE EXCEPTION 'mentioned someone in a message of B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  a mention in B''s message is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
   UPDATE messages SET body = 'I never said this';
   RAISE EXCEPTION 'changed the words of a message';
 EXCEPTION WHEN insufficient_privilege THEN
@@ -246,6 +260,7 @@ BEGIN
   ASSERT (SELECT count(*) FROM task_dependencies) = 0, 'task_dependencies visible without a workspace';
   ASSERT (SELECT count(*) FROM comments) = 0, 'comments visible without a workspace';
   ASSERT (SELECT count(*) FROM messages) = 0, 'messages visible without a workspace';
+  ASSERT (SELECT count(*) FROM message_mentions) = 0, 'message_mentions visible without a workspace';
   RAISE NOTICE 'PASS  with no workspace chosen, Sara sees only her own list: A and B';
 END $$;
 
@@ -269,7 +284,8 @@ BEGIN
   ASSERT (SELECT count(*) FROM task_dependencies) = 0, 'task_dependencies visible to nobody';
   ASSERT (SELECT count(*) FROM comments) = 0, 'comments visible to nobody';
   ASSERT (SELECT count(*) FROM messages) = 0, 'messages visible to nobody';
-  RAISE NOTICE 'PASS  with no user and no workspace, all 9 tables are empty';
+  ASSERT (SELECT count(*) FROM message_mentions) = 0, 'message_mentions visible to nobody';
+  RAISE NOTICE 'PASS  with no user and no workspace, all 10 tables are empty';
 END $$;
 
 -- Holding an invite link -------------------------------------------------------
@@ -288,6 +304,7 @@ BEGIN
   ASSERT (SELECT count(*) FROM task_dependencies) = 0, 'a link shows dependencies';
   ASSERT (SELECT count(*) FROM comments) = 0, 'a link shows comments';
   ASSERT (SELECT count(*) FROM messages) = 0, 'a link shows messages';
+  ASSERT (SELECT count(*) FROM message_mentions) = 0, 'a link shows mentions';
   UPDATE invites SET role = 'admin';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'a link can change its invite';

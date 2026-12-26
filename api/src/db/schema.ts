@@ -21,7 +21,8 @@ import { user } from './auth-schema.js';
 // The workspace tables. Each row belongs to exactly one workspace.
 // This file only describes columns. The row-level security policies that keep
 // workspaces apart are plain SQL, in migrations/0001_row_level_security.sql and
-// migrations/0006_work_row_level_security.sql and 0008_chat_row_level_security.sql.
+// migrations/0006_work_row_level_security.sql, 0008_chat_row_level_security.sql and
+// 0011_mentions_row_level_security.sql.
 
 export const workspaceRole = pgEnum('workspace_role', ['owner', 'admin', 'member']);
 
@@ -176,6 +177,9 @@ export const tasks = pgTable(
     // Days without a time, so "due Friday" is Friday for everyone.
     startOn: date('start_on'),
     dueOn: date('due_on'),
+    // "It will be done on Thursday". The plan stays as it was, so the difference between
+    // the two is the delay. The risk engine reads it (shared/src/risk.ts).
+    expectedOn: date('expected_on'),
     // The place in its column. A moved card gets a number between its neighbours.
     position: doublePrecision('position').notNull(),
     createdBy: text('created_by')
@@ -305,5 +309,34 @@ export const messages = pgTable(
       table.createdAt,
       table.id,
     ),
+  ],
+);
+
+// Who a message mentions with "@Name". The message itself stays plain text.
+export const messageMentions = pgTable(
+  'message_mentions',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    messageId: uuid('message_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id),
+    // As it stands in the text. The person may choose another name later.
+    name: text('name').notNull(),
+  },
+  (table) => [
+    // Starts like the search for "what mentions me?", so that one is fast as well.
+    primaryKey({
+      name: 'message_mentions_pk',
+      columns: [table.workspaceId, table.userId, table.messageId],
+    }),
+    foreignKey({
+      name: 'message_mentions_message_fk',
+      columns: [table.workspaceId, table.messageId],
+      foreignColumns: [messages.workspaceId, messages.id],
+    }),
+    index('message_mentions_message_idx').on(table.workspaceId, table.messageId),
   ],
 );

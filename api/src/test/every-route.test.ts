@@ -89,8 +89,10 @@ const bodies: Record<string, object | (() => object) | undefined> = {
   'PATCH /api/workspaces/:id/comments/:commentId': { body: 'Changed' },
   'DELETE /api/workspaces/:id/comments/:commentId': undefined,
   'GET /api/workspaces/:id/projects/:projectId/messages': undefined,
-  'POST /api/workspaces/:id/projects/:projectId/messages': { id: randomUUID(), body: 'New' },
+  'POST /api/workspaces/:id/projects/:projectId/messages': { id: randomUUID(), body: '@Lee New' },
+  'GET /api/workspaces/:id/mentions': undefined,
   'DELETE /api/workspaces/:id/messages/:messageId': undefined,
+  'GET /api/workspaces/:id/risk': undefined,
   'GET /api/workspaces/:id/audit': undefined,
   'GET /api/workspaces/:id/live': undefined,
 };
@@ -99,6 +101,7 @@ const names = Object.keys(bodies);
 // Valid input that belongs in the address.
 const queries: Record<string, string> = {
   'GET /api/workspaces/:id/tasks': '?q=first',
+  'GET /api/workspaces/:id/risk': '?today=2027-01-06',
   'GET /api/workspaces/:id/live': '?after=0',
 };
 
@@ -128,6 +131,7 @@ async function snapshot() {
     'task_dependencies',
     'comments',
     'messages',
+    'message_mentions',
     'audit_log',
   ];
   const read = (table: string) => rawSql({ workspaceId: workspace.id }, `SELECT * FROM ${table}`);

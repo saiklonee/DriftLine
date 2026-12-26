@@ -21,7 +21,7 @@ const A = randomUUID();
 const B = randomUUID();
 
 // The project and tasks that createWorkspace makes, by workspace id.
-type Work = { project: string; first: string; second: string };
+type Work = { project: string; first: string; second: string; message: string };
 const work: Record<string, Work> = {};
 
 // The error code Postgres uses both for a missing GRANT and a broken policy.
@@ -82,13 +82,19 @@ async function createWork(workspaceId: string, ownerId: string): Promise<Work> {
     `INSERT INTO comments (workspace_id, task_id, author_id, body) VALUES ($1, $2, $3, 'Hello')`,
     [workspaceId, second, ownerId],
   );
+  const message = randomUUID();
   await rawSql(
     owner,
     `INSERT INTO messages (id, workspace_id, project_id, author_id, body)
-     VALUES (gen_random_uuid(), $1, $2, $3, 'Hello')`,
-    [workspaceId, project, ownerId],
+     VALUES ($4, $1, $2, $3, 'Hello @Mia')`,
+    [workspaceId, project, ownerId, message],
   );
-  return { project, first, second };
+  await rawSql(
+    owner,
+    `INSERT INTO message_mentions (workspace_id, message_id, user_id, name) VALUES ($1, $2, 'mia', 'Mia')`,
+    [workspaceId, message],
+  );
+  return { project, first, second, message };
 }
 
 beforeAll(async () => {
@@ -247,6 +253,11 @@ describe('raw SQL writes from A into B', () => {
       `INSERT INTO messages (id, workspace_id, project_id, author_id, body)
        SELECT gen_random_uuid(), $1, project_id, 'sara', 'x' FROM messages LIMIT 1`,
     ],
+    [
+      'mention someone',
+      `INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
+       SELECT $1, id, 'sara', 'Sara' FROM messages LIMIT 1`,
+    ],
     ['move an invite there', `UPDATE invites SET workspace_id = $1`],
     ['move a project there', `UPDATE projects SET workspace_id = $1`],
     [
@@ -295,6 +306,14 @@ describe('links from A to something in B', () => {
                    VALUES (gen_random_uuid(), $1, $2, 'sara', 'x')`;
     await expect(rawSql(sara, query, [A, b().project])).rejects.toMatchObject(
       refused('messages_project_fk'),
+    );
+  });
+
+  it("cannot mention someone in B's message", async () => {
+    const query = `INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
+                   VALUES ($1, $2, 'sara', 'Sara')`;
+    await expect(rawSql(sara, query, [A, b().message])).rejects.toMatchObject(
+      refused('message_mentions_message_fk'),
     );
   });
 
@@ -379,7 +398,7 @@ describe('rules the database keeps for work', () => {
     await expect(rawSql(sara, query)).rejects.toMatchObject({ constraint: 'tasks_assignee_fk' });
   });
 
-  it.each(['projects', 'tasks', 'comments', 'messages'])('never deletes rows from %s', async (table) => {
+  it.each(['projects', 'tasks', 'comments', 'messages', 'message_mentions'])('never deletes rows from %s', async (table) => {
     await expect(rawSql(sara, `DELETE FROM ${table}`)).rejects.toMatchObject({ code: REFUSED });
   });
 

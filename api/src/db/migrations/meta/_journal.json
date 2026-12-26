@@ -64,6 +64,27 @@
       "when": 1798272076562,
       "tag": "0008_chat_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798274230551,
+      "tag": "0009_expected_finish",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798274491572,
+      "tag": "0010_mentions",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798274492160,
+      "tag": "0011_mentions_row_level_security",
+      "breakpoints": true
     }
   ]
 }

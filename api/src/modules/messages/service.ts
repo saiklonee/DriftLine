@@ -1,14 +1,21 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
-import { can, type MessagePage, type NewMessage } from '@driftline/shared';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import {
+  can,
+  findMentioned,
+  type Mention,
+  type MessagePage,
+  type NewMessage,
+} from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
 import { user } from '../../db/auth-schema.js';
-import { messages } from '../../db/schema.js';
-import { withWorkspace } from '../../db/withWorkspace.js';
+import { messageMentions, messages, projects, workspaceMembers } from '../../db/schema.js';
+import { withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
 import { lockWorkspace, notAllowed, type Actor } from '../access.js';
 import { findProject } from '../projects/service.js';
 
 const PAGE_SIZE = 40;
+const MOST_MENTIONS = 20;
 
 /** One page of the chat, newest first. `before` is the oldest message you have. */
 export async function listMessages(
@@ -47,8 +54,70 @@ export async function listMessages(
       .limit(PAGE_SIZE + 1); // one extra, to know whether there is a next page
 
     const page = rows.slice(0, PAGE_SIZE);
-    return { messages: page, nextCursor: rows.length > PAGE_SIZE ? page.at(-1)!.id : null };
+    const mentions = await tx
+      .select({
+        messageId: messageMentions.messageId,
+        userId: messageMentions.userId,
+        name: messageMentions.name,
+      })
+      .from(messageMentions)
+      .where(
+        and(
+          eq(messageMentions.workspaceId, workspaceId),
+          inArray(
+            messageMentions.messageId,
+            page.map((message) => message.id),
+          ),
+        ),
+      );
+    return {
+      messages: page.map((message) => ({
+        ...message,
+        mentions: mentions
+          .filter((mention) => mention.messageId === message.id)
+          .map(({ userId, name }) => ({ userId, name })),
+      })),
+      nextCursor: rows.length > PAGE_SIZE ? page.at(-1)!.id : null,
+    };
   });
+}
+
+/** The last messages in any project that mention you, newest first. */
+export async function listMentions(userId: string, workspaceId: string): Promise<Mention[]> {
+  return withWorkspace(userId, workspaceId, (tx) =>
+    tx
+      .select({
+        id: messages.id,
+        projectId: messages.projectId,
+        authorId: messages.authorId,
+        authorName: user.name,
+        body: messages.body,
+        createdAt: messages.createdAt,
+      })
+      .from(messageMentions)
+      .innerJoin(
+        messages,
+        and(
+          eq(messages.workspaceId, messageMentions.workspaceId),
+          eq(messages.id, messageMentions.messageId),
+        ),
+      )
+      .innerJoin(
+        projects,
+        and(eq(projects.workspaceId, messages.workspaceId), eq(projects.id, messages.projectId)),
+      )
+      .innerJoin(user, eq(user.id, messages.authorId))
+      .where(
+        and(
+          eq(messageMentions.workspaceId, workspaceId),
+          eq(messageMentions.userId, userId),
+          isNull(messages.deletedAt),
+          isNull(projects.deletedAt),
+        ),
+      )
+      .orderBy(desc(messages.createdAt), desc(messages.id))
+      .limit(MOST_MENTIONS),
+  );
 }
 
 /** Sending the same message again, after a lost answer, changes nothing. */
@@ -76,6 +145,7 @@ export async function sendMessage(
       .onConflictDoNothing()
       .returning({ id: messages.id });
     if (inserted.length === 0) return;
+    await saveMentions(tx, actor, workspaceId, id, body);
 
     await writeAudit(tx, {
       workspaceId,
@@ -88,6 +158,27 @@ export async function sendMessage(
       // Without the text. A message never changes, so its own row still has it.
     });
   });
+}
+
+/** The API finds the names itself, so a browser cannot claim that someone was mentioned. */
+async function saveMentions(
+  tx: WorkspaceTx,
+  actor: Actor,
+  workspaceId: string,
+  messageId: string,
+  body: string,
+) {
+  if (!body.includes('@')) return;
+  const members = await tx
+    .select({ userId: workspaceMembers.userId, name: user.name })
+    .from(workspaceMembers)
+    .innerJoin(user, eq(user.id, workspaceMembers.userId))
+    .where(eq(workspaceMembers.workspaceId, workspaceId));
+  const mentioned = findMentioned(body, members).filter(({ userId }) => userId !== actor.userId);
+  if (mentioned.length === 0) return;
+  await tx
+    .insert(messageMentions)
+    .values(mentioned.map(({ userId, name }) => ({ workspaceId, messageId, userId, name })));
 }
 
 /** Hides it, but keeps the row. */

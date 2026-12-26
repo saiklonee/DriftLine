@@ -27,6 +27,7 @@ const taskFields = {
   assigneeId: tasks.assigneeId,
   startOn: tasks.startOn,
   dueOn: tasks.dueOn,
+  expectedOn: tasks.expectedOn,
 };
 
 /** All tasks of a project, with what they wait for, in the order of the board. */

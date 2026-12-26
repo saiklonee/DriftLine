@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { MessagePage, Project, Workspace } from '@driftline/shared';
-import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addMember,
   closeAll,
@@ -99,4 +99,53 @@ it('tells the others when someone last wrote, but not the writer', async () => {
   };
   expect(await lastMessageAt(kim)).toEqual((await read()).messages[0]!.createdAt);
   expect(await lastMessageAt(lee)).toBeNull();
+});
+
+describe('mentions', () => {
+  const mentionsOf = async (person: Person) =>
+    (await send('GET', `/api/workspaces/${workspace.id}/mentions`, person.cookie)).json();
+
+  it('are saved with the message, and shown to the person', async () => {
+    const id = await say('@Kim, can you ask @Sara? @Lee');
+    const [message] = (await read()).messages;
+    // Lee wrote it. Mentioning yourself is not news.
+    expect(message!.mentions.map(({ name }) => name).sort()).toEqual(['Kim', 'Sara']);
+    expect((await mentionsOf(kim))[0]).toMatchObject({
+      id,
+      projectId: project.id,
+      authorName: 'Lee',
+      body: '@Kim, can you ask @Sara? @Lee',
+    });
+    expect(await mentionsOf(lee)).toEqual([]);
+  });
+
+  it('stay readable when the person takes another name', async () => {
+    const zoe = await signUp('Zoe');
+    await addMember(workspace, sara, zoe, 'member');
+    await say('Thanks @Zoe');
+    await send('POST', '/api/auth/update-user', zoe.cookie, { name: 'Zoe Miller' });
+    expect((await read()).messages[0]!.mentions).toEqual([{ userId: zoe.id, name: 'Zoe' }]);
+    expect(await mentionsOf(zoe)).toHaveLength(1);
+  });
+
+  it('are saved once, however often the message is sent', async () => {
+    const before = (await mentionsOf(kim)).length;
+    const id = await say('@Kim hello');
+    await say('@Kim hello', id);
+    expect(await mentionsOf(kim)).toHaveLength(before + 1);
+  });
+
+  it('disappear with the message', async () => {
+    const before = await mentionsOf(kim);
+    const id = await say('@Kim never mind');
+    await send('DELETE', `/api/workspaces/${workspace.id}/messages/${id}`, lee.cookie);
+    expect(await mentionsOf(kim)).toEqual(before);
+  });
+
+  it('do not reach someone who is not in the workspace', async () => {
+    const tom = await signUp('Tom');
+    await say('Is @Tom coming?');
+    expect((await read()).messages[0]!.mentions).toEqual([]);
+    expect((await mentionsOf(tom)).message).toBe('Workspace not found.');
+  });
 });

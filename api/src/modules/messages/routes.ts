@@ -1,10 +1,15 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { messageQuerySchema, newMessageSchema, type MessagePage } from '@driftline/shared';
+import {
+  messageQuerySchema,
+  newMessageSchema,
+  type Mention,
+  type MessagePage,
+} from '@driftline/shared';
 import { requireUser } from '../../auth.js';
 import { workspaceIdFrom } from '../access.js';
 import { projectIdFrom } from '../projects/routes.js';
-import { deleteMessage, listMessages, sendMessage } from './service.js';
+import { deleteMessage, listMentions, listMessages, sendMessage } from './service.js';
 
 export async function messageRoutes(app: FastifyInstance) {
   app.get(
@@ -22,6 +27,11 @@ export async function messageRoutes(app: FastifyInstance) {
     const actor = { userId: user.id, requestId: request.id };
     await sendMessage(actor, workspaceIdFrom(request), projectIdFrom(request), message);
     return reply.status(204).send();
+  });
+
+  app.get('/api/workspaces/:id/mentions', async (request, reply): Promise<Mention[]> => {
+    const user = await requireUser(request, reply);
+    return listMentions(user.id, workspaceIdFrom(request));
   });
 
   app.delete('/api/workspaces/:id/messages/:messageId', async (request, reply) => {
