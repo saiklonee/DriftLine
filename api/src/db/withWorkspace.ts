@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { attachDatabasePool } from '@vercel/functions';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -16,10 +17,13 @@ import { workspaceMembers, workspaces } from './schema.js';
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 // Without this, losing an unused connection would crash the whole server.
 pool.on('error', (error) => console.error('Lost an idle database connection:', error.message));
+// Vercel pauses a server that has no requests. This closes its unused connections
+// first, so it does not wake up with dead ones. On your own machine it does nothing.
+attachDatabasePool(pool);
 
 const db = drizzle(pool);
 
-/** Gives Better Auth its four login tables, and no others. */
+/** Gives Better Auth its five login tables, and no others. */
 export const authDatabase = drizzleAdapter(db, {
   provider: 'pg',
   schema: authSchema,

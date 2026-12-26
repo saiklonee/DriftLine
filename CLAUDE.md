@@ -9,8 +9,8 @@ Read before working:
 
 ## Current stage
 Stage 1, Foundation. Do not build anything from a later stage.
-Steps 1 to 3 are done. Step 4A works locally and is not live. The next one
-is step 4B in `docs/STAGE-1.md`.
+Steps 1 to 3 are done. Step 4A works locally and is not live. The code for step 4B
+is done. Its live setup is not: see "Set up the live database" in `README.md`.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run
@@ -19,6 +19,7 @@ Build the screens for a feature in the same step as the feature.
 - Live app: Vercel, configured in `vercel.json`. Live database: Neon, set up in step 4.
 - `npm run check` runs lint, type checks, tests and the build. It needs Postgres running.
 - `npm run db:migrate` updates the database. `npm run db:prove` checks the isolation rules.
+- `npm run db:live` does both on the live database, from the owner's own computer.
 - TypeScript stays on version 6 until typescript-eslint supports version 7.
 
 ## How to work

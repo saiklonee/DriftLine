@@ -10,10 +10,14 @@
     "start": "node dist/index.js",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:prove": "tsx src/db/prove-isolation.ts"
+    "db:prove": "tsx src/db/prove-isolation.ts",
+    "db:live": "tsx src/db/create-live-logins.ts && npm run db:migrate:live && npm run db:prove:live",
+    "db:migrate:live": "node --env-file=../.env.live ../node_modules/drizzle-kit/bin.cjs migrate",
+    "db:prove:live": "tsx --env-file=../.env.live src/db/prove-isolation.ts"
   },
   "dependencies": {
     "@driftline/shared": "^0.0.0",
+    "@vercel/functions": "^4.0.8",
     "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.10",

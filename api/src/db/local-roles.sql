@@ -1,7 +1,7 @@
 -- Creates the two database logins Driftline uses.
 -- Run once by the Postgres admin, before the first migration.
 -- For your own machine and the GitHub checks only: these passwords are public.
--- The live database gets its own logins and real passwords in build step 4.
+-- The live database gets its own logins from create-live-logins.ts.
 
 -- NOSUPERUSER and NOBYPASSRLS are the defaults. They are written out because
 -- everything depends on them: a superuser ignores every row-level security policy.

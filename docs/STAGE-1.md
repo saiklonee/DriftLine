@@ -11,7 +11,8 @@ BullMQ and pgvector are added in the stage that first uses them.
 ## Tables
 
 **Auth library tables** (made by Better Auth): user, session, account,
-verification. They have no `workspace_id`, because one user can be in many workspaces.
+verification, rate_limit (login tries). They have no `workspace_id`, because one user can
+be in many workspaces.
 
 **workspaces**: id, name, slug (unique), created_by, created_at, deleted_at.
 Deleting only sets `deleted_at`, so the audit history survives.
@@ -97,8 +98,9 @@ api/src/
   auth.ts                   Better Auth setup
   db/
     schema.ts               Drizzle tables for workspaces
-    auth-schema.ts          Better Auth's four tables
+    auth-schema.ts          Better Auth's five tables
     local-roles.sql         creates the owner and app logins, local and CI only
+    create-live-logins.ts   creates them on Neon, with random passwords (npm run db:live)
     prove-isolation.sql     quick check of the RLS rules (npm run db:prove)
     migrations/             includes the RLS policies
     withWorkspace.ts        the only ways to reach tenant data
@@ -141,6 +143,7 @@ Stop after each one and wait for approval.
    - 4A: on your own machine: sign up, log in, workspace list and create, settings (done)
    - 4B: Neon and the live site. 4A is not pushed before this, because the live API
      would crash without its database settings. Also limits password guesses
+     (the code is done, the live setup in the README is not)
 5. Invites, roles, audit log, with their screens: accept invite, members, audit log
 6. Polish (mobile, keyboard, light and dark) and the Playwright test
 

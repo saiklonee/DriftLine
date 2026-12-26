@@ -82,6 +82,9 @@ needs grants and row-level security policies, written by hand as in
 - Email addresses are not verified until Stage 7, so someone could sign up with an
   address that is not theirs. Sign-up also shows whether an email has an account.
 - You cannot invite anyone yet. That is build step 5.
+- Logging in is limited to five tries a minute from one internet address. Someone
+  with many addresses could still guess slowly, and people who share one address, as
+  in an office, share the limit.
 
 ## Deploy on Vercel
 
@@ -93,6 +96,38 @@ Import this repo as one project. Two settings matter:
 `vercel.json` does the rest. It builds `web` and `api` together and sends every
 `/api` request to `api`. Vercel installs each part on its own, so `shared` lists
 TypeScript as a normal dependency: it must compile itself during every install.
+
+## Set up the live database
+
+Do this once, on your own computer and before the first push to `main`: without
+these settings the live API cannot start. Passwords go only into two files that Git
+ignores and into Vercel. Never put them in the repo or in a chat.
+
+1. Create a free project at [neon.com](https://neon.com). Choose Postgres 16, which is
+   what the tests use, and the region AWS US East 1 (N. Virginia), next to the Vercel
+   server. Then press **Connect** and copy the connection string.
+2. Run this and paste the connection string when it asks:
+
+   ```
+   npm run db:live
+   ```
+
+   It creates the two logins with random passwords, creates the tables, and runs the
+   same isolation check as `db:prove` on the live database. It ends with
+   `All rules hold.` If it stops halfway, run it again.
+
+   Do not create the logins on Neon's website. Logins made there may skip row-level
+   security, and then workspaces could see each other.
+3. In Vercel, open the project, then **Settings**, then **Environment Variables**. Paste
+   the whole text of `.env.vercel`. Choose **Production** only.
+4. Delete `.env.vercel`. Keep `.env.live`: later migrations need it.
+
+After a change to the tables, run `npm run db:live` again before you push. It uses the
+logins saved in `.env.live` and only adds what is new.
+
+The app connects through Neon's pooled address, which lends a connection to one
+transaction at a time. That is safe here because `withWorkspace` sets the user and
+workspace for that one transaction only.
 
 ## Check the code
 
