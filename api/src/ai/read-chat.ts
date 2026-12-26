@@ -73,7 +73,7 @@ export async function readChat(actor: Actor, workspaceId: string, projectId: str
   try {
     answer = await askAboutDelays(work);
   } catch (error) {
-    if (error instanceof AiDownError) {
+    if (error instanceof AiDownError && !error.isAnswered) {
       await withWorkspace(actor.userId, workspaceId, (tx) => giveCallBack(tx, workspaceId));
     }
     throw error;

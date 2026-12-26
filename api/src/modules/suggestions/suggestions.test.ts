@@ -250,11 +250,12 @@ describe('from a message to a suggestion', () => {
 
 describe('when something goes wrong', () => {
   it.each([
-    ['cannot be reached', () => breakAi()],
-    ['answers that it has too much to do', () => breakAi(429)],
-    ['answers with nonsense', () => answerWithText('Sure! Here is')],
-    ['fills in the wrong form', () => answerWith({ found: [{ task: 'Auth' }] })],
-  ])('reads the message later if the AI %s', async (_name, breakIt) => {
+    ['cannot be reached', 0, () => breakAi()],
+    ['answers that it has too much to do', 0, () => breakAi(429)],
+    ['cannot fill in the form', 1, () => breakAi(400)],
+    ['answers with nonsense', 1, () => answerWithText('Sure! Here is')],
+    ['fills in the wrong form', 1, () => answerWith({ found: [{ task: 'Auth' }] })],
+  ])('reads the message later if the AI %s', async (_name, answers, breakIt) => {
     const setup = await setUp();
     breakIt();
     await setup.write('Auth will be 3 days late');
@@ -266,8 +267,9 @@ describe('when something goes wrong', () => {
     expect((await setup.openProject()).statusCode).toBe(204);
     const after = await setup.list();
     expect(after).toMatchObject({ pending: [{ source: '3 days late' }], isBehind: false });
-    // Those that were not answered do not count.
-    expect((await setup.sql('SELECT calls FROM ai_usage')).rows).toEqual([{ calls: 1 }]);
+    // Only an answer counts, also one that is no use.
+    const { rows } = await setup.sql('SELECT calls FROM ai_usage');
+    expect(rows).toEqual([{ calls: answers + 1 }]);
   });
 
   it('saves each suggestion once when several servers read the same message', async () => {

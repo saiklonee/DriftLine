@@ -285,7 +285,7 @@ export async function makePlan(
   try {
     plan = await readBrief(brief, people);
   } catch (error) {
-    if (error instanceof AiDownError) {
+    if (error instanceof AiDownError && !error.isAnswered) {
       await withWorkspace(actor.userId, workspaceId, (tx) => giveCallBack(tx, workspaceId));
     }
     throw error;

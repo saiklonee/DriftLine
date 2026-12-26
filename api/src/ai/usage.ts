@@ -24,7 +24,8 @@ export async function takeCall(tx: WorkspaceTx, workspaceId: string): Promise<bo
   return taken.length > 0;
 }
 
-/** The AI did not answer, so that question does not count. */
+/** The AI did not answer, so that question does not count. An answer that we cannot use does
+    count: else one strange message could use up the free plan, again and again. */
 export async function giveCallBack(tx: WorkspaceTx, workspaceId: string) {
   await tx
     .update(aiUsage)

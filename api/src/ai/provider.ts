@@ -16,6 +16,8 @@ export class AiDownError extends HttpError {
     message: string,
     /** What really happened. For our own log, never for the user. */
     readonly code: string,
+    /** It did answer, but nothing we can use. That costs as much as a good answer. */
+    readonly isAnswered = false,
   ) {
     super(503, message);
   }
@@ -80,6 +82,8 @@ export async function askAi<T>({ instructions, text, answer }: Question<T>): Pro
         ? 'The AI has too much to do right now. Try again in a few minutes.'
         : 'The AI cannot be reached right now. Try again later.',
       `status ${response.status}`,
+      // It tried, and could not fill in our form.
+      response.status === 400,
     );
   }
 
@@ -88,7 +92,11 @@ export async function askAi<T>({ instructions, text, answer }: Question<T>): Pro
     const reply = replySchema.parse(await response.json());
     return answer.parse(JSON.parse(reply.choices[0]!.message.content));
   } catch {
-    throw new AiDownError('The AI gave an answer that makes no sense. Try again.', 'wrong form');
+    throw new AiDownError(
+      'The AI gave an answer that makes no sense. Try again.',
+      'wrong form',
+      true,
+    );
   }
 }
 

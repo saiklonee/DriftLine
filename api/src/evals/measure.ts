@@ -48,7 +48,7 @@ async function askPatiently(chat: Chat): Promise<Answer> {
       return await askAboutDelays(chat);
     } catch (error) {
       if (!(error instanceof AiDownError)) throw error;
-      if (error.code === 'wrong form' || error.code === 'status 400') {
+      if (error.isAnswered) {
         // The app would show nothing, so it counts as nothing.
         console.log(`The next answer could not be used (${error.code}).`);
         return { found: [] };
