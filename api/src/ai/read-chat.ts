@@ -112,7 +112,11 @@ async function startReading(tx: WorkspaceTx, workspaceId: string, projectId: str
     tx,
     workspaceId,
     projectId,
-    and(lte(auditLog.seq, aiReadTo), isNull(messages.deletedAt)),
+    and(
+      lte(auditLog.seq, aiReadTo),
+      gt(auditLog.seq, await turnedOnAt(tx, workspaceId)),
+      isNull(messages.deletedAt),
+    ),
     desc(auditLog.seq),
     OLD_MESSAGES,
   );
@@ -125,6 +129,18 @@ async function startReading(tx: WorkspaceTx, workspaceId: string, projectId: str
     names: await namesOf(tx, workspaceId),
     ...(await openTasks(tx, workspaceId, projectId)),
   };
+}
+
+/** When the owner turned the AI on, as a number in the audit log. Nobody knew before that
+    an AI would read the chat, so older messages are never sent, not even to compare. */
+async function turnedOnAt(tx: WorkspaceTx, workspaceId: string) {
+  const [last] = await tx
+    .select({ seq: auditLog.seq })
+    .from(auditLog)
+    .where(and(eq(auditLog.workspaceId, workspaceId), eq(auditLog.action, 'workspace.ai_changed')))
+    .orderBy(desc(auditLog.seq))
+    .limit(1);
+  return last?.seq ?? 0;
 }
 
 type Work = NonNullable<Awaited<ReturnType<typeof startReading>>>;

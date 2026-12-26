@@ -168,6 +168,16 @@ describe('from a message to a suggestion', () => {
     await suggestDelay(setup);
     expect(questions()).toHaveLength(1);
     expect(questions()[0]).toMatch(/NEW MESSAGES\n\[1\] .*Auth will be 3 days late$/);
+    expect(questions()[0]).not.toContain('Written without AI');
+
+    // The same after a break. Only what was written while it was on is ever sent.
+    await setup.switchAi(false);
+    await setup.write('Written in the break');
+    await setup.switchAi(true);
+    await suggestDelay(setup, 5);
+    expect(questions()[1]).not.toContain('Written in the break');
+    await suggestDelay(setup, 6);
+    expect(questions()[2]).toContain('Auth will be 5 days late'); // The older one, to compare.
   });
 
   it('lets only the owner turn the AI on, and only when there is a key', async () => {
