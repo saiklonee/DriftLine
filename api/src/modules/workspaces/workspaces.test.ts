@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import type { Role, Workspace } from '@driftline/shared';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../../build-app.js';
@@ -14,8 +14,20 @@ const PASSWORD = 'correct horse battery';
 type Person = { id: string; email: string; cookie: string };
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
-function send(method: Method, url: string, cookie = '', body?: object, origin = ORIGIN) {
-  return app.inject({ method, url, headers: { cookie, origin }, payload: body });
+function send(
+  method: Method,
+  url: string,
+  cookie = '',
+  body?: object,
+  // A new address each time, so the login limit does not stop the other tests.
+  { origin = ORIGIN, address = randomAddress() } = {},
+) {
+  const headers = { cookie, origin, 'x-forwarded-for': address };
+  return app.inject({ method, url, headers, payload: body });
+}
+
+function randomAddress() {
+  return `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}`;
 }
 
 function cookieFrom(response: Awaited<ReturnType<typeof send>>) {
@@ -119,6 +131,41 @@ describe('login', () => {
   });
 });
 
+describe('the login limit', () => {
+  const logIn = (address: string, password: string) =>
+    send('POST', '/api/auth/sign-in/email', '', { email: sara.email, password }, { address });
+
+  it('stops the sixth try in a minute, even with the right password', async () => {
+    const address = randomAddress();
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      expect((await logIn(address, 'a wrong guess')).statusCode).toBe(401);
+    }
+    const blocked = await logIn(address, PASSWORD);
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json().message).toContain('Too many requests');
+    expect(blocked.cookies).toEqual([]);
+
+    // Someone at another address is not affected.
+    expect((await logIn(randomAddress(), PASSWORD)).statusCode).toBe(200);
+  });
+
+  it('lets only five of twenty tries at the same moment through', async () => {
+    const address = randomAddress();
+    const tries = await Promise.all(Array.from({ length: 20 }, () => logIn(address, 'guess')));
+    expect(tries.filter((response) => response.statusCode === 401)).toHaveLength(5);
+    expect(tries.filter((response) => response.statusCode === 429)).toHaveLength(15);
+  });
+
+  it('counts in the database, so every live server sees the same number', async () => {
+    const address = randomAddress();
+    await logIn(address, 'a wrong guess');
+    const { rows } = await appPool.query('SELECT key, count FROM rate_limit WHERE key LIKE $1', [
+      `${address}|%`,
+    ]);
+    expect(rows).toEqual([{ key: `${address}|/sign-in/email`, count: 1 }]);
+  });
+});
+
 describe('without a login', () => {
   it.each<[Method, string, object?]>([
     ['GET', '/api/me'],
@@ -134,7 +181,9 @@ describe('without a login', () => {
 
 describe('a request from another website', () => {
   it.each([['https://evil.example'], ['']])('is refused with origin "%s"', async (origin) => {
-    const response = await send('POST', '/api/workspaces', sara.cookie, { name: 'x' }, origin);
+    const response = await send('POST', '/api/workspaces', sara.cookie, { name: 'x' }, {
+      origin,
+    });
     expect(response.statusCode).toBe(403);
   });
 });

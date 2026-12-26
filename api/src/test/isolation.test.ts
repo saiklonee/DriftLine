@@ -101,11 +101,12 @@ describe('the setup itself', () => {
     ]);
   });
 
-  it('has only the four login tables without a workspace', () => {
+  it('has only the five login tables without a workspace', () => {
     // If this fails, you added a table. Give it a workspace_id and policies.
     const unprotected = tables.filter((table) => !protectedTables.some((p) => p.name === table.name));
     expect(unprotected.map((table) => table.name)).toEqual([
       'account',
+      'rate_limit',
       'session',
       'user',
       'verification',
@@ -295,11 +296,11 @@ describe('withWorkspace', () => {
   });
 
   it('leaves no user or workspace behind on the pooled connection', async () => {
-    // Watch the pool to get hold of the connection that withWorkspace borrows.
-    const connect = vi.spyOn(pg.Pool.prototype, 'connect');
+    // Watch the queries to get hold of the connection that withWorkspace borrows.
+    const query = vi.spyOn(pg.Client.prototype, 'query');
     await withWorkspace('sara', A, async () => {});
-    const client = (await connect.mock.results[0]?.value) as unknown as pg.PoolClient;
-    connect.mockRestore();
+    const client = query.mock.contexts[0] as pg.Client;
+    query.mockRestore();
 
     const { rows } = await client.query(
       'SELECT current_user_id() AS "user", current_workspace_id() AS workspace',

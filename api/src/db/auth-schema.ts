@@ -1,7 +1,7 @@
-import { boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
+import { bigint, boolean, index, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core';
 
-// The four login tables, exactly as Better Auth 1.7 generates them
-// (`npx auth generate`). Better Auth itself is added in build step 4.
+// The five login tables, exactly as Better Auth 1.7 generates them
+// (`npx auth generate`).
 // They have no workspace_id, because one user can be in many workspaces.
 
 export const user = pgTable('user', {
@@ -76,3 +76,12 @@ export const verification = pgTable(
   },
   (table) => [index('verification_identifier_idx').on(table.identifier)],
 );
+
+/** Counts recent login requests per internet address, to slow down guessing. */
+export const rateLimit = pgTable('rate_limit', {
+  id: text('id').primaryKey(),
+  key: text('key').notNull().unique(),
+  count: integer('count').notNull(),
+  // Milliseconds since 1970, too large for an integer.
+  lastRequest: bigint('last_request', { mode: 'number' }).notNull(),
+});

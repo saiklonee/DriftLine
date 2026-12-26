@@ -7,6 +7,7 @@ export default defineConfig({
   server: {
     // In development the browser talks only to Vite, and Vite passes /api
     // to Fastify. On Vercel, the rewrites in vercel.json do the same job.
-    proxy: { '/api': 'http://localhost:3000' },
+    // xfwd passes on the visitor's address, which the login limit counts by.
+    proxy: { '/api': { target: 'http://localhost:3000', xfwd: true } },
   },
 });

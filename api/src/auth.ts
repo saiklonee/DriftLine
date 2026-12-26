@@ -10,6 +10,18 @@ import { HttpError } from './errors.js';
 const auth = betterAuth({
   database: authDatabase,
   emailAndPassword: { enabled: true },
+  // Slows down password guessing: five tries a minute from one internet address.
+  // Live, there can be several copies of this server, so they count together in
+  // the database. By default the limit is only on in production. Turning it on
+  // everywhere means the tests check the same rules that run live.
+  rateLimit: {
+    enabled: true,
+    storage: 'database',
+    customRules: {
+      '/sign-in/email': { window: 60, max: 5 },
+      '/sign-up/email': { window: 60, max: 5 },
+    },
+  },
 });
 
 /** Hands every /api/auth/* request (sign up, log in, log out) to Better Auth. */
