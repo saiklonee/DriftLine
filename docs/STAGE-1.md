@@ -121,7 +121,7 @@ web/src/
   index.css                 colours, fonts and surfaces: the design system
   pages/  components/       components/ui has the basic parts: button, dialog, field
   lib/
-e2e/                        Playwright
+e2e/invite.spec.ts          the main path in a real browser, as two people (Playwright)
 ```
 
 `worker/` is created in Stage 3, when the first job exists.
@@ -150,7 +150,7 @@ Stop after each one and wait for approval.
    - 4A: on your own machine: sign up, log in, workspace list and create, settings (done)
    - 4B: Neon and the live site, and a limit on password guesses (done)
 5. Invites, roles, audit log, with their screens: accept invite, members, audit log (done)
-6. Polish (mobile, keyboard, light and dark) and the Playwright test
+6. Polish (mobile, keyboard, light and dark) and the Playwright test (done)
 
 Screens were first planned for step 6 only. They now come with each step, so every
 feature can be tried by hand as soon as it is built.
@@ -162,7 +162,7 @@ feature can be tried by hand as soon as it is built.
 - [x] every write has an audit row, and a failed audit undoes the write
 - [x] the app role cannot update or delete audit rows
 - [x] the last owner cannot be removed, even with two requests at once
-- [ ] Playwright: sign up, create, invite, join as a second user
+- [x] Playwright: sign up, create, invite, join as a second user
 - [ ] used by hand in a real browser: light, dark, mobile, keyboard
 
 ## Interview questions after this stage

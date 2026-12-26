@@ -3,10 +3,10 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stage 1 (Foundation), build step 5 of 6 is done. On
+**Status:** Stage 1 (Foundation), all 6 build steps are done. On
 [the live site](https://web-hcj2.vercel.app) you can sign up, create a workspace,
 invite people with a link, change their roles, add a photo and a logo, and read the audit log of every change.
-Polish and one full browser test are next.
+A browser test plays through that main path on every push.
 The plan is in [docs/STAGE-1.md](docs/STAGE-1.md).
 
 ## Folders
@@ -156,5 +156,17 @@ This runs lint, type checks, tests and the build. The tests need Postgres runnin
 as set up above. They build their own database, `driftline_test`, from scratch on
 each run, so your development data is never touched.
 
-On every push to `main` and every pull request, GitHub runs it too, then runs the
-migrations and `npm run db:prove` on an empty Postgres.
+One more test uses the whole app in a real browser: someone signs up, creates a
+workspace and invites a second person, who signs up on a phone-sized screen and joins.
+
+```
+npx playwright install chromium
+npm run test:e2e
+```
+
+The first line downloads the browser and is needed once. The test starts the app by
+itself, or uses the one you already have running. It adds two made-up accounts to your
+development database each time.
+
+On every push to `main` and every pull request, GitHub runs `npm run check`, the
+migrations, `npm run db:prove` and the browser test on an empty Postgres.

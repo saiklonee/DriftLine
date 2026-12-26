@@ -9,7 +9,7 @@ Read before working:
 
 ## Current stage
 Stage 1, Foundation. Do not build anything from a later stage.
-Steps 1 to 5 are done. The next one is step 6 in `docs/STAGE-1.md`.
+All 6 steps are done. Stage 2 starts only after my OK, with its own plan in `docs/`.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run
@@ -17,6 +17,8 @@ Build the screens for a feature in the same step as the feature.
   In a cloud session, use the Postgres that is already installed there.
 - Live app: Vercel, configured in `vercel.json`. Live database: Neon.
 - `npm run check` runs lint, type checks, tests and the build. It needs Postgres running.
+- `npm run test:e2e` runs the browser test. Playwright stays on the exact version whose
+  browser is installed in the cloud sessions.
 - `npm run db:migrate` updates the database. `npm run db:prove` checks the isolation rules.
 - The GitHub workflow "Update live database" does both on the live database.
 - TypeScript stays on version 6 until typescript-eslint supports version 7.
