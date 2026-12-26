@@ -37,10 +37,11 @@ export function PersonMenu({
     const id = member?.userId ?? null;
     return id === personId || isAllowed(id);
   });
+  const name = person?.name ?? 'Nobody yet';
   const face = (
     <>
       <Face member={person} />
-      <span className="truncate">{person?.name ?? 'Nobody yet'}</span>
+      <span className="truncate">{name}</span>
     </>
   );
 
@@ -56,7 +57,7 @@ export function PersonMenu({
   return (
     <DropdownMenu.Root open={isOpen} onOpenChange={(open) => setIsOpen(open && !isSaving)}>
       <DropdownMenu.Trigger
-        aria-label={`${label} ${person?.name ?? 'nobody'}. ${isSaving ? 'Saving' : 'Change'}`}
+        aria-label={`${label} ${name}. ${isSaving ? 'Saving' : 'Change'}`}
         aria-busy={isSaving || undefined}
         aria-disabled={isSaving || undefined}
         className={buttonStyle({ look: 'quiet', className: 'max-w-full min-w-0 shrink pl-2' })}
