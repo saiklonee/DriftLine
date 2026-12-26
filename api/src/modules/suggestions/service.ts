@@ -6,6 +6,7 @@ import {
   type Approval,
   type Brief,
   type Meeting,
+  type MergedPullRequest,
   type Plan,
   type Suggestion,
   type SuggestionList,
@@ -28,7 +29,7 @@ import { HttpError } from '../../errors.js';
 import { lockWorkspace, type Actor } from '../access.js';
 import { findProject } from '../projects/service.js';
 import { applyLink } from '../tasks/dependencies.js';
-import { applyChange, findTask } from '../tasks/service.js';
+import { applyChange, applyMove, findTask } from '../tasks/service.js';
 import { createDecisions } from '../documents/decisions.js';
 import { askForPerson } from './ask.js';
 import { aboutSuggestion, savePlan } from './create.js';
@@ -125,6 +126,7 @@ async function findSuggestions(
       plan: kind === 'plan' ? proposalSchemas.plan.parse(values) : null,
       meeting:
         kind === 'meeting' && !isSourceGone ? proposalSchemas.meeting.parse(values) : null,
+      pullRequest: kind === 'done' ? proposalSchemas.done.parse(values) : null,
     };
   });
 }
@@ -195,6 +197,10 @@ export async function approveSuggestion(
         }
         approved = { expectedOn };
         changes = [await applyChange(tx, access, actor, workspaceId, task.id, { expectedOn })];
+      } else if (approval.kind === 'done') {
+        approved = proposalSchemas.done.parse(suggestion.proposal);
+        const move = { status: 'done', afterId: null } as const;
+        changes = [await applyMove(tx, actor, workspaceId, task.id, move)];
       } else {
         const { waitsFor } = proposalSchemas.blocker.parse(suggestion.proposal);
         approved = { waitsFor };
@@ -274,7 +280,7 @@ async function findPending(tx: WorkspaceTx, workspaceId: string, suggestionId: s
   return suggestion;
 }
 
-type Approved = Plan | Meeting | { expectedOn: string } | { waitsFor: string };
+type Approved = Plan | Meeting | MergedPullRequest | { expectedOn: string } | { waitsFor: string };
 
 async function decide(
   tx: WorkspaceTx,

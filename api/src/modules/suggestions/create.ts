@@ -1,5 +1,5 @@
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
-import type { Meeting, Plan, SuggestionStatus } from '@driftline/shared';
+import type { Meeting, MergedPullRequest, Plan, SuggestionStatus } from '@driftline/shared';
 import type { NewAuditEntry } from '../../audit.js';
 import type { Found } from '../../ai/find-delays.js';
 import { suggestions } from '../../db/schema.js';
@@ -118,6 +118,25 @@ export function saveMeeting(
     decisionCount: meeting.decisions.length,
     taskCount: meeting.tasks.length,
   });
+}
+
+/** GitHub says that the work is merged. Newer news about the same task replaces older. */
+export function saveDone(
+  tx: WorkspaceTx,
+  actor: Actor,
+  place: Place,
+  taskId: string,
+  { title, repository, number, url }: MergedPullRequest & { title: string },
+): Promise<Saved> {
+  const isSameThing = and(eq(suggestions.taskId, taskId), eq(suggestions.kind, 'done'));
+  const suggestion = {
+    ...place,
+    kind: 'done' as const,
+    taskId,
+    source: title,
+    proposal: { repository, number, url },
+  };
+  return saveInstead(tx, actor, isSameThing, suggestion, { taskId, repository, number });
 }
 
 type Saved = { id: string; entries: NewAuditEntry[] };

@@ -232,47 +232,59 @@ export async function moveTask(
   actor: Actor,
   workspaceId: string,
   taskId: string,
-  { status, afterId }: TaskMove,
+  move: TaskMove,
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx) => {
     await lockWorkspace(tx, workspaceId);
-    const task = await findTask(tx, workspaceId, taskId);
-    const others = await tx
-      .select({ id: tasks.id, position: tasks.position })
-      .from(tasks)
-      .where(and(inColumn(workspaceId, task.projectId, status), ne(tasks.id, taskId)))
-      .orderBy(asc(tasks.position), asc(tasks.id));
-
-    const place = afterId === null ? 0 : others.findIndex((other) => other.id === afterId) + 1;
-    if (afterId !== null && place === 0) {
-      throw new HttpError(409, 'Someone just changed this column. Try again.');
-    }
-    const above = others[place - 1]?.position;
-    const below = others[place]?.position;
-    const isThere =
-      task.status === status &&
-      (above === undefined || task.position > above) &&
-      (below === undefined || task.position < below);
-    if (isThere) return;
-
-    let position = positionBetween(above, below);
-    if (position === null) {
-      const order = others.map((other) => other.id);
-      order.splice(place, 0, taskId);
-      await numberAgain(tx, workspaceId, order);
-      position = place + 1;
-    }
-    await tx
-      .update(tasks)
-      .set({ status, position, updatedAt: new Date() })
-      .where(isTask(workspaceId, taskId));
-    await writeAudit(tx, {
-      ...aboutTask(actor, workspaceId, task),
-      action: 'task.moved',
-      before: { status: task.status, position: task.position },
-      after: { status, position },
-    });
+    const entry = await applyMove(tx, actor, workspaceId, taskId, move);
+    if (entry) await writeAudit(tx, entry);
   });
+}
+
+/** The work of moveTask, for approving a suggestion too. It works like applyChange. */
+export async function applyMove(
+  tx: WorkspaceTx,
+  actor: Actor,
+  workspaceId: string,
+  taskId: string,
+  { status, afterId }: TaskMove,
+): Promise<NewAuditEntry | null> {
+  const task = await findTask(tx, workspaceId, taskId);
+  const others = await tx
+    .select({ id: tasks.id, position: tasks.position })
+    .from(tasks)
+    .where(and(inColumn(workspaceId, task.projectId, status), ne(tasks.id, taskId)))
+    .orderBy(asc(tasks.position), asc(tasks.id));
+
+  const place = afterId === null ? 0 : others.findIndex((other) => other.id === afterId) + 1;
+  if (afterId !== null && place === 0) {
+    throw new HttpError(409, 'Someone just changed this column. Try again.');
+  }
+  const above = others[place - 1]?.position;
+  const below = others[place]?.position;
+  const isThere =
+    task.status === status &&
+    (above === undefined || task.position > above) &&
+    (below === undefined || task.position < below);
+  if (isThere) return null;
+
+  let position = positionBetween(above, below);
+  if (position === null) {
+    const order = others.map((other) => other.id);
+    order.splice(place, 0, taskId);
+    await numberAgain(tx, workspaceId, order);
+    position = place + 1;
+  }
+  await tx
+    .update(tasks)
+    .set({ status, position, updatedAt: new Date() })
+    .where(isTask(workspaceId, taskId));
+  return {
+    ...aboutTask(actor, workspaceId, task),
+    action: 'task.moved',
+    before: { status: task.status, position: task.position },
+    after: { status, position },
+  };
 }
 
 /** Hides the task, but keeps its row and its history. Nothing waits for it any more. */

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { daySchema, meetingSchema, planSchema } from '@driftline/shared';
+import { daySchema, meetingSchema, mergedPullRequestSchema, planSchema } from '@driftline/shared';
 
 /** What is saved in `suggestions.proposal` and `suggestions.approved`, for each kind. */
 export const proposalSchemas = {
@@ -7,4 +7,5 @@ export const proposalSchemas = {
   blocker: z.object({ waitsFor: z.uuid() }),
   plan: planSchema,
   meeting: meetingSchema,
+  done: mergedPullRequestSchema,
 };
