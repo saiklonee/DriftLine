@@ -1,9 +1,9 @@
 # Stage 1: Foundation
 
 ## Scope
-**In:** sign-up and login, create a workspace, invite by link, three roles,
-tenant isolation, audit log, profile photos, workspace logos, light and dark theme,
-and loading, empty and error states on each screen.
+**In:** sign-up and login, create a workspace, invite by link, three roles and
+roles that owners make themselves, tenant isolation, audit log, profile photos, workspace
+logos, light and dark theme, and loading, empty and error states on each screen.
 
 **Not in:** projects, tasks, chat, WebSockets, jobs, AI, sending email. Redis,
 BullMQ and pgvector are added in the stage that first uses them.
@@ -20,10 +20,15 @@ picture saved as text. A person's photo is saved the same way, in the library's
 `user.image`.
 
 **workspace_members**: workspace_id, user_id, role (owner | admin | member),
-job_title, created_at. The job title is only text, such as "Web designer". What someone may
-do comes from the role alone. Primary key: workspace_id + user_id. Index on user_id.
+custom_role_id, job_title, created_at. The job title is only text, such as "Web designer".
+What someone may do comes from the role alone. Primary key: workspace_id + user_id. Index on user_id.
 
-**invites**: id, workspace_id, email, role (admin | member), token_hash (unique),
+**custom_roles**: id, workspace_id, name, powers, created_at. A role that an owner made, such
+as "Team lead". Someone who has it is a member with extra powers: role is `member`, and
+`custom_role_id` points here. The link includes the workspace_id, so the database refuses a
+role of another workspace. A name is used once per workspace.
+
+**invites**: id, workspace_id, email, role (admin | member), custom_role_id, token_hash (unique),
 invited_by, expires_at (7 days), accepted_at, revoked_at. Only the hash of the
 token is stored.
 
@@ -77,6 +82,9 @@ Details to get right:
 | PATCH /api/workspaces/:id/members/:userId | admin | change role |
 | PUT /api/workspaces/:id/members/:userId/job-title | admin, or yourself | set or remove a job title |
 | DELETE /api/workspaces/:id/members/:userId | admin, or yourself | remove or leave |
+| GET /api/workspaces/:id/roles | member | the roles that owners made |
+| POST /api/workspaces/:id/roles | owner | make a role |
+| PUT, DELETE /api/workspaces/:id/roles/:roleId | owner | change, delete |
 | GET, POST /api/workspaces/:id/invites | admin | list, create |
 | DELETE /api/workspaces/:id/invites/:id | admin | revoke |
 | POST /api/invites/preview | link holder | workspace name and role |
@@ -90,6 +98,13 @@ Role rules:
 - Only an owner can make or remove an owner.
 - The last owner cannot leave or be demoted.
 - Admins cannot change owners.
+- A custom role can have these powers: assign tasks, manage projects, invite people, delete
+  what others wrote, see the audit log. Where a table in these documents says "admin", someone
+  with the matching power may do it too.
+- Changing people's roles and removing people stays with owners and admins. Making roles and
+  deleting the workspace stays with owners.
+- Nobody can give a role that may do more than their own.
+- Deleting a custom role makes its people normal members, each with an audit entry.
 
 ## Folders
 
@@ -98,7 +113,7 @@ docker-compose.yml          Postgres only for now
 .env.example
 shared/src/
   schemas/                  Zod schemas
-  permissions.ts            can(role, action): one table of rules
+  permissions.ts            can(access, action): one table of rules
 api/src/
   build-app.ts              builds the Fastify app, so tests can use it
   index.ts                  starts the server

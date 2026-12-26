@@ -81,6 +81,8 @@ are always in the same project.
 | Comment, and edit or delete your own comment | yes | yes | yes |
 | Delete someone else's comment | yes | yes | no |
 
+A role that an owner made can give a member more of these, see `docs/STAGE-1.md`.
+
 Every member sees every project, which keeps the rules easy to understand. The brief also
 says members approve AI suggestions "in projects they belong to". A table of project
 members is added in Stage 5, when approvals first need it.
