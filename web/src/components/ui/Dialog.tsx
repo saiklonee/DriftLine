@@ -21,7 +21,7 @@ export function Dialog({ open, onOpenChange, title, description, hideTitle, clas
   return (
     <Radix.Root open={open} onOpenChange={onOpenChange}>
       <Radix.Portal>
-        <Radix.Overlay className="fixed inset-0 z-40 animate-fade bg-[light-dark(rgb(30_30_40/0.35),rgb(0_0_0/0.6))] backdrop-blur-[2px]" />
+        <Radix.Overlay className="fixed inset-0 z-40 animate-fade bg-[light-dark(rgb(30_30_40/0.2),rgb(0_0_0/0.4))] backdrop-blur-lg" />
         <Radix.Content
           {...returnFocus}
           {...(description ? {} : { 'aria-describedby': undefined })}
