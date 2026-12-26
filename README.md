@@ -128,10 +128,19 @@ ignores and into Vercel. Never put them in the repo or in a chat.
 3. In Vercel, open the project, then **Settings**, then **Environment Variables**. Paste
    the whole text of `.env.vercel`. Choose **Production** only.
    Preview builds of other branches therefore show the screens, but login fails there.
-4. Delete `.env.vercel`. Keep `.env.live`: later migrations need it.
+4. In GitHub, open the repo's **Settings**, then **Secrets and variables**, then
+   **Actions**. Press **New repository secret**, name it `LIVE_DATABASE`, and paste the
+   whole text of `.env.live`.
+5. Delete `.env.vercel`. Keep `.env.live` somewhere private.
 
-After a change to the tables, run `npm run db:live` again before you push. It uses the
-logins saved in `.env.live` and only adds what is new.
+After a change to the tables, update the live database before the change reaches `main`.
+In GitHub, open **Actions**, then **Update live database**, press **Run workflow** and
+choose the branch with the change. It runs `npm run db:live` with the saved logins and
+only adds what is new. Nothing has to be downloaded.
+
+The owner login is saved in GitHub and not in Vercel, so the live app itself never has
+the right to change tables. People who can push to this repo can use the secret. Pull
+requests from forks cannot.
 
 The app connects through Neon's pooled address, which lends a connection to one
 transaction at a time. That is safe here because `withWorkspace` sets the user and

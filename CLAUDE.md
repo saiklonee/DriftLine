@@ -18,7 +18,7 @@ Build the screens for a feature in the same step as the feature.
 - Live app: Vercel, configured in `vercel.json`. Live database: Neon.
 - `npm run check` runs lint, type checks, tests and the build. It needs Postgres running.
 - `npm run db:migrate` updates the database. `npm run db:prove` checks the isolation rules.
-- `npm run db:live` does both on the live database, from the owner's own computer.
+- The GitHub workflow "Update live database" does both on the live database.
 - TypeScript stays on version 6 until typescript-eslint supports version 7.
 
 ## How to work
@@ -42,6 +42,7 @@ Build the screens for a feature in the same step as the feature.
 - This repo is public. Never commit `.env`, keys or passwords.
 - Keep `.env.example` up to date, with placeholder values only.
 - Work directly on `main`, without other branches.
-- A push to `main` changes the live app. If it adds a migration, I must run
-  `npm run db:live` on my computer first, or the live API will miss the change.
+- A push to `main` changes the live app. If it adds a migration, save it to
+  a branch and run the workflow "Update live database" on that branch first, or the live
+  API will miss the change. Never ask me to download the code for this.
 - Use small commits with clear messages. Ask before you push.
