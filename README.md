@@ -3,14 +3,15 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stages 1 (Foundation), 2 (Work) and 3 (Live) are done. On
+**Status:** Stages 1 (Foundation), 2 (Work), 3 (Live) and 4 (Risk) are done. On
 [the live site](https://web-hcj2.vercel.app) you can create a workspace, invite people and
 give them roles, plan projects with tasks on a list or a board, say which task waits for
-which, comment, and chat. You see what others do at once, and who is there. An audit log
-keeps every change. Finding the delays comes next, in Stage 4.
+which, comment, and chat. You see what others do at once, and who is there. When a task will
+be finished later than planned, you see what else will be late, by how much, and why. An
+audit log keeps every change. Finding the delays in the chat comes next, in Stage 5.
 Browser tests play through the main paths on every push.
-The plans are in [docs/STAGE-1.md](docs/STAGE-1.md), [docs/STAGE-2.md](docs/STAGE-2.md) and
-[docs/STAGE-3.md](docs/STAGE-3.md).
+The plans are in [docs/STAGE-1.md](docs/STAGE-1.md), [docs/STAGE-2.md](docs/STAGE-2.md),
+[docs/STAGE-3.md](docs/STAGE-3.md) and [docs/STAGE-4.md](docs/STAGE-4.md).
 
 ## Folders
 
@@ -18,7 +19,7 @@ The plans are in [docs/STAGE-1.md](docs/STAGE-1.md), [docs/STAGE-2.md](docs/STAG
 |---|---|
 | `web` | React app: what people see |
 | `api` | Fastify server: checks requests, saves data and sends live updates |
-| `shared` | Zod schemas used by both, so they agree on the shape of data |
+| `shared` | Used by both: the shape of all data (Zod), and the risk engine |
 
 ## Run it on your computer
 

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createWorkspace, fillNameAndPassword, invite, signUp } from './people.js';
 
-// The main path through Stages 2 and 3. Two people have the same project open. What one
+// The main path through Stages 2 to 4. Two people have the same project open. What one
 // of them does has to appear on the screen of the other, without reloading.
 
 test('two people plan a project together', async ({ browser }) => {
@@ -59,6 +59,16 @@ test('two people plan a project together', async ({ browser }) => {
   await expect(column(mia, 'In progress').getByRole('link', { name: 'Write the text' })).toBeVisible();
   await expect(column(leo, 'In progress').getByRole('link', { name: 'Write the text' })).toBeVisible();
 
+  // Mia expects the text a week after its due date. Leo sees the delay, and what it is for
+  // the whole project. A week is five working days, whatever day it is today.
+  await column(mia, 'In progress').getByRole('link', { name: 'Write the text' }).click();
+  await panel.getByLabel('Due date', { exact: true }).fill(dayFromNow(10));
+  await panel.getByLabel(/^Expected finish/).fill(dayFromNow(17));
+  await panel.getByRole('button', { name: 'Close' }).click();
+  await expect(column(leo, 'In progress').getByText('+5d')).toBeVisible();
+  await leo.getByRole('link', { name: 'Health' }).click();
+  await expect(leo.getByText('5 days late').first()).toBeVisible();
+
   // Leo loses the network. Mia goes on working, and Leo writes something too.
   await leo.getByRole('link', { name: 'Chat' }).click();
   await expect(leo.getByRole('heading', { name: 'No messages yet' })).toBeVisible();
@@ -82,10 +92,26 @@ test('two people plan a project together', async ({ browser }) => {
   }
   await expect(leo.getByText('Sending…')).toHaveCount(0);
 
+  // Mia mentions Leo, who is looking at another page. The bell tells Leo, and leads to it.
+  await leo.getByRole('link', { name: 'Health' }).click();
+  await miaWrites.pressSequentially('Can you print it, @le');
+  await expect(mia.getByRole('option', { name: 'Leo Lens' })).toBeVisible();
+  await miaWrites.press('Enter'); // picks the name
+  await expect(miaWrites).toHaveValue('Can you print it, @Leo Lens ');
+  await miaWrites.press('Enter'); // sends it
+  await leo.getByRole('button', { name: 'Notifications, 1 new' }).click();
+  await leo.getByRole('link', { name: /Mia Maker mentioned you in Launch/ }).click();
+  await expect(leo.getByText('@Leo Lens', { exact: true })).toBeVisible();
+  await expect(leo.getByRole('button', { name: 'Notifications', exact: true })).toBeVisible();
+
   // Closing the page is enough to leave.
   await leoContext.close();
   await expect(mia.getByText('2 members, 1 here now')).toBeAttached({ timeout: 15_000 });
 });
+
+function dayFromNow(days: number) {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
 
 function column(page: Page, name: string) {
   return page.getByRole('region', { name });

@@ -5,11 +5,11 @@ will slip, by how much, and why.
 
 Read before working:
 - `docs/BRIEF.md`: the full brief for all 8 stages (the app is now called Driftline)
-- `docs/STAGE-1.md`, `docs/STAGE-2.md`, `docs/STAGE-3.md`: the finished stages, with the
-  rules they set. `docs/STAGE-1.md` has the isolation rules
+- `docs/STAGE-1.md` to `docs/STAGE-4.md`: the finished stages, with the rules they set.
+  `docs/STAGE-1.md` has the isolation rules
 
 ## Current stage
-Stages 1 to 3 are done. Stage 4, Risk, starts with a plan in `docs/STAGE-4.md`, and only
+Stages 1 to 4 are done. Stage 5, AI, starts with a plan in `docs/STAGE-5.md`, and only
 after my OK. Do not build anything from a later stage.
 Build the screens for a feature in the same step as the feature.
 

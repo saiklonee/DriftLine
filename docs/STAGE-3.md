@@ -12,7 +12,7 @@ connection drops, you miss nothing: after it is back, your screen catches up.
 reconnecting.
 
 **Not in:** "Tom is typing", live cursors, editing the same text together, private
-messages, files, @mentions, notifications outside the app (Stage 4), reading the chat to
+messages, files, notifications and @mentions (both came with Stage 4), reading the chat to
 find delays (Stage 5).
 
 ## How a change reaches the other screens
@@ -126,8 +126,8 @@ web/src/components/LiveProvider.tsx   connects the two, while a workspace is ope
 - **Logging out on another device** ends an open connection only when it is renewed, after
   at most 4.5 minutes. Until then it can hear that something changed, but not what: loading
   it is refused at once.
-- Vercel runs WebSockets, but they were first tried there after this stage was built. If
-  one cannot be opened, the app still works, and shows changes when a page loads its data.
+- If a live connection cannot be opened, the app still works, and shows changes when a page
+  loads its data.
 
 ## Done when
 - [x] lint, type checks, tests and build pass
@@ -138,7 +138,8 @@ web/src/components/LiveProvider.tsx   connects the two, while a workspace is ope
 - [x] the same after more than 200 changes, and after a restart of the server
 - [x] a chat message sent twice is saved once
 - [x] Playwright: two people, one board, a chat, and a lost network
-- [ ] tried on the live site
+- [x] tried on the live site: a move shows on the other screen after 0.4 seconds, and after
+  the renewal at 4.5 minutes nothing was missed
 
 ## Interview questions after this stage
 1. A WebSocket drops for ten seconds. How do you know that nothing was missed?
