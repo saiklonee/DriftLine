@@ -1,20 +1,21 @@
 import { z } from 'zod';
+import { pullRequestSchema } from './github.js';
 import { daySchema } from './project.js';
 import { taskSchema, titleSchema } from './task.js';
 
-// What the AI proposes. A suggestion changes nothing by itself: a person approves it, and
+// What the AI or GitHub proposes. A suggestion changes nothing by itself: a person approves it, and
 // may correct it first.
 
 /** delay: a new expected finish. blocker: one task waits for another. plan: new tasks.
-    meeting: the decisions and tasks of a transcript. */
-export const suggestionKindSchema = z.enum(['delay', 'blocker', 'plan', 'meeting']);
+    meeting: the decisions and tasks of a transcript. done: its pull request was merged. */
+export const suggestionKindSchema = z.enum(['delay', 'blocker', 'plan', 'meeting', 'done']);
 export type SuggestionKind = z.infer<typeof suggestionKindSchema>;
 
 export const suggestionStatusSchema = z.enum([
   'pending',
   'approved',
   'refused',
-  /** The AI has a newer suggestion about the same thing. */
+  /** There is a newer suggestion about the same thing. */
   'replaced',
   /** The message or the task it was about is deleted. */
   'withdrawn',
@@ -86,6 +87,14 @@ const aboutTaskSchema = taskSchema.pick({
   expectedOn: true,
 });
 
+/** The pull request that was merged. Its title is the `source` of the suggestion. */
+export const mergedPullRequestSchema = pullRequestSchema.pick({
+  repository: true,
+  number: true,
+  url: true,
+});
+export type MergedPullRequest = z.infer<typeof mergedPullRequestSchema>;
+
 export const suggestionSchema = z.object({
   id: z.uuid(),
   projectId: z.uuid(),
@@ -96,7 +105,7 @@ export const suggestionSchema = z.object({
   messageId: z.uuid().nullable(),
   /** The transcript it comes from. */
   documentId: z.uuid().nullable(),
-  /** Who wrote the message or the brief. */
+  /** Who wrote the message or the brief, or connected GitHub. */
   authorName: z.string(),
   createdAt: z.coerce.date(),
   /** Null while it is pending, and when nobody decided it. */
@@ -112,6 +121,8 @@ export const suggestionSchema = z.object({
   plan: planSchema.nullable(),
   /** For a meeting. Once approved, what was approved. */
   meeting: meetingSchema.nullable(),
+  /** For "done". */
+  pullRequest: mergedPullRequestSchema.nullable(),
 });
 export type Suggestion = z.infer<typeof suggestionSchema>;
 
@@ -124,7 +135,7 @@ export const suggestionListSchema = z.object({
 });
 export type SuggestionList = z.infer<typeof suggestionListSchema>;
 
-/** What a person approves. It may differ from what the AI proposed. */
+/** What a person approves. It may differ from what was proposed. */
 export const approvalSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('delay'),
@@ -133,6 +144,7 @@ export const approvalSchema = z.discriminatedUnion('kind', [
     seen: z.object({ dueOn: daySchema.nullable(), expectedOn: daySchema.nullable() }),
   }),
   z.object({ kind: z.literal('blocker') }),
+  z.object({ kind: z.literal('done') }),
   z.object({ kind: z.literal('plan'), plan: planSchema }),
   z.object({ kind: z.literal('meeting'), meeting: meetingSchema }),
 ]);

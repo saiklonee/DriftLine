@@ -6,7 +6,14 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import type { Access } from '@driftline/shared';
 import * as authSchema from './auth-schema.js';
-import { customRoles, invites, workspaceMembers, workspaces } from './schema.js';
+import {
+  calendarFeeds,
+  customRoles,
+  githubConnections,
+  invites,
+  workspaceMembers,
+  workspaces,
+} from './schema.js';
 
 // The only way to reach workspace data. `pool` and `db` are not exported on
 // purpose: other files cannot query without going through one of these doors.
@@ -15,6 +22,8 @@ import { customRoles, invites, workspaceMembers, workspaces } from './schema.js'
 //   withNewWorkspace  create a workspace
 //   withInvite        read the one invite you hold the link to
 //   withInvitedWorkspace  join the workspace of that invite
+//   findConnection    where a call from GitHub belongs
+//   findCalendar      whose calendar a secret address shows
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 // Without this, losing an unused connection would crash the whole server.
@@ -152,19 +161,59 @@ export async function withInvitedWorkspace<T>(
   });
 }
 
-type Settings = { userId?: string; workspaceId?: string; inviteHash?: string };
+/**
+ * Where a call from GitHub belongs. Nobody is logged in, so what follows runs in
+ * `withWorkspace` with the rights of the person who made the connection.
+ */
+export async function findConnection(connectionId: string) {
+  return inTransaction({ connectionId }, async (tx) => {
+    const [connection] = await tx
+      .select()
+      .from(githubConnections)
+      .where(eq(githubConnections.id, connectionId));
+    return connection;
+  });
+}
+
+/** Whose calendar this is. What it shows is then read in `withWorkspace`, like all else. */
+export async function findCalendar(calendarHash: string) {
+  return inTransaction({ calendarHash }, async (tx) => {
+    const [calendar] = await tx
+      .select()
+      .from(calendarFeeds)
+      .where(eq(calendarFeeds.tokenHash, calendarHash));
+    return calendar;
+  });
+}
+
+type Settings = {
+  userId?: string;
+  workspaceId?: string;
+  inviteHash?: string;
+  connectionId?: string;
+  calendarHash?: string;
+};
 
 async function inTransaction<T>(
-  { userId = '', workspaceId = '', inviteHash = '' }: Settings,
+  settings: Settings,
   work: (tx: WorkspaceTx) => Promise<T>,
 ): Promise<T> {
+  const {
+    userId = '',
+    workspaceId = '',
+    inviteHash = '',
+    connectionId = '',
+    calendarHash = '',
+  } = settings;
   return db.transaction(async (tx) => {
     // `true` means "for this transaction only". Connections are shared between
     // requests, so a value that stayed behind could leak into the next one.
     await tx.execute(sql`
       SELECT set_config('app.user_id', ${userId}, true),
              set_config('app.workspace_id', ${workspaceId}, true),
-             set_config('app.invite_hash', ${inviteHash}, true)
+             set_config('app.invite_hash', ${inviteHash}, true),
+             set_config('app.connection_id', ${connectionId}, true),
+             set_config('app.calendar_hash', ${calendarHash}, true)
     `);
     return work(tx);
   });

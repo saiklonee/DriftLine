@@ -27,7 +27,8 @@ import { user } from './auth-schema.js';
 // workspaces apart are plain SQL, in migrations/0001_row_level_security.sql and
 // migrations/0006_work_row_level_security.sql, 0008_chat_row_level_security.sql,
 // 0011_mentions_row_level_security.sql, 0015_custom_roles_row_level_security.sql,
-// 0017_suggestions_row_level_security.sql and 0019_knowledge_row_level_security.sql.
+// 0017_suggestions_row_level_security.sql, 0019_knowledge_row_level_security.sql and
+// 0022_integrations_row_level_security.sql.
 
 export const workspaceRole = pgEnum('workspace_role', ['owner', 'admin', 'member']);
 // What an owner can switch on in a role of their own.
@@ -522,7 +523,13 @@ export const searchItems = pgTable(
   ],
 );
 
-export const suggestionKind = pgEnum('suggestion_kind', ['delay', 'blocker', 'plan', 'meeting']);
+export const suggestionKind = pgEnum('suggestion_kind', [
+  'delay',
+  'blocker',
+  'plan',
+  'meeting',
+  'done',
+]);
 export const suggestionStatus = pgEnum('suggestion_status', [
   'pending',
   'approved',
@@ -531,7 +538,7 @@ export const suggestionStatus = pgEnum('suggestion_status', [
   'withdrawn',
 ]);
 
-// What the AI proposed, and what became of it. The app login can add rows and write down
+// What the AI or GitHub proposed, and what became of it. The app login can add rows and write down
 // the decision. It cannot change what was proposed, or where it came from.
 export const suggestions = pgTable(
   'suggestions',
@@ -543,18 +550,18 @@ export const suggestions = pgTable(
     projectId: uuid('project_id').notNull(),
     kind: suggestionKind('kind').notNull(),
     status: suggestionStatus('status').notNull().default('pending'),
-    // What it is about, and the message it comes from. Both are empty for a plan.
+    // The task it is about, and the message it comes from, if there is one.
     taskId: uuid('task_id'),
     messageId: uuid('message_id'),
     // The transcript that a meeting comes from.
     documentId: uuid('document_id'),
     // The words it comes from: a part of the message, the whole brief, or the title of the
-    // transcript.
+    // transcript or pull request.
     source: text('source').notNull(),
     // See `Proposal` in modules/suggestions/proposal.ts. `approved` is what a person made of it.
     proposal: jsonb('proposal').notNull(),
     approved: jsonb('approved'),
-    // Who wrote the message or the brief.
+    // Who wrote the message or the brief, or connected GitHub.
     createdBy: text('created_by')
       .notNull()
       .references(() => user.id),
@@ -591,11 +598,13 @@ export const suggestions = pgTable(
       foreignColumns: [documents.workspaceId, documents.projectId, documents.id],
     }),
     index('suggestions_status_created_idx').on(table.workspaceId, table.status, table.createdAt),
+    // As text, because all new migrations run in one transaction, and Postgres does not
+    // let that transaction use an enum value that it has just added.
     check(
       'suggestions_has_its_source',
-      sql`(${table.kind} IN ('delay', 'blocker')) = (${table.taskId} IS NOT NULL)
-        AND (${table.kind} IN ('delay', 'blocker')) = (${table.messageId} IS NOT NULL)
-        AND (${table.kind} IN ('delay', 'blocker', 'plan')) = (${table.documentId} IS NULL)`,
+      sql`(${table.kind}::text IN ('plan', 'meeting')) = (${table.taskId} IS NULL)
+        AND (${table.kind}::text IN ('delay', 'blocker')) = (${table.messageId} IS NOT NULL)
+        AND (${table.kind}::text = 'meeting') = (${table.documentId} IS NOT NULL)`,
     ),
   ],
 );
@@ -611,4 +620,90 @@ export const aiUsage = pgTable(
     calls: integer('calls').notNull(),
   },
   (table) => [primaryKey({ name: 'ai_usage_pk', columns: [table.workspaceId, table.day] })],
+);
+
+// A project that hears from a GitHub repository. Its webhook secret is not saved: it is
+// calculated from the id (see modules/github/signature.ts).
+export const githubConnections = pgTable(
+  'github_connections',
+  {
+    // Part of the address that GitHub calls.
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    // Such as "acme/shop". Both are empty until GitHub calls for the first time.
+    repository: text('repository'),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+    // GitHub's calls have the rights of this person.
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('github_connections_project_key').on(table.workspaceId, table.projectId),
+    foreignKey({
+      name: 'github_connections_project_fk',
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projects.workspaceId, projects.id],
+    }),
+  ],
+);
+
+export const pullRequestState = pgEnum('pull_request_state', ['draft', 'open', 'merged', 'closed']);
+
+// One row for each task that a pull request mentions, such as "T-12".
+export const taskPullRequests = pgTable(
+  'task_pull_requests',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    taskId: uuid('task_id').notNull(),
+    repository: text('repository').notNull(),
+    number: integer('number').notNull(),
+    title: text('title').notNull(),
+    url: text('url').notNull(),
+    state: pullRequestState('state').notNull(),
+    author: text('author').notNull(),
+    // GitHub's own time. News can arrive in the wrong order, and older news is ignored.
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'task_pull_requests_pk',
+      columns: [table.workspaceId, table.taskId, table.repository, table.number],
+    }),
+    foreignKey({
+      name: 'task_pull_requests_task_fk',
+      columns: [table.workspaceId, table.projectId, table.taskId],
+      foreignColumns: [tasks.workspaceId, tasks.projectId, tasks.id],
+    }),
+  ],
+);
+
+// The secret address that a calendar app reads. One for each person in each workspace.
+export const calendarFeeds = pgTable(
+  'calendar_feeds',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    userId: text('user_id').notNull(),
+    // Only the hash, like the token of an invite.
+    tokenHash: text('token_hash').notNull().unique(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ name: 'calendar_feeds_pk', columns: [table.workspaceId, table.userId] }),
+    // Goes away together with the membership, so an old link never works again.
+    foreignKey({
+      name: 'calendar_feeds_member_fk',
+      columns: [table.workspaceId, table.userId],
+      foreignColumns: [workspaceMembers.workspaceId, workspaceMembers.userId],
+    }).onDelete('cascade'),
+  ],
 );

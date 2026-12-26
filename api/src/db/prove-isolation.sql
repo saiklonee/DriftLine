@@ -59,6 +59,12 @@ INSERT INTO documents (id, workspace_id, project_id, kind, title, body, created_
   VALUES ('bbbbbbbb-0000-4000-8000-000000000006', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'meeting', 'Document B', '', 'proof-lee', 'proof-lee');
 INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
   VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000006', 'Decision B', 'x', 'proof-lee');
+INSERT INTO github_connections (id, workspace_id, project_id, repository, created_by)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000007', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'proof/b', 'proof-lee');
+INSERT INTO task_pull_requests (workspace_id, project_id, task_id, repository, number, title, url, state, author, changed_at)
+  VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000002', 'proof/b', 1, 'Pull request B', 'https://proof.invalid', 'open', 'x', now());
+INSERT INTO calendar_feeds (workspace_id, user_id, token_hash)
+  VALUES (current_workspace_id(), 'proof-lee', 'proof-calendar-b');
 
 SELECT set_config('app.user_id', 'proof-sara', true),
        set_config('app.workspace_id', 'aaaaaaaa-0000-4000-8000-000000000000', true);
@@ -92,6 +98,12 @@ INSERT INTO documents (id, workspace_id, project_id, kind, title, body, created_
   VALUES ('aaaaaaaa-0000-4000-8000-000000000006', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'meeting', 'Document A', '', 'proof-sara', 'proof-sara');
 INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
   VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000006', 'Decision A', 'x', 'proof-sara');
+INSERT INTO github_connections (id, workspace_id, project_id, repository, created_by)
+  VALUES ('aaaaaaaa-0000-4000-8000-000000000007', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'proof/a', 'proof-sara');
+INSERT INTO task_pull_requests (workspace_id, project_id, task_id, repository, number, title, url, state, author, changed_at)
+  VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000002', 'proof/a', 1, 'Pull request A', 'https://proof.invalid', 'open', 'x', now());
+INSERT INTO calendar_feeds (workspace_id, user_id, token_hash)
+  VALUES (current_workspace_id(), 'proof-sara', 'proof-calendar-a');
 
 -- search_items has no INSERT here: its triggers have filled it.
 
@@ -119,7 +131,10 @@ BEGIN
   ASSERT (SELECT array_agg(text) FROM decisions) = ARRAY['Decision A'], 'decisions leaked';
   ASSERT (SELECT array_agg(text ORDER BY text) FROM search_items)
     = ARRAY['Comment A', 'Decision A', 'Document A', 'Message A', 'Task A1', 'Task A2'], 'search_items leaked';
-  RAISE NOTICE 'PASS  in workspace A, all 16 tables show A''s rows and hide B''s';
+  ASSERT (SELECT array_agg(repository) FROM github_connections) = ARRAY['proof/a'], 'github_connections leaked';
+  ASSERT (SELECT array_agg(title) FROM task_pull_requests) = ARRAY['Pull request A'], 'task_pull_requests leaked';
+  ASSERT (SELECT array_agg(token_hash) FROM calendar_feeds) = ARRAY['proof-calendar-a'], 'calendar_feeds leaked';
+  RAISE NOTICE 'PASS  in workspace A, all 19 tables show A''s rows and hide B''s';
 END $$;
 
 DO $$
@@ -168,6 +183,15 @@ BEGIN
   DELETE FROM search_items WHERE text LIKE '% B%';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'removed something of workspace B from the search';
+  DELETE FROM github_connections WHERE repository = 'proof/b';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'disconnected GitHub in workspace B';
+  UPDATE task_pull_requests SET state = 'merged' WHERE repository = 'proof/b';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'changed a pull request of workspace B';
+  DELETE FROM calendar_feeds WHERE user_id = 'proof-lee';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'removed a calendar link of workspace B';
   RAISE NOTICE 'PASS  updating or deleting B''s rows changes 0 rows';
 END $$;
 
@@ -364,6 +388,9 @@ BEGIN
   ASSERT (SELECT count(*) FROM documents) = 0, 'documents visible without a workspace';
   ASSERT (SELECT count(*) FROM decisions) = 0, 'decisions visible without a workspace';
   ASSERT (SELECT count(*) FROM search_items) = 0, 'search_items visible without a workspace';
+  ASSERT (SELECT count(*) FROM github_connections) = 0, 'github_connections visible without a workspace';
+  ASSERT (SELECT count(*) FROM task_pull_requests) = 0, 'task_pull_requests visible without a workspace';
+  ASSERT (SELECT count(*) FROM calendar_feeds) = 0, 'calendar_feeds visible without a workspace';
   RAISE NOTICE 'PASS  with no workspace chosen, Sara sees only her own list: A and B';
 END $$;
 
@@ -394,7 +421,10 @@ BEGIN
   ASSERT (SELECT count(*) FROM documents) = 0, 'documents visible to nobody';
   ASSERT (SELECT count(*) FROM decisions) = 0, 'decisions visible to nobody';
   ASSERT (SELECT count(*) FROM search_items) = 0, 'search_items visible to nobody';
-  RAISE NOTICE 'PASS  with no user and no workspace, all 16 tables are empty';
+  ASSERT (SELECT count(*) FROM github_connections) = 0, 'github_connections visible to nobody';
+  ASSERT (SELECT count(*) FROM task_pull_requests) = 0, 'task_pull_requests visible to nobody';
+  ASSERT (SELECT count(*) FROM calendar_feeds) = 0, 'calendar_feeds visible to nobody';
+  RAISE NOTICE 'PASS  with no user and no workspace, all 19 tables are empty';
 END $$;
 
 -- Holding an invite link -------------------------------------------------------
@@ -420,10 +450,34 @@ BEGIN
   ASSERT (SELECT count(*) FROM documents) = 0, 'a link shows documents';
   ASSERT (SELECT count(*) FROM decisions) = 0, 'a link shows decisions';
   ASSERT (SELECT count(*) FROM search_items) = 0, 'a link shows search_items';
+  ASSERT (SELECT count(*) FROM github_connections) = 0, 'a link shows a connection to GitHub';
+  ASSERT (SELECT count(*) FROM task_pull_requests) = 0, 'a link shows pull requests';
+  ASSERT (SELECT count(*) FROM calendar_feeds) = 0, 'a link shows calendar links';
   UPDATE invites SET role = 'admin';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'a link can change its invite';
   RAISE NOTICE 'PASS  an invite link to B shows that invite and B''s name, and changes nothing';
+END $$;
+
+-- Called by GitHub, or by a calendar app ---------------------------------------
+
+SELECT set_config('app.invite_hash', '', true),
+       set_config('app.connection_id', 'bbbbbbbb-0000-4000-8000-000000000007', true),
+       set_config('app.calendar_hash', 'proof-calendar-b', true);
+DO $$
+DECLARE
+  changed int;
+BEGIN
+  ASSERT (SELECT array_agg(repository) FROM github_connections) = ARRAY['proof/b'], 'shows the wrong connections';
+  ASSERT (SELECT array_agg(token_hash) FROM calendar_feeds) = ARRAY['proof-calendar-b'], 'shows the wrong calendars';
+  ASSERT (SELECT count(*) FROM workspaces) = 0, 'shows a workspace';
+  ASSERT (SELECT count(*) FROM projects) = 0, 'shows projects';
+  ASSERT (SELECT count(*) FROM tasks) = 0, 'shows tasks';
+  ASSERT (SELECT count(*) FROM task_pull_requests) = 0, 'shows pull requests';
+  DELETE FROM github_connections;
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'can remove its connection';
+  RAISE NOTICE 'PASS  a call from GitHub or a calendar finds its own row, and nothing else';
 END $$;
 
 ROLLBACK;

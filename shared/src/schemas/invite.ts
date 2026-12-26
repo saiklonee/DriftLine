@@ -27,6 +27,12 @@ export const inviteListSchema = z.array(inviteSchema);
 // The secret part of the link. The API sends it once and keeps only its hash.
 export const inviteTokenSchema = z.object({ token: z.string().min(1).max(100) });
 
+export const newInviteAnswerSchema = inviteTokenSchema.extend({
+  /** False when emails are off, or did not work. Then someone has to send the link. */
+  isEmailed: z.boolean(),
+});
+export type NewInviteAnswer = z.infer<typeof newInviteAnswerSchema>;
+
 /** What the person holding the link may see before they join. */
 export const invitePreviewSchema = z.object({
   workspaceId: z.uuid(),

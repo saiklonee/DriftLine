@@ -148,6 +148,20 @@
       "when": 1798289416324,
       "tag": "0020_search",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798291144292,
+      "tag": "0021_integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798291144917,
+      "tag": "0022_integrations_row_level_security",
+      "breakpoints": true
     }
   ]
 }

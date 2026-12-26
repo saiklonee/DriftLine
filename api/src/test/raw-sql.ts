@@ -5,7 +5,13 @@ import { expect, vi } from 'vitest';
 // that forgot to use withWorkspace, and shows what the database does on its own.
 export const appPool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 
-type Settings = { userId?: string; workspaceId?: string; inviteHash?: string };
+type Settings = {
+  userId?: string;
+  workspaceId?: string;
+  inviteHash?: string;
+  connectionId?: string;
+  calendarHash?: string;
+};
 
 export async function rawSql(settings: Settings, query: string, values: unknown[] = []) {
   const client = await appPool.connect();
@@ -14,8 +20,16 @@ export async function rawSql(settings: Settings, query: string, values: unknown[
     await client.query(
       `SELECT set_config('app.user_id', $1, true),
               set_config('app.workspace_id', $2, true),
-              set_config('app.invite_hash', $3, true)`,
-      [settings.userId ?? '', settings.workspaceId ?? '', settings.inviteHash ?? ''],
+              set_config('app.invite_hash', $3, true),
+              set_config('app.connection_id', $4, true),
+              set_config('app.calendar_hash', $5, true)`,
+      [
+        settings.userId ?? '',
+        settings.workspaceId ?? '',
+        settings.inviteHash ?? '',
+        settings.connectionId ?? '',
+        settings.calendarHash ?? '',
+      ],
     );
     const result = await client.query(query, values);
     await client.query('COMMIT');
