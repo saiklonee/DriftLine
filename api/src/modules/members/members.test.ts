@@ -59,7 +59,13 @@ describe('the member list', () => {
       ['Tom', 'admin'],
       ['Lee', 'member'],
     ]);
-    expect(Object.keys(members[0]!).sort()).toEqual(['email', 'joinedAt', 'name', 'role', 'userId']);
+    expect(Object.keys(members[0]!).sort()).toEqual([
+      'email',
+      'joinedAt',
+      'name',
+      'role',
+      'userId',
+    ]);
   });
 });
 

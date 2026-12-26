@@ -32,7 +32,12 @@ export async function changeRole(
   role: Role,
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx) => {
-    const { mine, member, isLastOwner } = await lockMembers(tx, workspaceId, actor.userId, memberId);
+    const { mine, member, isLastOwner } = await lockMembers(
+      tx,
+      workspaceId,
+      actor.userId,
+      memberId,
+    );
     if (!canManageMember(mine, member.role) || !assignableRoles(mine).includes(role)) {
       throw notAllowed();
     }
@@ -60,7 +65,12 @@ export async function removeMember(
   memberId: string,
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx) => {
-    const { mine, member, isLastOwner } = await lockMembers(tx, workspaceId, actor.userId, memberId);
+    const { mine, member, isLastOwner } = await lockMembers(
+      tx,
+      workspaceId,
+      actor.userId,
+      memberId,
+    );
     const isLeaving = memberId === actor.userId;
     if (!isLeaving && !canManageMember(mine, member.role)) throw notAllowed();
     if (isLastOwner) throw lastOwnerError();

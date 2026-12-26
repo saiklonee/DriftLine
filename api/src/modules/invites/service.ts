@@ -1,12 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { and, asc, eq, gt, isNull } from 'drizzle-orm';
-import type {
-  CurrentUser,
-  Invite,
-  InvitePreview,
-  NewInvite,
-  Workspace,
-} from '@driftline/shared';
+import type { CurrentUser, Invite, InvitePreview, NewInvite, Workspace } from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
 import { user } from '../../db/auth-schema.js';
 import { invites, workspaceMembers, workspaces } from '../../db/schema.js';
@@ -89,7 +83,8 @@ export async function revokeInvite(
       .set({ revokedAt: new Date() })
       .where(and(eq(invites.workspaceId, workspaceId), eq(invites.id, inviteId), isOpen()))
       .returning({ email: invites.email, role: invites.role });
-    if (!revoked) throw new HttpError(404, 'This invite was already used, cancelled or has expired.');
+    if (!revoked)
+      throw new HttpError(404, 'This invite was already used, cancelled or has expired.');
     await writeAudit(tx, {
       workspaceId,
       actorUserId: actor.userId,

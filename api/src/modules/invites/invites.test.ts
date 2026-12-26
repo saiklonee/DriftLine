@@ -68,7 +68,9 @@ describe('inviting', () => {
     expect(joined.statusCode).toBe(200);
     expect(joined.json()).toEqual({ ...workspace, role: 'admin' });
 
-    expect((await send('GET', `/api/workspaces/${workspace.id}`, lee.cookie)).json().role).toBe('admin');
+    expect((await send('GET', `/api/workspaces/${workspace.id}`, lee.cookie)).json().role).toBe(
+      'admin',
+    );
     expect(await openInvites(workspace)).toEqual([]);
     expect((await auditOf(workspace)).slice(1)).toEqual([
       {
@@ -177,7 +179,10 @@ describe('a link that must not work', () => {
   it('has expired', async () => {
     const workspace = await create(sara, 'Expired');
     const token = await tokenFor(workspace, lee);
-    await rawSql({ workspaceId: workspace.id }, `UPDATE invites SET expires_at = now() - interval '1 second'`);
+    await rawSql(
+      { workspaceId: workspace.id },
+      `UPDATE invites SET expires_at = now() - interval '1 second'`,
+    );
     await expectBroken(token, workspace);
     expect(await openInvites(workspace)).toEqual([]);
   });

@@ -7,6 +7,12 @@ import { appPool, rawSql } from './raw-sql.js';
 // Sends real HTTP requests through the whole API, with real sign-ups.
 
 const app = buildApp();
+
+/** Every route of the API, such as "GET /api/me". Filled once the first request is sent. */
+export const routes: string[] = [];
+app.addHook('onRoute', ({ method, url }) => {
+  for (const name of [method].flat()) routes.push(`${name} ${url}`);
+});
 const ORIGIN = 'http://localhost:5173';
 export const PASSWORD = 'correct horse battery';
 
@@ -30,10 +36,15 @@ export function randomAddress() {
 }
 
 function cookieFrom(response: Awaited<ReturnType<typeof send>>) {
-  return response.cookies.map(({ name, value }) => `${name}=${encodeURIComponent(value)}`).join('; ');
+  return response.cookies
+    .map(({ name, value }) => `${name}=${encodeURIComponent(value)}`)
+    .join('; ');
 }
 
-export async function signUp(name: string, email = `${randomUUID()}@test.invalid`): Promise<Person> {
+export async function signUp(
+  name: string,
+  email = `${randomUUID()}@test.invalid`,
+): Promise<Person> {
   const response = await send('POST', '/api/auth/sign-up/email', '', {
     name,
     email,
