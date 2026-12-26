@@ -127,7 +127,7 @@ missing, the workflow stops before it changes anything.
 - [x] Two people who save the same document lose nothing.
 - [x] Search in 100,000 items is measured: 95% under 353 ms on the test computer (see `docs/STAGE-8.md`).
 - [ ] The reading of meetings is measured with the real AI. Until now a fake one answered, because there is no key.
-- [ ] Live.
+- [x] Live.
 
 ## Interview questions after this stage
 1. Why does the search use words and meaning, and how do you put two lists into one order?
