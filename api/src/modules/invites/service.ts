@@ -1,5 +1,4 @@
-import { createHash, randomBytes } from 'node:crypto';
-import { and, asc, eq, gt, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, gt, isNull } from 'drizzle-orm';
 import type { CurrentUser, Invite, InvitePreview, NewInvite, Workspace } from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
 import { user } from '../../db/auth-schema.js';
@@ -11,6 +10,8 @@ import {
   withWorkspace,
   type WorkspaceTx,
 } from '../../db/withWorkspace.js';
+import { inviteEmail } from '../../email/emails.js';
+import { isEmailReady, type Email } from '../../email/provider.js';
 import { HttpError } from '../../errors.js';
 import {
   findCustomRole,
@@ -20,9 +21,13 @@ import {
   roleToGive,
   type Actor,
 } from '../access.js';
+import { hashToken, newToken } from '../token.js';
 import { workspaceFields } from '../workspaces/service.js';
 
-const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+const ONE_DAY = 24 * 60 * 60 * 1000;
+const SEVEN_DAYS = 7 * ONE_DAY;
+/** Else someone could use us to send emails to thousands of strangers. */
+const MOST_EMAILS_PER_DAY = 20;
 
 /** The role that the invite gives. These columns need a left join on `givesCustomRole`. */
 const invitedAccess = {
@@ -53,17 +58,19 @@ export async function listInvites(userId: string, workspaceId: string): Promise<
   });
 }
 
-/** Returns the secret for the link. This is the only time anyone can see it. */
+/** Returns the secret for the link, and the email to send, if emails are on. This is the
+    only time anyone can see the secret. */
 export async function createInvite(
   actor: Actor,
   workspaceId: string,
+  inviter: string,
   { email, ...choice }: NewInvite,
-): Promise<{ token: string }> {
-  const token = randomBytes(32).toString('base64url');
-  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
+): Promise<{ token: string; email: Email | null }> {
+  const token = newToken();
+  return withWorkspace(actor.userId, workspaceId, async (tx, access) => {
     requirePermission(access, 'invites.manage');
     // Two admins inviting the same person must take turns, or both would pass this check.
-    await lockWorkspace(tx, workspaceId);
+    const workspace = await lockWorkspace(tx, workspaceId);
     const chosen = await roleToGive(tx, workspaceId, access, choice);
     await checkCanBeInvited(tx, workspaceId, email);
 
@@ -87,8 +94,23 @@ export async function createInvite(
       entityId: invite!.id,
       after: { email, ...roleInWords(chosen) },
     });
+    if (!isEmailReady() || (await countToday(tx, workspaceId)) > MOST_EMAILS_PER_DAY) {
+      return { token, email: null };
+    }
+    const link = `${process.env.BETTER_AUTH_URL}/invite#${token}`;
+    return { token, email: inviteEmail(email, inviter, workspace.name, link) };
   });
-  return { token };
+}
+
+/** Also the cancelled ones, because their emails were sent. */
+async function countToday(tx: WorkspaceTx, workspaceId: string) {
+  // An invite ends 7 days after it was made, so these were made in the last 24 hours.
+  const madeToday = gt(invites.expiresAt, new Date(Date.now() + SEVEN_DAYS - ONE_DAY));
+  const [made] = await tx
+    .select({ count: count() })
+    .from(invites)
+    .where(and(eq(invites.workspaceId, workspaceId), madeToday));
+  return made!.count;
 }
 
 export async function revokeInvite(
@@ -212,13 +234,4 @@ function isOpen() {
     isNull(invites.revokedAt),
     gt(invites.expiresAt, new Date()),
   );
-}
-
-/**
- * The database keeps only this fingerprint, so a stolen copy of it contains no
- * working links. A fast hash is fine here: unlike a password, the token is 32
- * random bytes, so there is nothing to guess.
- */
-function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
 }

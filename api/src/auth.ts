@@ -1,17 +1,31 @@
 import { betterAuth } from 'better-auth';
 import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
+import { waitUntil } from '@vercel/functions';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { profileSchema, type CurrentUser, type Profile } from '@driftline/shared';
 import { authDatabase } from './db/withWorkspace.js';
 import { describeError, withoutValues } from './describe-error.js';
+import { resetEmail } from './email/emails.js';
+import { isEmailReady, sendEmail } from './email/provider.js';
 import { HttpError } from './errors.js';
 
 // Better Auth hashes passwords, creates sessions and sets the session cookie.
 // It reads BETTER_AUTH_SECRET and BETTER_AUTH_URL from the environment.
 const auth = betterAuth({
   database: authDatabase,
-  emailAndPassword: { enabled: true },
+  emailAndPassword: {
+    enabled: true,
+    // Whoever knew the old password is logged out everywhere.
+    revokeSessionsOnPasswordReset: true,
+    // Without an email service, Better Auth refuses to start a reset.
+    sendResetPassword: isEmailReady() ? sendResetPassword : undefined,
+  },
+  // Only a hash of the reset code is saved, like the token of an invite.
+  verification: { storeIdentifier: 'hashed' },
+  // Sends the email after the answer. Waiting for it would take longer when the account
+  // exists, and so tell a stranger who has one.
+  advanced: { backgroundTasks: { handler: waitUntil } },
   // Its own log would print the session code when the database cannot be reached.
   logger: {
     log(level, message, ...details) {
@@ -39,6 +53,12 @@ const auth = betterAuth({
     },
   },
 });
+
+/** The code stands behind a #, which browsers do not send, so no server log ever has it. */
+async function sendResetPassword({ user, token }: { user: { email: string }; token: string }) {
+  const link = `${process.env.BETTER_AUTH_URL}/reset-password#${token}`;
+  await sendEmail(resetEmail(user.email, link));
+}
 
 async function checkProfile(user: Profile) {
   const result = profileSchema.safeParse(user);

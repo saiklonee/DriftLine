@@ -1,13 +1,15 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
   inviteTokenSchema,
   newInviteSchema,
   type Invite,
   type InvitePreview,
+  type NewInviteAnswer,
   type Workspace,
 } from '@driftline/shared';
 import { requireUser } from '../../auth.js';
+import { sendEmail, type Email } from '../../email/provider.js';
 import { workspaceIdFrom } from '../access.js';
 import { acceptInvite, createInvite, listInvites, previewInvite, revokeInvite } from './service.js';
 
@@ -17,12 +19,14 @@ export async function inviteRoutes(app: FastifyInstance) {
     return listInvites(user.id, workspaceIdFrom(request));
   });
 
-  app.post('/api/workspaces/:id/invites', async (request, reply): Promise<{ token: string }> => {
+  app.post('/api/workspaces/:id/invites', async (request, reply): Promise<NewInviteAnswer> => {
     const user = await requireUser(request, reply);
     const invite = newInviteSchema.parse(request.body);
     const actor = { userId: user.id, requestId: request.id };
+    const { token, email } = await createInvite(actor, workspaceIdFrom(request), user.name, invite);
+    const isEmailed = email !== null && (await trySending(email, request.log));
     reply.status(201);
-    return createInvite(actor, workspaceIdFrom(request), invite);
+    return { token, isEmailed };
   });
 
   app.delete('/api/workspaces/:id/invites/:inviteId', async (request, reply) => {
@@ -45,4 +49,15 @@ export async function inviteRoutes(app: FastifyInstance) {
     const { token } = inviteTokenSchema.parse(request.body);
     return acceptInvite(user, request.id, token);
   });
+}
+
+/** The invite is saved already. If the email fails, someone can still send the link. */
+async function trySending(email: Email, log: FastifyBaseLogger): Promise<boolean> {
+  try {
+    await sendEmail(email);
+    return true;
+  } catch (error) {
+    log.warn(error);
+    return false;
+  }
 }
