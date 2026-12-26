@@ -126,3 +126,13 @@ export async function getAuditPage(workspaceId: string, before?: string): Promis
   const query = before ? `?before=${before}` : '';
   return auditPageSchema.parse(await request('GET', `/api/workspaces/${workspaceId}/audit${query}`));
 }
+
+/** Null removes the photo. */
+export async function changePhoto(image: string | null) {
+  await request('POST', '/api/auth/update-user', { image });
+}
+
+/** Null removes the logo. */
+export async function changeLogo(workspaceId: string, logo: string | null) {
+  await request('PUT', `/api/workspaces/${workspaceId}/logo`, { logo });
+}

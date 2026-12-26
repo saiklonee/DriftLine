@@ -58,6 +58,7 @@ function Invitation({ invite, token, myEmail }: InvitationProps) {
         <Folder
           name={invite.workspaceName}
           color={folderColor(invite.workspaceId)}
+          logo={invite.workspaceLogo}
           badge={<RoleLabel role={invite.role} />}
         />
       </div>

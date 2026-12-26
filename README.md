@@ -5,7 +5,7 @@ will slip, by how much, and why.
 
 **Status:** Stage 1 (Foundation), build step 5 of 6 is done. On
 [the live site](https://web-hcj2.vercel.app) you can sign up, create a workspace,
-invite people with a link, change their roles, and read the audit log of every change.
+invite people with a link, change their roles, add a photo and a logo, and read the audit log of every change.
 Polish and one full browser test are next.
 The plan is in [docs/STAGE-1.md](docs/STAGE-1.md).
 
@@ -85,6 +85,9 @@ needs grants and row-level security policies, written by hand as in
 - Because of that, an invite link works like a key. If its address has no account yet,
   anyone holding the link can create one with that address and join. Send the link
   privately, and cancel it if it goes to the wrong person.
+- Photos and logos are shrunk to 128 x 128 in the browser, a few KB each, and saved in
+  the database. That needs no extra service, but every list carries its pictures along.
+  Larger files would need file storage.
 - Driftline does not send emails yet, so you send the invite link yourself.
 - Logging in is limited to five tries a minute from one internet address. Someone
   with many addresses could still guess slowly, and people who share one address, as

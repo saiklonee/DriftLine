@@ -2,11 +2,10 @@ import { DesktopIcon, MoonIcon, PlusIcon, SignOutIcon, SunIcon } from '@phosphor
 import { Command } from 'cmdk';
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { folderColor } from '../lib/folder-color';
 import { useWorkspaces } from '../lib/queries';
 import { setTheme } from '../lib/theme';
-import { FolderIcon } from './Folder';
 import { Dialog } from './ui/Dialog';
+import { WorkspaceIcon } from './WorkspaceIcon';
 
 type Props = {
   open: boolean;
@@ -47,7 +46,7 @@ export function SearchDialog({ open, onOpenChange, onCreate, onLogOut }: Props) 
                 <Row
                   key={workspace.id}
                   value={`${workspace.name} ${workspace.slug}`}
-                  icon={<FolderIcon color={folderColor(workspace.id)} />}
+                  icon={<WorkspaceIcon workspace={workspace} />}
                   onSelect={closeAnd(() => void navigate(`/w/${workspace.slug}`))}
                 >
                   {workspace.name}

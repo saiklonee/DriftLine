@@ -4,6 +4,7 @@ import {
   MoonIcon,
   SignOutIcon,
   SunIcon,
+  UserCircleIcon,
 } from '@phosphor-icons/react';
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
@@ -17,14 +18,14 @@ const themes = [
   { value: 'dark', name: 'Dark', Icon: MoonIcon },
 ] as const;
 
-type Props = { user: CurrentUser; onLogOut: () => void };
+type Props = { user: CurrentUser; onProfile: () => void; onLogOut: () => void };
 
-export function UserMenu({ user, onLogOut }: Props) {
+export function UserMenu({ user, onProfile, onLogOut }: Props) {
   return (
     // Not modal: the page behind stays readable for screen readers.
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger className="flex w-full items-center gap-2.5 rounded-xl p-2 text-left transition-colors hover:bg-hover data-[state=open]:bg-hover">
-        <Avatar name={user.name} />
+        <Avatar name={user.name} image={user.image} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{user.name}</span>
           <span className="block truncate text-xs text-muted">{user.email}</span>
@@ -40,6 +41,11 @@ export function UserMenu({ user, onLogOut }: Props) {
           className="floating z-50 w-60 animate-pop rounded-xl p-1.5"
         >
           <DropdownMenu.Label className="px-2.5 pt-1.5 pb-1 text-xs text-muted">Theme</DropdownMenu.Label>
+          <DropdownMenu.Item onSelect={onProfile} className={itemStyle}>
+            <UserCircleIcon size={17} aria-hidden />
+            Your profile
+          </DropdownMenu.Item>
+          <DropdownMenu.Separator className="-mx-1.5 my-1.5 h-px bg-line" />
           <ThemeChoice />
           <DropdownMenu.Separator className="-mx-1.5 my-1.5 h-px bg-line" />
           <DropdownMenu.Item onSelect={onLogOut} className={itemStyle}>

@@ -1,10 +1,11 @@
 import type { CSSProperties, ReactNode } from 'react';
+import { LogoTile } from './LogoTile';
 
-type Props = { name: string; color: string; badge?: ReactNode };
+type Props = { name: string; color: string; logo?: string | null; badge?: ReactNode };
 
 /** A workspace drawn as a folder. Decoration only: the name is always next to it.
     WorkspaceTile finds the parts by their data attributes and moves them. */
-export function Folder({ name, color, badge }: Props) {
+export function Folder({ name, color, logo, badge }: Props) {
   return (
     <div
       aria-hidden
@@ -24,9 +25,13 @@ export function Folder({ name, color, badge }: Props) {
         data-folder-front
         className="folder-front absolute inset-x-0 top-[37%] bottom-0 flex items-end justify-between rounded-[14px] p-[7%]"
       >
-        <span className="heading text-[2.6em] leading-[0.75] text-white/85 uppercase">
-          {name.trim().charAt(0)}
-        </span>
+        {logo ? (
+          <LogoTile logo={logo} className="w-[27%] rounded-[10px]" />
+        ) : (
+          <span className="heading text-[2.6em] leading-[0.75] text-white/85 uppercase">
+            {name.trim().charAt(0)}
+          </span>
+        )}
         {badge && (
           <span className="-mr-0.5 -mb-0.5 flex h-6 items-center gap-1 rounded-lg bg-[rgb(0_0_0/0.34)] px-2 text-xs font-medium text-white ring-1 ring-white/15 ring-inset">
             {badge}

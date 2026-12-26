@@ -8,7 +8,7 @@ import { InviteDialog } from '../components/InviteDialog';
 import { MemberMenu } from '../components/MemberMenu';
 import { OpenInvites } from '../components/OpenInvites';
 import { RoleChip } from '../components/RoleChip';
-import { TopBar } from '../components/TopBar';
+import { WorkspaceBar } from '../components/WorkspaceBar';
 import { Button } from '../components/ui/Button';
 import { Dialog } from '../components/ui/Dialog';
 import { FormError, LoadError } from '../components/ui/Messages';
@@ -25,7 +25,7 @@ export function MembersPage() {
   return (
     <>
       <title>{`${workspace.name} members | Driftline`}</title>
-      <TopBar path={[workspace.name, 'Members']} />
+      <WorkspaceBar page="Members" />
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <div className="flex min-h-9 items-center justify-between gap-3">
           <h1 className="heading text-2xl">Members</h1>
@@ -70,7 +70,7 @@ function MemberList({ members }: { members: Member[] }) {
           const isMe = member.userId === myId;
           return (
             <li key={member.userId} className="flex items-center gap-3 py-3">
-              <Avatar name={member.name} />
+              <Avatar name={member.name} image={member.image} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">
                   {member.name}

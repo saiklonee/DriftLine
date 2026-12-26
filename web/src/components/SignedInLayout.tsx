@@ -7,6 +7,7 @@ import { forgetUser, useCurrentUser } from '../lib/queries';
 import type { Shell } from '../lib/shell';
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog';
 import { Logo } from './Logo';
+import { ProfileDialog } from './ProfileDialog';
 import { SearchDialog } from './SearchDialog';
 import { Sidebar } from './Sidebar';
 import { LoadError } from './ui/Messages';
@@ -18,7 +19,7 @@ export function SignedInLayout() {
   const location = useLocation();
   const leave = useMutation({ mutationFn: logOut, onSuccess: forgetUser });
   // Only one of these can be open at a time.
-  const [open, setOpen] = useState<'menu' | 'search' | 'create' | null>(null);
+  const [open, setOpen] = useState<'menu' | 'search' | 'create' | 'profile' | null>(null);
   const isSignedIn = Boolean(user.data);
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function SignedInLayout() {
       user={user.data}
       onSearch={() => setOpen('search')}
       onCreate={() => setOpen('create')}
+      onProfile={() => setOpen('profile')}
       onLogOut={() => leave.mutate()}
     />
   );
@@ -95,6 +97,11 @@ export function SignedInLayout() {
         onLogOut={() => leave.mutate()}
       />
       <CreateWorkspaceDialog open={open === 'create'} onOpenChange={closeWhenFalse} />
+      <ProfileDialog
+        user={user.data}
+        open={open === 'profile'}
+        onOpenChange={closeWhenFalse}
+      />
     </div>
   );
 }

@@ -2,8 +2,8 @@
 
 ## Scope
 **In:** sign-up and login, create a workspace, invite by link, three roles,
-tenant isolation, audit log, light and dark theme, and loading, empty and error
-states on each screen.
+tenant isolation, audit log, profile photos, workspace logos, light and dark theme,
+and loading, empty and error states on each screen.
 
 **Not in:** projects, tasks, chat, WebSockets, jobs, AI, sending email. Redis,
 BullMQ and pgvector are added in the stage that first uses them.
@@ -14,8 +14,10 @@ BullMQ and pgvector are added in the stage that first uses them.
 verification, rate_limit (login tries). They have no `workspace_id`, because one user can
 be in many workspaces.
 
-**workspaces**: id, name, slug (unique), created_by, created_at, deleted_at.
-Deleting only sets `deleted_at`, so the audit history survives.
+**workspaces**: id, name, slug (unique), logo, created_by, created_at, deleted_at.
+Deleting only sets `deleted_at`, so the audit history survives. The logo is a small
+picture saved as text. A person's photo is saved the same way, in the library's
+`user.image`.
 
 **workspace_members**: workspace_id, user_id, role (owner | admin | member),
 created_at. Primary key: workspace_id + user_id. Index on user_id.
@@ -68,6 +70,7 @@ Details to get right:
 | POST /api/workspaces | signed in | create, creator becomes owner |
 | GET /api/workspaces/:id | member | name and my role |
 | PATCH /api/workspaces/:id | admin | rename |
+| PUT /api/workspaces/:id/logo | admin | change or remove the logo |
 | DELETE /api/workspaces/:id | owner | soft delete, type the name to confirm |
 | GET /api/workspaces/:id/members | member | people and roles |
 | PATCH /api/workspaces/:id/members/:userId | admin | change role |

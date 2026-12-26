@@ -11,11 +11,10 @@ import {
 import { Link, NavLink, useParams } from 'react-router';
 import { can, type CurrentUser, type Workspace } from '@driftline/shared';
 import { cn } from '../lib/cn';
-import { folderColor } from '../lib/folder-color';
 import { useWorkspaces } from '../lib/queries';
-import { FolderIcon } from './Folder';
 import { Logo } from './Logo';
 import { UserMenu } from './UserMenu';
+import { WorkspaceIcon } from './WorkspaceIcon';
 
 const searchKeys = navigator.userAgent.includes('Mac') ? '⌘K' : 'Ctrl K';
 
@@ -23,10 +22,11 @@ type Props = {
   user: CurrentUser;
   onSearch: () => void;
   onCreate: () => void;
+  onProfile: () => void;
   onLogOut: () => void;
 };
 
-export function Sidebar({ user, onSearch, onCreate, onLogOut }: Props) {
+export function Sidebar({ user, onSearch, onCreate, onProfile, onLogOut }: Props) {
   const { slug } = useParams();
   const workspaces = useWorkspaces().data ?? [];
 
@@ -81,7 +81,7 @@ export function Sidebar({ user, onSearch, onCreate, onLogOut }: Props) {
         </ul>
       </nav>
 
-      <UserMenu user={user} onLogOut={onLogOut} />
+      <UserMenu user={user} onProfile={onProfile} onLogOut={onLogOut} />
     </div>
   );
 }
@@ -103,7 +103,7 @@ function WorkspaceBranch({ workspace, isOpen }: { workspace: Workspace; isOpen: 
           className={cn('shrink-0 transition-transform duration-200', isOpen && 'rotate-90')}
           aria-hidden
         />
-        <FolderIcon color={folderColor(workspace.id)} />
+        <WorkspaceIcon workspace={workspace} />
         <span className="truncate">{workspace.name}</span>
       </Link>
       {isOpen && (

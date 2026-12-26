@@ -54,6 +54,7 @@ export function WorkspaceTile({ workspace, isNew }: Props) {
         <Folder
           name={workspace.name}
           color={folderColor(workspace.id)}
+          logo={workspace.logo}
           badge={<RoleLabel role={workspace.role} />}
         />
       </div>

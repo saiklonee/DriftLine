@@ -2,10 +2,10 @@ import type { ReactNode } from 'react';
 import { can, type AuditEntry, type Role } from '@driftline/shared';
 import { Avatar } from '../components/Avatar';
 import { roleName } from '../components/RoleChip';
-import { TopBar } from '../components/TopBar';
+import { WorkspaceBar } from '../components/WorkspaceBar';
 import { Button } from '../components/ui/Button';
 import { FormError, LoadError } from '../components/ui/Messages';
-import { useAudit } from '../lib/queries';
+import { useAudit, useMembers } from '../lib/queries';
 import { useWorkspace } from '../lib/shell';
 
 export function AuditPage() {
@@ -13,7 +13,7 @@ export function AuditPage() {
   return (
     <>
       <title>{`${workspace.name} audit log | Driftline`}</title>
-      <TopBar path={[workspace.name, 'Audit log']} />
+      <WorkspaceBar page="Audit log" />
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <h1 className="heading text-2xl">Audit log</h1>
         {can(workspace.role, 'audit.read') ? (
@@ -28,6 +28,9 @@ export function AuditPage() {
 
 function History({ workspaceId }: { workspaceId: string }) {
   const audit = useAudit(workspaceId);
+  // People who left are not in this list any more. They get their initials.
+  const members = useMembers(workspaceId).data ?? [];
+  const photos = new Map(members.map((member) => [member.userId, member.image]));
   const entries = audit.data?.pages.flatMap((page) => page.entries) ?? [];
 
   return (
@@ -44,7 +47,7 @@ function History({ workspaceId }: { workspaceId: string }) {
           <h2 className="text-[13px] font-medium text-muted">{day}</h2>
           <ol className="mt-2 divide-y divide-line border-y border-line">
             {entriesOfDay.map((entry) => (
-              <Entry key={entry.id} entry={entry} />
+              <Entry key={entry.id} entry={entry} photo={photos.get(entry.actorId)} />
             ))}
           </ol>
         </section>
@@ -68,10 +71,10 @@ function History({ workspaceId }: { workspaceId: string }) {
 const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' });
 
-function Entry({ entry }: { entry: AuditEntry }) {
+function Entry({ entry, photo }: { entry: AuditEntry; photo?: string | null }) {
   return (
     <li className="flex items-center gap-3 py-3">
-      <Avatar name={entry.actorName} />
+      <Avatar name={entry.actorName} image={photo} />
       <p className="min-w-0 flex-1 leading-relaxed wrap-anywhere text-muted">
         <Strong>{entry.actorName}</Strong> {describe(entry)}
       </p>
@@ -98,6 +101,8 @@ function describe({ action, before, after, memberName }: AuditEntry): ReactNode 
           <Strong>{after?.name}</Strong>
         </>
       );
+    case 'workspace.logo_changed':
+      return after?.hasLogo ? 'changed the workspace logo' : 'removed the workspace logo';
     case 'workspace.deleted':
       return <>deleted the workspace</>;
     case 'invite.created':
