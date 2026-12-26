@@ -3,8 +3,9 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stage 1 (Foundation), build step 3 of 6. The database keeps
-workspaces apart, and tests prove it. There are no features yet.
+**Status:** Stage 1 (Foundation), build step 4 of 6. On your own computer you
+can sign up, log in, and create, rename and delete workspaces. This part is not on
+the live site yet.
 The plan is in [docs/STAGE-1.md](docs/STAGE-1.md).
 
 ## Folders
@@ -21,16 +22,15 @@ You need Git and Node.js 22.13 or newer.
 
 ```
 npm install
-npm run dev
 ```
 
-Open http://localhost:5173. The page should say "The API is running."
+Then set up the database below, start the app with `npm run dev`, and open
+http://localhost:5173.
 
 ## Set up the database
 
-The app does not use the database yet, but you can create it and check its rules.
-
-1. Copy `.env.example` to `.env`. The values already work on your own machine.
+1. Copy `.env.example` to `.env`. The values already work on your own machine. If you
+   have an older `.env`, copy it again: step 4 added two settings.
 2. Start Postgres with Docker Desktop. The first start also creates two logins:
    `driftline_owner` for migrations and the limited `driftline_app` for the app.
 
@@ -66,6 +66,12 @@ To change a table, edit `api/src/db/schema.ts`, then run
 `npm run db:generate -w api` to create a migration. A new workspace table also
 needs grants and row-level security policies, written by hand as in
 `api/src/db/migrations/0001_row_level_security.sql`.
+
+## Known gaps
+
+- Email addresses are not verified until Stage 7, so someone could sign up with an
+  address that is not theirs. Sign-up also shows whether an email has an account.
+- You cannot invite anyone yet. That is build step 5.
 
 ## Deploy on Vercel
 

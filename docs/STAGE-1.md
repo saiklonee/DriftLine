@@ -47,8 +47,9 @@ Details to get right:
 - "My workspaces" has no workspace yet, so two read-only policies let a user see
   their own membership rows and the names of those workspaces. Both switch off
   once a workspace is set.
-- `withWorkspace` does not look at `deleted_at` yet. Step 4 adds that check together
-  with the delete route.
+- `withWorkspace` treats a deleted workspace as not found.
+- Two more doors cover the moments before a membership exists: `withMyWorkspaces`
+  reads your list, and `withNewWorkspace` creates a workspace under a new id.
 - An audit row must name the current user as the actor, so it cannot be faked.
 - Accepting an invite happens before membership, so one small database function
   finds an invite by token hash and does nothing else. It is added in step 5. FORCE
@@ -100,7 +101,7 @@ api/src/
     local-roles.sql         creates the owner and app logins, local and CI only
     prove-isolation.sql     quick check of the RLS rules (npm run db:prove)
     migrations/             includes the RLS policies
-    withWorkspace.ts        the only way to reach tenant data
+    withWorkspace.ts        the only ways to reach tenant data
   audit.ts                  writeAudit(tx, ...)
   modules/
     workspaces/  members/  invites/     routes.ts + service.ts in each
@@ -135,9 +136,9 @@ Stop after each one and wait for approval.
 2. Tables, database roles, RLS policies (done)
 3. `withWorkspace` and isolation tests, before any route exists (done)
 4. Auth and workspaces, with their screens
-   - 4A: on your own machine: sign up, log in, workspace list and create, settings
-   - 4B: Neon and the live site. 4A is not merged to `main` before this, because
-     the live app would have login screens but no database
+   - 4A: on your own machine: sign up, log in, workspace list and create, settings (done)
+   - 4B: Neon and the live site. 4A is not pushed before this, because the live API
+     would crash without its database settings. Also limits password guesses
 5. Invites, roles, audit log, with their screens: accept invite, members, audit log
 6. Polish (mobile, keyboard, light and dark) and the Playwright test
 

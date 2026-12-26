@@ -9,7 +9,8 @@ Read before working:
 
 ## Current stage
 Stage 1, Foundation. Do not build anything from a later stage.
-Steps 1 to 3 are done. The next one is step 4A in `docs/STAGE-1.md`.
+Steps 1 to 3 are done. Step 4A works locally and is not live. The next one
+is step 4B in `docs/STAGE-1.md`.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run
@@ -40,4 +41,7 @@ Build the screens for a feature in the same step as the feature.
 ## Git
 - This repo is public. Never commit `.env`, keys or passwords.
 - Keep `.env.example` up to date, with placeholder values only.
+- Work directly on `main`, without other branches.
+- A push to `main` changes the live app. Do not push step 4A before step 4B: without
+  the database settings on Vercel, the live API would crash.
 - Use small commits with clear messages. Ask before you push.
