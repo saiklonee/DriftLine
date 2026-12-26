@@ -1,26 +1,50 @@
 # Driftline
 
-An AI project workspace that finds delays in team chat and shows which tasks
-will slip, by how much, and why.
+**An AI project workspace that finds delays in team chat and shows which tasks will slip, by how much, and why.**
 
-Someone writes in the chat: "The payment keys are late, I need 3 more days." A card below the message
-shows which tasks this moves, and that the shop opens three days later. One click changes the dates. Nothing
-changes without that click, and the audit log remembers where it came from.
+[![CI](https://github.com/saiklonee/driftline/actions/workflows/ci.yml/badge.svg)](https://github.com/saiklonee/driftline/actions/workflows/ci.yml)
 
-**Status:** all 8 stages are built. They are on [the live site](https://web-hcj2.vercel.app).
-The end of each stage document says what is still open. After signing up, press
-**Try an example** to get a filled workspace.
+[Open the live app](https://web-hcj2.vercel.app) | [How it works](#how-it-works) | [What I measured](#measured) | [Run it yourself](docs/SETUP.md)
 
-| Stage | What it added |
+![A chat message says that the payment keys are late. The card below it offers to move the task, and names the three tasks and the project date that move with it.](docs/images/chat-suggestion.png)
+
+Delays are usually mentioned in a chat first, and reach the plan much later. Driftline connects the two:
+
+1. Maya writes: "The payment keys are late. I need 3 more days to connect everything."
+2. The AI finds the delay. Our code calculates which other tasks move, and that the shop opens three days later.
+3. A card below the message shows this. One click changes the dates.
+
+Nothing changes without that click, and the audit log remembers which message it came from.
+
+**Try it in a minute:** sign up on [the live app](https://web-hcj2.vercel.app) and press **Try an example**. You get a filled
+workspace with this chat in it. Your email address is not checked, so a made-up one works too.
+
+## What it can do
+
+- **Plan:** projects, tasks on a list or a board, and "this task waits for that one".
+- **See delays coming:** the Health page shows what will be late, where the delay begins, and what it pulls along.
+- **Work together:** changes, chat and who is here appear at once in every open browser.
+- **Let the AI prepare the work:** it finds delays in the chat, makes a plan from a brief, and pulls decisions and tasks out of
+  a meeting. A person approves each of them.
+- **Find things by meaning:** "free delivery" finds "Shipping is free above 50 euros".
+- **Connect:** a merged GitHub pull request asks whether its task is done. Dates appear in your calendar app. Recordings
+  become transcripts.
+- **Stay in control:** roles with their own rights, invites, and an audit log of every change.
+
+| The project page explains a delay | Search understands what you mean |
 |---|---|
-| [1 Foundation](docs/STAGE-1.md) | accounts, workspaces, invites, roles, audit log, isolation between workspaces |
-| [2 Work](docs/STAGE-2.md) | projects, tasks, board, "waits for", comments |
-| [3 Live](docs/STAGE-3.md) | changes appear at once, chat, who is here |
-| [4 Risk](docs/STAGE-4.md) | what will be late, by how much, and why |
-| [5 AI](docs/STAGE-5.md) | finds delays in the chat, makes a plan from a brief |
-| [6 Knowledge](docs/STAGE-6.md) | documents, meetings, decisions, search by meaning, the week |
-| [7 Integrations](docs/STAGE-7.md) | GitHub, calendar, email, recordings |
-| [8 Proof](docs/STAGE-8.md) | example workspace, load test, crash tests |
+| ![The Health page: this project will be 3 days late, the task where the delay begins, and a timeline of all open tasks.](docs/images/project-health.png) | ![Searching for "free delivery" finds the decision "Shipping is free above 50 euros".](docs/images/search-by-meaning.png) |
+
+## Built with
+
+| Part | Tools |
+|---|---|
+| Web | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, Radix, GSAP |
+| API | Node.js, Fastify, Zod, Drizzle, better-auth, WebSockets |
+| Data | Postgres with row-level security and pgvector |
+| AI | Groq for reading texts and recordings, and a small model in our own server for search |
+| Checks | Vitest, Playwright, GitHub Actions |
+| Hosting | Vercel and Neon, on free plans |
 
 ## How it works
 
@@ -84,6 +108,20 @@ What happens when you change something:
 | A message gives orders to the AI | At worst a wrong card appears, with that message as its source |
 | A new version comes out while a tab is open | A page explains it and offers to load again |
 
+## The AI
+
+- It reads and proposes. Code calculates every date and checks every answer, for example
+  that the quoted words really are in the message. A person decides.
+- Text from people is data. A message with orders for the AI can at worst lead to a wrong
+  card, which shows that message as its source.
+- It is off until the owner turns it on. Then new chat messages go to Groq, with the names of
+  the members and the open tasks of that one project, and never what was written before.
+- To use it on your computer, put a free key from [Groq](https://console.groq.com) into `.env`
+  as `AI_API_KEY`, and restart. Without a key, everything else works.
+- `npm run ai:measure` sends 100 made-up messages to the real AI and counts the mistakes.
+- Search does not use Groq. A small model in our own server turns texts into numbers.
+- [docs/STAGE-5.md](docs/STAGE-5.md) has the details.
+
 ## Measured
 
 On 26 December 2026, on a computer with 4 processors (2.1 GHz) and Postgres on the same computer. **The live site is
@@ -106,6 +144,29 @@ smaller, and was not measured.** [docs/STAGE-8.md](docs/STAGE-8.md) explains how
   blockers it found 36 and missed 4, and it made 5 wrong cards. I improved it after that, so this is not the final number.
   30 more messages are kept back for that, see [docs/STAGE-5.md](docs/STAGE-5.md).
 
+## Tests
+
+More than 800 tests check the code, with a real Postgres wherever data is saved. Nine more use the whole app in a real
+browser. Some tests stop the server with `kill -9` in the middle of its work, or call every route as a stranger. GitHub runs all of them on every push
+to `main`. [docs/SETUP.md](docs/SETUP.md#check-the-code) shows how to run them.
+
+## Run it on your computer
+
+You need Git, Node.js 22.13 or newer, and Docker Desktop.
+
+```
+git clone https://github.com/saiklonee/driftline.git
+cd driftline
+npm install
+cp .env.example .env
+docker compose up -d --wait
+npm run db:migrate
+npm run dev
+```
+
+Then open http://localhost:5173. It works without any keys, only the AI and the emails are off.
+[docs/SETUP.md](docs/SETUP.md) has the details, a way without Docker, and how to put your own copy online.
+
 ## Folders
 
 | Folder | What it is |
@@ -113,54 +174,6 @@ smaller, and was not measured.** [docs/STAGE-8.md](docs/STAGE-8.md) explains how
 | `web` | React app: what people see |
 | `api` | Fastify server: checks requests, saves data and sends live updates |
 | `shared` | Used by both: the shape of all data (Zod), the risk engine, and the dates of a plan |
-
-## Run it on your computer
-
-You need Git and Node.js 22.13 or newer.
-
-```
-npm install
-```
-
-Then set up the database below, start the app with `npm run dev`, and open
-http://localhost:5173.
-
-## Set up the database
-
-1. Copy `.env.example` to `.env`. The values already work on your own machine. If you
-   have an older `.env`, copy it again: step 4 added two settings.
-2. Start Postgres with Docker Desktop. The first start also creates two logins:
-   `driftline_owner` for migrations and the limited `driftline_app` for the app.
-
-   ```
-   docker compose up -d --wait
-   ```
-
-   If you started this database before build step 2, those logins are missing.
-   Run `docker compose down -v` first. It deletes the old local database.
-
-   Since Stage 6 the database needs the extension `vector`. With an older local database,
-   also run `docker compose down -v` first.
-3. Create the tables, then check that one workspace cannot see another:
-
-   ```
-   npm run db:migrate
-   npm run db:prove
-   ```
-
-Without Docker, for example in a cloud session with Postgres installed, replace
-step 2 with:
-
-```
-service postgresql start
-su postgres -c "createdb driftline"
-su postgres -c "psql -d driftline -v ON_ERROR_STOP=1" < api/src/db/local-roles.sql
-```
-
-To change a table, edit `api/src/db/schema.ts`, then run
-`npm run db:generate -w api` to create a migration. A new workspace table also
-needs grants and row-level security policies, written by hand as in
-`api/src/db/migrations/0001_row_level_security.sql`.
 
 ## Design
 
@@ -171,20 +184,6 @@ needs grants and row-level security policies, written by hand as in
   what shadcn/ui is built on, so the keyboard and screen readers work.
 - GSAP does two things: the folders, and the delay story on the login page. People who
   ask their device for less motion get neither.
-
-## The AI
-
-- It reads and proposes. Code calculates every date and checks every answer, for example
-  that the quoted words really are in the message. A person decides.
-- Text from people is data. A message with orders for the AI can at worst lead to a wrong
-  card, which shows that message as its source.
-- It is off until the owner turns it on. Then new chat messages go to Groq, with the names of
-  the members and the open tasks of that one project, and never what was written before.
-- To use it on your computer, put a free key from [Groq](https://console.groq.com) into `.env`
-  as `AI_API_KEY`, and restart. Without a key, everything else works.
-- `npm run ai:measure` sends 100 made-up messages to the real AI and counts the mistakes.
-- Search does not use Groq. A small model in our own server turns texts into numbers.
-- [docs/STAGE-5.md](docs/STAGE-5.md) has the details.
 
 ## Known gaps
 
@@ -210,94 +209,17 @@ needs grants and row-level security policies, written by hand as in
   with many addresses could still guess slowly, and people who share one address, as
   in an office, share the limit.
 
-## Deploy on Vercel
+## How it was built
 
-Import this repo as one project. Two settings matter:
+In eight stages. Each document explains what was built and why, and what is still open.
 
-- **Root Directory:** leave it empty (the repo itself), not `web`.
-- **Framework Preset:** Services.
-
-`vercel.json` does the rest. It builds `web` and `api` together and sends every
-`/api` request to `api`. Vercel installs each part on its own, so `shared` lists
-TypeScript as a normal dependency: it must compile itself during every install.
-
-## Set up the live database
-
-This is done for the live site. To set up another copy, do it once, on your own
-computer and before the first deploy: without these settings the live API cannot start. Passwords go only into two files that Git
-ignores and into Vercel. Never put them in the repo or in a chat.
-
-1. Create a free project at [neon.com](https://neon.com). Choose Postgres 16, which is
-   what the tests use, and the region AWS US East 1 (N. Virginia), next to the Vercel
-   server. Then press **Connect** and copy the connection string.
-   In Neon's SQL editor, run this once. Search needs it, and our own logins may not do it:
-
-   ```
-   CREATE EXTENSION IF NOT EXISTS vector;
-   ```
-2. Run this and paste the connection string when it asks:
-
-   ```
-   npm run db:live
-   ```
-
-   It creates the two logins with random passwords, creates the tables, and runs the
-   same isolation check as `db:prove` on the live database. It ends with
-   `All rules hold.` If it stops halfway, run it again.
-
-   Do not create the logins on Neon's website. Logins made there may skip row-level
-   security, and then workspaces could see each other.
-3. In Vercel, open the project, then **Settings**, then **Environment Variables**. Paste
-   the whole text of `.env.vercel`. Choose **Production** only.
-   Preview builds of other branches therefore show the screens, but login fails there.
-4. In GitHub, open the repo's **Settings**, then **Secrets and variables**, then
-   **Actions**. Press **New repository secret**, name it `LIVE_DATABASE`, and paste the
-   whole text of `.env.live`.
-5. Optional, also in Vercel, as **Sensitive** and for **Production** only. Deploy again after it.
-   - `AI_API_KEY`: your key from Groq. Without it the AI cannot be turned on.
-   - `EMAIL_API_KEY` and `EMAIL_FROM`: your key from [Brevo](https://www.brevo.com) and the sender you
-     confirmed there. Without them no emails are sent.
-6. Delete `.env.vercel`. Keep `.env.live` somewhere private.
-
-After a change to the tables, update the live database before the change reaches `main`.
-In GitHub, open **Actions**, then **Update live database**, press **Run workflow** and
-choose the branch with the change. It runs `npm run db:live` with the saved logins and
-only adds what is new. Nothing has to be downloaded.
-
-The owner login is saved in GitHub and not in Vercel, so the live app itself never has
-the right to change tables. People who can push to this repo can use the secret. Pull
-requests from forks cannot.
-
-The app connects through Neon's pooled address, which lends a connection to one
-transaction at a time. That is safe here because `withWorkspace` sets the user and
-workspace for that one transaction only.
-
-## Check the code
-
-```
-npm run check
-```
-
-This runs lint, type checks, tests and the build. The tests need Postgres running,
-as set up above. They build their own database, `driftline_test`, from scratch on
-each run, so your development data is never touched.
-
-Nine more tests use the whole app in a real browser: signing up and joining, two people on one board, a
-brief that becomes a plan, a message that moves a task, a meeting that becomes decisions, search, GitHub, calendar,
-emails, recordings, the example, and a part of the app that does not load. A small program plays the AI and the
-email service there, so they need no key.
-
-```
-npx playwright install chromium
-npm run test:e2e
-```
-
-The first line downloads the browser and is needed once. The test starts the app by
-itself. Stop your own `npm run dev` first, because some tests need the program that plays the
-AI. Each run adds twelve made-up accounts to your development database.
-
-To measure the speed yourself, run `npm run load:measure`. It makes its own database, `driftline_load`,
-which needs about 300 MB, and the first run takes about three minutes.
-
-On every push to `main` and every pull request, GitHub runs `npm run check`, the
-migrations, `npm run db:prove` and the browser test on an empty Postgres.
+| Stage | What it added |
+|---|---|
+| [1 Foundation](docs/STAGE-1.md) | accounts, workspaces, invites, roles, audit log, isolation between workspaces |
+| [2 Work](docs/STAGE-2.md) | projects, tasks, board, "waits for", comments |
+| [3 Live](docs/STAGE-3.md) | changes appear at once, chat, who is here |
+| [4 Risk](docs/STAGE-4.md) | what will be late, by how much, and why |
+| [5 AI](docs/STAGE-5.md) | finds delays in the chat, makes a plan from a brief |
+| [6 Knowledge](docs/STAGE-6.md) | documents, meetings, decisions, search by meaning, the week |
+| [7 Integrations](docs/STAGE-7.md) | GitHub, calendar, email, recordings |
+| [8 Proof](docs/STAGE-8.md) | example workspace, load test, crash tests |

@@ -44,7 +44,7 @@ async function runAsOwner(url: string, work: (client: pg.Client) => Promise<void
     await client.connect();
     await work(client);
   } catch (cause) {
-    throw new Error('Could not build the test database. See "Set up the database" in README.md.', {
+    throw new Error('Could not build the test database. See "Set up the database" in docs/SETUP.md.', {
       cause,
     });
   } finally {
