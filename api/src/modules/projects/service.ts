@@ -71,8 +71,8 @@ export async function createProject(
   workspaceId: string,
   { name, dueOn }: NewProject,
 ): Promise<Project> {
-  return withWorkspace(actor.userId, workspaceId, async (tx, role) => {
-    requirePermission(role, 'projects.manage');
+  return withWorkspace(actor.userId, workspaceId, async (tx, access) => {
+    requirePermission(access, 'projects.manage');
     await lockWorkspace(tx, workspaceId);
     const project = await insertWithFreeSlug(tx, {
       workspaceId,
@@ -101,8 +101,8 @@ export async function changeProject(
   projectId: string,
   change: ProjectChange,
 ): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
-    requirePermission(role, 'projects.manage');
+  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
+    requirePermission(access, 'projects.manage');
     await lockWorkspace(tx, workspaceId);
     const project = await findProject(tx, workspaceId, projectId);
 
@@ -149,8 +149,8 @@ export async function changeImage(
   projectId: string,
   image: string | null,
 ): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
-    requirePermission(role, 'projects.manage');
+  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
+    requirePermission(access, 'projects.manage');
     await lockWorkspace(tx, workspaceId);
     const project = await findProject(tx, workspaceId, projectId);
     await tx.update(projects).set({ image }).where(isProject(workspaceId, projectId));
@@ -175,8 +175,8 @@ export async function deleteProject(
   workspaceId: string,
   projectId: string,
 ): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
-    requirePermission(role, 'projects.manage');
+  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
+    requirePermission(access, 'projects.manage');
     await lockWorkspace(tx, workspaceId);
     await findProject(tx, workspaceId, projectId);
     const deletedAt = new Date();

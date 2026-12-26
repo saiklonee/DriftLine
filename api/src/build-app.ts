@@ -11,6 +11,7 @@ import { inviteRoutes } from './modules/invites/routes.js';
 import { memberRoutes } from './modules/members/routes.js';
 import { messageRoutes } from './modules/messages/routes.js';
 import { projectRoutes } from './modules/projects/routes.js';
+import { roleRoutes } from './modules/roles/routes.js';
 import { riskRoutes } from './modules/risk/routes.js';
 import { taskRoutes } from './modules/tasks/routes.js';
 import { workspaceRoutes } from './modules/workspaces/routes.js';
@@ -43,6 +44,7 @@ export function buildApp(options: FastifyServerOptions = {}) {
   app.register(workspaceRoutes);
   app.register(memberRoutes);
   app.register(inviteRoutes);
+  app.register(roleRoutes);
   app.register(projectRoutes);
   app.register(taskRoutes);
   app.register(commentRoutes);

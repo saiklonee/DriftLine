@@ -1,9 +1,7 @@
 import { z } from 'zod';
 import { imageSchema } from './image.js';
 import { nameSchema } from './name.js';
-
-export const roleSchema = z.enum(['owner', 'admin', 'member']);
-export type Role = z.infer<typeof roleSchema>;
+import { accessSchema } from './role.js';
 
 export const workspaceSchema = z.object({
   id: z.uuid(),
@@ -12,7 +10,7 @@ export const workspaceSchema = z.object({
   slug: z.string(),
   logo: z.string().nullable(),
   // The role of the person asking, not of the workspace.
-  role: roleSchema,
+  ...accessSchema.shape,
   /** The number of the last change in it. Live updates continue from here. */
   lastChange: z.int(),
 });

@@ -92,11 +92,11 @@ export async function deleteComment(
   workspaceId: string,
   commentId: string,
 ): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
+  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
     await lockWorkspace(tx, workspaceId);
     const { comment, task } = await findComment(tx, workspaceId, commentId);
     const isMine = comment.authorId === actor.userId;
-    if (!isMine && !can(role, 'discussion.moderate')) throw notAllowed();
+    if (!isMine && !can(access, 'discussion.moderate')) throw notAllowed();
 
     const deletedAt = new Date();
     await tx.update(comments).set({ deletedAt }).where(isComment(workspaceId, commentId));

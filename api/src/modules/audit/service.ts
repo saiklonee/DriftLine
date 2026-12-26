@@ -14,8 +14,8 @@ export async function listAudit(
   workspaceId: string,
   before?: string,
 ): Promise<AuditPage> {
-  return withWorkspace(userId, workspaceId, async (tx, role) => {
-    requirePermission(role, 'audit.read');
+  return withWorkspace(userId, workspaceId, async (tx, access) => {
+    requirePermission(access, 'audit.read');
     // The user table is joined twice: for who did it, and for whom it was about.
     const actor = alias(user, 'actor');
     const member = alias(user, 'member');

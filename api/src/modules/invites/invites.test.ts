@@ -63,6 +63,7 @@ describe('inviting', () => {
       workspaceLogo: null,
       email: lee.email,
       role: 'admin',
+      customRole: null,
       invitedBy: 'Sara',
     });
     const joined = await accept(token, lee);
@@ -98,7 +99,14 @@ describe('inviting', () => {
     expect(JSON.stringify(stored.rows)).not.toContain(token);
     expect(JSON.stringify(await auditOf(workspace))).not.toContain(token);
     const [listed] = await openInvites(workspace);
-    expect(Object.keys(listed!).sort()).toEqual(['email', 'expiresAt', 'id', 'invitedBy', 'role']);
+    expect(Object.keys(listed!).sort()).toEqual([
+      'customRole',
+      'email',
+      'expiresAt',
+      'id',
+      'invitedBy',
+      'role',
+    ]);
   });
 
   it('expires after 7 days', async () => {

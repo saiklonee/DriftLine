@@ -1,11 +1,17 @@
 import { and, asc, eq } from 'drizzle-orm';
-import { assignableRoles, canManageMember, type Member, type Role } from '@driftline/shared';
+import { canManageMember, type Member, type RoleChoice } from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
 import { user } from '../../db/auth-schema.js';
-import { projects, tasks, workspaceMembers } from '../../db/schema.js';
-import { NotAMemberError, withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
+import { customRoles, projects, tasks, workspaceMembers } from '../../db/schema.js';
+import {
+  hasCustomRole,
+  memberAccess,
+  NotAMemberError,
+  withWorkspace,
+  type WorkspaceTx,
+} from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
-import { lockWorkspace, notAllowed, type Actor } from '../access.js';
+import { lockWorkspace, notAllowed, roleInWords, roleToGive, type Actor } from '../access.js';
 import { aboutTask } from '../tasks/service.js';
 
 export async function listMembers(userId: string, workspaceId: string): Promise<Member[]> {
@@ -16,15 +22,17 @@ export async function listMembers(userId: string, workspaceId: string): Promise<
         name: user.name,
         email: user.email,
         image: user.image,
-        role: workspaceMembers.role,
+        ...memberAccess,
         jobTitle: workspaceMembers.jobTitle,
         joinedAt: workspaceMembers.createdAt,
       })
       .from(workspaceMembers)
       .innerJoin(user, eq(user.id, workspaceMembers.userId))
+      .leftJoin(customRoles, hasCustomRole)
       .where(eq(workspaceMembers.workspaceId, workspaceId))
-      // Owners come first, because the database lists the roles in that order.
-      .orderBy(asc(workspaceMembers.role), asc(user.name)),
+      // Owners come first, because the database lists the roles in that order. Members
+      // without a custom role come last, because Postgres puts missing names at the end.
+      .orderBy(asc(workspaceMembers.role), asc(customRoles.name), asc(user.name)),
   );
 }
 
@@ -32,7 +40,7 @@ export async function changeRole(
   actor: Actor,
   workspaceId: string,
   memberId: string,
-  role: Role,
+  choice: RoleChoice,
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx) => {
     const { mine, member, isLastOwner } = await lockMembers(
@@ -41,13 +49,12 @@ export async function changeRole(
       actor.userId,
       memberId,
     );
-    if (!canManageMember(mine, member.role) || !assignableRoles(mine).includes(role)) {
-      throw notAllowed();
-    }
-    if (member.role === role) return;
+    if (!canManageMember(mine, member)) throw notAllowed();
+    const chosen = await roleToGive(tx, workspaceId, mine, choice);
+    if (member.role === chosen.role && member.customRole?.id === chosen.customRole?.id) return;
     if (isLastOwner) throw lastOwnerError();
 
-    await tx.update(workspaceMembers).set({ role }).where(isMember(workspaceId, memberId));
+    await tx.update(workspaceMembers).set(choice).where(isMember(workspaceId, memberId));
     await writeAudit(tx, {
       workspaceId,
       actorUserId: actor.userId,
@@ -55,8 +62,8 @@ export async function changeRole(
       action: 'member.role_changed',
       entityType: 'member',
       entityId: memberId,
-      before: { role: member.role },
-      after: { role },
+      before: roleInWords(member),
+      after: roleInWords(chosen),
     });
   });
 }
@@ -70,7 +77,7 @@ export async function changeJobTitle(
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx) => {
     const { mine, member } = await lockMembers(tx, workspaceId, actor.userId, memberId);
-    if (memberId !== actor.userId && !canManageMember(mine, member.role)) throw notAllowed();
+    if (memberId !== actor.userId && !canManageMember(mine, member)) throw notAllowed();
     if (member.jobTitle === jobTitle) return;
 
     await tx.update(workspaceMembers).set({ jobTitle }).where(isMember(workspaceId, memberId));
@@ -101,7 +108,7 @@ export async function removeMember(
       memberId,
     );
     const isLeaving = memberId === actor.userId;
-    if (!isLeaving && !canManageMember(mine, member.role)) throw notAllowed();
+    if (!isLeaving && !canManageMember(mine, member)) throw notAllowed();
     if (isLastOwner) throw lastOwnerError();
 
     // Only members can have a task or manage a project, so take this person off them first.
@@ -125,7 +132,7 @@ export async function removeMember(
         action: isLeaving ? 'member.left' : 'member.removed',
         entityType: 'member',
         entityId: memberId,
-        before: { role: member.role },
+        before: roleInWords(member),
       },
       ...unassigned.map((task) => ({
         ...aboutTask(actor, workspaceId, task),
@@ -158,12 +165,13 @@ async function lockMembers(tx: WorkspaceTx, workspaceId: string, myId: string, m
   const members = await tx
     .select({
       userId: workspaceMembers.userId,
-      role: workspaceMembers.role,
+      ...memberAccess,
       jobTitle: workspaceMembers.jobTitle,
       name: user.name,
     })
     .from(workspaceMembers)
     .innerJoin(user, eq(user.id, workspaceMembers.userId))
+    .leftJoin(customRoles, hasCustomRole)
     .where(eq(workspaceMembers.workspaceId, workspaceId));
 
   const me = members.find((item) => item.userId === myId);
@@ -172,7 +180,7 @@ async function lockMembers(tx: WorkspaceTx, workspaceId: string, myId: string, m
   if (!member) throw new HttpError(404, 'This person is not in the workspace.');
 
   const owners = members.filter((item) => item.role === 'owner');
-  return { mine: me.role, member, isLastOwner: member.role === 'owner' && owners.length === 1 };
+  return { mine: me, member, isLastOwner: member.role === 'owner' && owners.length === 1 };
 }
 
 function isMember(workspaceId: string, userId: string) {

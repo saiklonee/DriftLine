@@ -21,7 +21,7 @@ const A = randomUUID();
 const B = randomUUID();
 
 // The project and tasks that createWorkspace makes, by workspace id.
-type Work = { project: string; first: string; second: string; message: string };
+type Work = { project: string; first: string; second: string; message: string; role: string };
 const work: Record<string, Work> = {};
 
 // The error code Postgres uses both for a missing GRANT and a broken policy.
@@ -94,7 +94,13 @@ async function createWork(workspaceId: string, ownerId: string): Promise<Work> {
     `INSERT INTO message_mentions (workspace_id, message_id, user_id, name) VALUES ($1, $2, 'mia', 'Mia')`,
     [workspaceId, message],
   );
-  return { project, first, second, message };
+  const role = randomUUID();
+  await rawSql(
+    owner,
+    `INSERT INTO custom_roles (id, workspace_id, name, powers) VALUES ($1, $2, 'Lead', '{audit.read}')`,
+    [role, workspaceId],
+  );
+  return { project, first, second, message, role };
 }
 
 beforeAll(async () => {
@@ -205,6 +211,8 @@ describe('raw SQL writes from A into B', () => {
     ['delete a project', `UPDATE projects SET deleted_at = now() WHERE workspace_id = $1`],
     ['finish a task', `UPDATE tasks SET status = 'done' WHERE workspace_id = $1`],
     ['remove a dependency', `DELETE FROM task_dependencies WHERE workspace_id = $1`],
+    ['give a role more power', `UPDATE custom_roles SET powers = '{}' WHERE workspace_id = $1`],
+    ['delete a role', `DELETE FROM custom_roles WHERE workspace_id = $1`],
     ['edit a comment', `UPDATE comments SET body = 'hacked' WHERE workspace_id = $1`],
   ])('cannot %s: no row is found', async (_name, query) => {
     expect((await rawSql(sara, query, [B])).rowCount).toBe(0);
@@ -258,6 +266,10 @@ describe('raw SQL writes from A into B', () => {
       `INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
        SELECT $1, id, 'sara', 'Sara' FROM messages LIMIT 1`,
     ],
+    [
+      'make a role',
+      `INSERT INTO custom_roles (workspace_id, name, powers) VALUES ($1, 'x', '{}')`,
+    ],
     ['move an invite there', `UPDATE invites SET workspace_id = $1`],
     ['move a project there', `UPDATE projects SET workspace_id = $1`],
     [
@@ -290,6 +302,13 @@ describe('links from A to something in B', () => {
     const query = `UPDATE tasks SET assignee_id = 'lee' WHERE id = $1`;
     await expect(rawSql(sara, query, [a().first])).rejects.toMatchObject(
       refused('tasks_assignee_fk'),
+    );
+  });
+
+  it.each(['workspace_members', 'invites'])("cannot use B's role in %s", async (table) => {
+    const query = `UPDATE ${table} SET role = 'member', custom_role_id = $1`;
+    await expect(rawSql(sara, query, [b().role])).rejects.toMatchObject(
+      refused(`${table}_custom_role_fk`),
     );
   });
 
@@ -372,6 +391,13 @@ describe('links from A to something in B', () => {
 describe('rules the database keeps for work', () => {
   const sara = { userId: 'sara', workspaceId: A };
 
+  it('refuses a custom role for an owner', async () => {
+    const query = `UPDATE workspace_members SET custom_role_id = $1 WHERE user_id = 'sara'`;
+    await expect(rawSql(sara, query, [work[A]!.role])).rejects.toMatchObject({
+      constraint: 'workspace_members_custom_role_is_member',
+    });
+  });
+
   it('refuses a due date before the start date', async () => {
     const query = `UPDATE tasks SET start_on = '2030-01-02', due_on = '2030-01-01'`;
     await expect(rawSql(sara, query)).rejects.toMatchObject({ constraint: 'tasks_due_after_start' });
@@ -447,6 +473,16 @@ describe('the "my workspaces" list, before a workspace is chosen', () => {
     expect(rows).toEqual([{ user_id: 'mia' }]);
   });
 
+  it('shows the roles you have, and no others', async () => {
+    const { role } = work[A]!;
+    const giveMia = `UPDATE workspace_members SET custom_role_id = $1 WHERE user_id = 'mia'`;
+    await rawSql({ userId: 'sara', workspaceId: A }, giveMia, [role]);
+    const read = 'SELECT id FROM custom_roles';
+    expect((await rawSql({ userId: 'mia' }, read)).rows).toEqual([{ id: role }]);
+    expect((await rawSql({ userId: 'sara' }, read)).rows).toEqual([]);
+    await rawSql({ userId: 'sara', workspaceId: A }, giveMia, [null]);
+  });
+
   it('is read-only', async () => {
     const update = await rawSql({ userId: 'mia' }, `UPDATE workspace_members SET role = 'owner'`);
     expect(update.rowCount).toBe(0);
@@ -479,8 +515,11 @@ describe('withWorkspace', () => {
   });
 
   it('gives the work the role of the person asking', async () => {
-    expect(await withWorkspace('sara', A, async (_tx, role) => role)).toBe('owner');
-    expect(await withWorkspace('mia', A, async (_tx, role) => role)).toBe('member');
+    expect(await withWorkspace('sara', A, async (_tx, access) => access)).toEqual({
+      role: 'owner',
+      customRole: null,
+    });
+    expect(await withWorkspace('mia', A, async (_tx, access) => access.role)).toBe('member');
   });
 
   it('refuses a deleted workspace, even for its owner', async () => {
@@ -607,6 +646,8 @@ describe('an invite link, held by someone who is not a member', () => {
     expect((await rawSql(holder, 'SELECT id FROM workspaces')).rows).toEqual([{ id: A }]);
     expect((await rawSql(holder, 'SELECT * FROM workspace_members')).rows).toEqual([]);
     expect((await rawSql(holder, 'SELECT * FROM audit_log')).rows).toEqual([]);
+    // This invite gives no custom role.
+    expect((await rawSql(holder, 'SELECT * FROM custom_roles')).rows).toEqual([]);
   });
 
   it.each(['used', 'cancelled', 'expired', 'unknown'])('shows nothing for a link that is %s', async (name) => {

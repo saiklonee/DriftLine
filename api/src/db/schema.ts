@@ -14,6 +14,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth-schema.js';
@@ -21,10 +22,18 @@ import { user } from './auth-schema.js';
 // The workspace tables. Each row belongs to exactly one workspace.
 // This file only describes columns. The row-level security policies that keep
 // workspaces apart are plain SQL, in migrations/0001_row_level_security.sql and
-// migrations/0006_work_row_level_security.sql, 0008_chat_row_level_security.sql and
-// 0011_mentions_row_level_security.sql.
+// migrations/0006_work_row_level_security.sql, 0008_chat_row_level_security.sql,
+// 0011_mentions_row_level_security.sql and 0015_custom_roles_row_level_security.sql.
 
 export const workspaceRole = pgEnum('workspace_role', ['owner', 'admin', 'member']);
+// What an owner can switch on in a role of their own.
+export const rolePower = pgEnum('role_power', [
+  'tasks.assign',
+  'projects.manage',
+  'invites.manage',
+  'discussion.moderate',
+  'audit.read',
+]);
 
 export const workspaces = pgTable('workspaces', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -43,6 +52,26 @@ export const workspaces = pgTable('workspaces', {
   lastChange: bigint('last_change', { mode: 'number' }).notNull().default(0),
 });
 
+// Roles that an owner made, such as "Team lead". Each one adds powers to a member.
+export const customRoles = pgTable(
+  'custom_roles',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    name: text('name').notNull(),
+    powers: rolePower('powers').array().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    // The target of the links below, which carry the workspace too.
+    unique('custom_roles_workspace_id_key').on(table.workspaceId, table.id),
+    // "Team lead" and "team lead" would look like the same role.
+    uniqueIndex('custom_roles_name_key').on(table.workspaceId, sql`lower(${table.name})`),
+  ],
+);
+
 export const workspaceMembers = pgTable(
   'workspace_members',
   {
@@ -53,6 +82,7 @@ export const workspaceMembers = pgTable(
       .notNull()
       .references(() => user.id),
     role: workspaceRole('role').notNull(),
+    customRoleId: uuid('custom_role_id'),
     // Only words, such as "Web designer". What someone may do comes from the role.
     jobTitle: text('job_title'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -62,6 +92,16 @@ export const workspaceMembers = pgTable(
     primaryKey({ columns: [table.workspaceId, table.userId] }),
     // For "which workspaces am I in?", which searches by user.
     index('workspace_members_user_id_idx').on(table.userId),
+    foreignKey({
+      name: 'workspace_members_custom_role_fk',
+      columns: [table.workspaceId, table.customRoleId],
+      foreignColumns: [customRoles.workspaceId, customRoles.id],
+    }),
+    // Someone with a custom role is a member. Owners and admins have no use for one.
+    check(
+      'workspace_members_custom_role_is_member',
+      sql`${table.customRoleId} IS NULL OR ${table.role} = 'member'`,
+    ),
   ],
 );
 
@@ -74,6 +114,7 @@ export const invites = pgTable(
       .references(() => workspaces.id),
     email: text('email').notNull(),
     role: workspaceRole('role').notNull(),
+    customRoleId: uuid('custom_role_id'),
     // Only the hash. The real token exists only in the link we hand out.
     tokenHash: text('token_hash').notNull().unique(),
     invitedBy: text('invited_by')
@@ -86,6 +127,15 @@ export const invites = pgTable(
   (table) => [
     index('invites_workspace_id_idx').on(table.workspaceId),
     check('invites_role_not_owner', sql`${table.role} <> 'owner'`),
+    foreignKey({
+      name: 'invites_custom_role_fk',
+      columns: [table.workspaceId, table.customRoleId],
+      foreignColumns: [customRoles.workspaceId, customRoles.id],
+    }),
+    check(
+      'invites_custom_role_is_member',
+      sql`${table.customRoleId} IS NULL OR ${table.role} = 'member'`,
+    ),
   ],
 );
 

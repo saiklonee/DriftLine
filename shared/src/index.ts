@@ -12,6 +12,7 @@ export * from './schemas/member.js';
 export * from './schemas/name.js';
 export * from './schemas/project.js';
 export * from './schemas/risk.js';
+export * from './schemas/role.js';
 export * from './schemas/task.js';
 export * from './schemas/user.js';
 export * from './schemas/workspace.js';

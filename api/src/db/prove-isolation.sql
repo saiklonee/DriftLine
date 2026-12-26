@@ -50,6 +50,8 @@ INSERT INTO messages (id, workspace_id, project_id, author_id, body)
   VALUES ('bbbbbbbb-0000-4000-8000-000000000004', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'proof-lee', 'Message B');
 INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
   VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000004', 'proof-lee', 'Mention B');
+INSERT INTO custom_roles (id, workspace_id, name, powers)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000005', current_workspace_id(), 'Role B', '{audit.read}');
 
 SELECT set_config('app.user_id', 'proof-sara', true),
        set_config('app.workspace_id', 'aaaaaaaa-0000-4000-8000-000000000000', true);
@@ -74,6 +76,8 @@ INSERT INTO messages (id, workspace_id, project_id, author_id, body)
   VALUES ('aaaaaaaa-0000-4000-8000-000000000004', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'proof-sara', 'Message A');
 INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
   VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000004', 'proof-sara', 'Mention A');
+INSERT INTO custom_roles (id, workspace_id, name, powers)
+  VALUES ('aaaaaaaa-0000-4000-8000-000000000005', current_workspace_id(), 'Role A', '{audit.read}');
 
 -- From here on we are Sara, inside workspace A ---------------------------------
 
@@ -92,7 +96,8 @@ BEGIN
   ASSERT (SELECT array_agg(body) FROM comments) = ARRAY['Comment A'], 'comments leaked';
   ASSERT (SELECT array_agg(body) FROM messages) = ARRAY['Message A'], 'messages leaked';
   ASSERT (SELECT array_agg(name) FROM message_mentions) = ARRAY['Mention A'], 'message_mentions leaked';
-  RAISE NOTICE 'PASS  in workspace A, all 10 tables show A''s rows and hide B''s';
+  ASSERT (SELECT array_agg(name) FROM custom_roles) = ARRAY['Role A'], 'custom_roles leaked';
+  RAISE NOTICE 'PASS  in workspace A, all 11 tables show A''s rows and hide B''s';
 END $$;
 
 DO $$
@@ -123,6 +128,9 @@ BEGIN
   UPDATE messages SET deleted_at = now() WHERE body = 'Message B';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'deleted a message of workspace B';
+  UPDATE custom_roles SET powers = '{}' WHERE name = 'Role B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'changed a role of workspace B';
   RAISE NOTICE 'PASS  updating or deleting B''s rows changes 0 rows';
 END $$;
 
@@ -170,6 +178,15 @@ BEGIN
   RAISE EXCEPTION 'made someone who is only in B the manager of a project in A';
 EXCEPTION WHEN foreign_key_violation THEN
   RAISE NOTICE 'PASS  a project manager from outside A is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  INSERT INTO workspace_members (workspace_id, user_id, role, custom_role_id)
+    VALUES (current_workspace_id(), 'proof-tom', 'member', 'bbbbbbbb-0000-4000-8000-000000000005');
+  RAISE EXCEPTION 'gave a member of A a role of B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  a member of A with a role of B is refused: %', SQLERRM;
 END $$;
 
 DO $$
@@ -269,6 +286,7 @@ BEGIN
   ASSERT (SELECT count(*) FROM comments) = 0, 'comments visible without a workspace';
   ASSERT (SELECT count(*) FROM messages) = 0, 'messages visible without a workspace';
   ASSERT (SELECT count(*) FROM message_mentions) = 0, 'message_mentions visible without a workspace';
+  ASSERT (SELECT count(*) FROM custom_roles) = 0, 'a role that Sara does not have is visible';
   RAISE NOTICE 'PASS  with no workspace chosen, Sara sees only her own list: A and B';
 END $$;
 
@@ -293,7 +311,8 @@ BEGIN
   ASSERT (SELECT count(*) FROM comments) = 0, 'comments visible to nobody';
   ASSERT (SELECT count(*) FROM messages) = 0, 'messages visible to nobody';
   ASSERT (SELECT count(*) FROM message_mentions) = 0, 'message_mentions visible to nobody';
-  RAISE NOTICE 'PASS  with no user and no workspace, all 10 tables are empty';
+  ASSERT (SELECT count(*) FROM custom_roles) = 0, 'custom_roles visible to nobody';
+  RAISE NOTICE 'PASS  with no user and no workspace, all 11 tables are empty';
 END $$;
 
 -- Holding an invite link -------------------------------------------------------
@@ -313,6 +332,7 @@ BEGIN
   ASSERT (SELECT count(*) FROM comments) = 0, 'a link shows comments';
   ASSERT (SELECT count(*) FROM messages) = 0, 'a link shows messages';
   ASSERT (SELECT count(*) FROM message_mentions) = 0, 'a link shows mentions';
+  ASSERT (SELECT count(*) FROM custom_roles) = 0, 'a link shows a role that it does not give';
   UPDATE invites SET role = 'admin';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'a link can change its invite';

@@ -168,7 +168,7 @@ export async function changeTask(
   taskId: string,
   change: TaskChange,
 ): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
+  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
     await lockWorkspace(tx, workspaceId);
     const task = await findTask(tx, workspaceId, taskId);
 
@@ -188,11 +188,11 @@ export async function changeTask(
     }
     if (fields.includes('assigneeId')) {
       const { managerId } = await findProject(tx, workspaceId, task.projectId);
-      const who = { userId: actor.userId, role, managerId };
+      const who = { ...access, userId: actor.userId, managerId };
       if (!canChangeAssignee(who, task.assigneeId, change.assigneeId ?? null)) {
         throw new HttpError(
           403,
-          'Only the project manager, owners and admins can assign tasks to others. You can take a task that nobody has, or give up your own.',
+          'You cannot assign the tasks of this project to others. You can take a task that nobody has, or give up your own.',
         );
       }
       // Names too, so the history can still be read when the person has left.

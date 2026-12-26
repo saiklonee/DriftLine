@@ -27,6 +27,7 @@ let projectId: string;
 let taskId: string;
 let dependsOnId: string;
 let otherId: string;
+let roleId: string;
 let commentId: string;
 const messageId = randomUUID();
 
@@ -37,6 +38,9 @@ beforeAll(async () => {
   const url = `/api/workspaces/${workspace.id}/invites`;
   const invite = { email: tom.email, role: 'member' };
   token = (await send('POST', url, sara.cookie, invite)).json().token;
+  const role = { name: 'Lead', powers: ['tasks.assign'] };
+  const roles = `/api/workspaces/${workspace.id}/roles`;
+  roleId = (await send('POST', roles, sara.cookie, role)).json().id;
   const project = { name: 'Launch', dueOn: null };
   const projects = `/api/workspaces/${workspace.id}/projects`;
   projectId = (await send('POST', projects, sara.cookie, project)).json().id;
@@ -72,6 +76,10 @@ const bodies: Record<string, object | (() => object) | undefined> = {
   'GET /api/workspaces/:id/invites': undefined,
   'POST /api/workspaces/:id/invites': { email: 'new@test.invalid', role: 'member' },
   'DELETE /api/workspaces/:id/invites/:inviteId': undefined,
+  'GET /api/workspaces/:id/roles': undefined,
+  'POST /api/workspaces/:id/roles': { name: 'New', powers: [] },
+  'PUT /api/workspaces/:id/roles/:roleId': { name: 'Changed', powers: ['audit.read'] },
+  'DELETE /api/workspaces/:id/roles/:roleId': undefined,
   'GET /api/workspaces/:id/projects': undefined,
   'POST /api/workspaces/:id/projects': { name: 'New', dueOn: '2030-01-31' },
   'PATCH /api/workspaces/:id/projects/:projectId': { name: 'Changed' },
@@ -112,6 +120,7 @@ function call(name: string, person?: Person) {
     .replace(':id', workspace.id)
     .replace(':userId', lee.id)
     .replace(':inviteId', inviteId)
+    .replace(':roleId', roleId)
     .replace(':projectId', projectId)
     .replace(':taskId', taskId)
     .replace(':dependsOnId', dependsOnId)
@@ -133,6 +142,7 @@ async function snapshot() {
     'comments',
     'messages',
     'message_mentions',
+    'custom_roles',
     'audit_log',
   ];
   const read = (table: string) => rawSql({ workspaceId: workspace.id }, `SELECT * FROM ${table}`);

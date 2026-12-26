@@ -160,7 +160,7 @@ describe('assigning a task', () => {
     const task = await addTask('Order tiles');
     const refused = await change(task, { assigneeId: sara.id, title: 'For Sara' });
     expect(refused.statusCode).toBe(403);
-    expect(refused.json().message).toMatch(/^Only the project manager, owners and admins/);
+    expect(refused.json().message).toMatch(/^You cannot assign the tasks of this project to others/);
     expect(await find(task)).toMatchObject({ assigneeId: null, title: 'Order tiles' });
 
     expect((await change(task, { assigneeId: lee.id })).statusCode).toBe(204);

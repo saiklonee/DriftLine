@@ -187,7 +187,7 @@ export async function deleteMessage(
   workspaceId: string,
   messageId: string,
 ): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
+  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
     await lockWorkspace(tx, workspaceId);
     const isMessage = and(eq(messages.workspaceId, workspaceId), eq(messages.id, messageId));
     const [message] = await tx
@@ -197,7 +197,7 @@ export async function deleteMessage(
     if (!message) throw new HttpError(404, 'Message not found.');
     await findProject(tx, workspaceId, message.projectId);
     const isMine = message.authorId === actor.userId;
-    if (!isMine && !can(role, 'discussion.moderate')) throw notAllowed();
+    if (!isMine && !can(access, 'discussion.moderate')) throw notAllowed();
 
     const deletedAt = new Date();
     await tx.update(messages).set({ deletedAt }).where(isMessage);

@@ -1,22 +1,22 @@
 import { z } from 'zod';
-import { roleSchema } from './workspace.js';
+import { accessSchema, isPossible, roleSchema } from './role.js';
 
 // Nobody can be invited as an owner. An owner can promote them after they join.
-export const inviteRoleSchema = roleSchema.exclude(['owner']);
-export type InviteRole = z.infer<typeof inviteRoleSchema>;
-
-export const newInviteSchema = z.object({
-  // Accounts are saved in lower case, so "Lee@Acme.com" must match "lee@acme.com".
-  email: z.string().trim().toLowerCase().pipe(z.email('Enter an email address.').max(254)),
-  role: inviteRoleSchema,
-});
+export const newInviteSchema = z
+  .object({
+    // Accounts are saved in lower case, so "Lee@Acme.com" must match "lee@acme.com".
+    email: z.string().trim().toLowerCase().pipe(z.email('Enter an email address.').max(254)),
+    role: roleSchema.exclude(['owner']),
+    customRoleId: z.uuid().nullable().default(null),
+  })
+  .refine(isPossible, 'Only a member can have a custom role.');
 export type NewInvite = z.infer<typeof newInviteSchema>;
 
 /** An invite that is still waiting for an answer. */
 export const inviteSchema = z.object({
   id: z.uuid(),
   email: z.string(),
-  role: roleSchema,
+  ...accessSchema.shape,
   invitedBy: z.string(),
   expiresAt: z.coerce.date(),
 });
@@ -33,7 +33,7 @@ export const invitePreviewSchema = z.object({
   workspaceName: z.string(),
   workspaceLogo: z.string().nullable(),
   email: z.string(),
-  role: roleSchema,
+  ...accessSchema.shape,
   invitedBy: z.string(),
 });
 export type InvitePreview = z.infer<typeof invitePreviewSchema>;

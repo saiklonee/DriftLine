@@ -4,9 +4,9 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import type { Role } from '@driftline/shared';
+import type { Access } from '@driftline/shared';
 import * as authSchema from './auth-schema.js';
-import { invites, workspaceMembers, workspaces } from './schema.js';
+import { customRoles, invites, workspaceMembers, workspaces } from './schema.js';
 
 // The only way to reach workspace data. `pool` and `db` are not exported on
 // purpose: other files cannot query without going through one of these doors.
@@ -54,6 +54,16 @@ export class InvalidInviteError extends Error {
   }
 }
 
+/** The columns that say what a member may do. They need a left join on `hasCustomRole`. */
+export const memberAccess = {
+  role: workspaceMembers.role,
+  customRole: { id: customRoles.id, name: customRoles.name, powers: customRoles.powers },
+};
+export const hasCustomRole = and(
+  eq(customRoles.workspaceId, workspaceMembers.workspaceId),
+  eq(customRoles.id, workspaceMembers.customRoleId),
+);
+
 /**
  * Runs `work` in one transaction that can only see `workspaceId`.
  * If anything throws, every change made in `work` is undone.
@@ -61,14 +71,15 @@ export class InvalidInviteError extends Error {
 export async function withWorkspace<T>(
   userId: string,
   workspaceId: string,
-  work: (tx: WorkspaceTx, role: Role) => Promise<T>,
+  work: (tx: WorkspaceTx, access: Access) => Promise<T>,
 ): Promise<T> {
   return inTransaction({ userId, workspaceId }, async (tx) => {
     // Row-level security trusts the workspace id we just set, so check it here.
-    const [membership] = await tx
-      .select({ role: workspaceMembers.role })
+    const [access] = await tx
+      .select(memberAccess)
       .from(workspaceMembers)
       .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
+      .leftJoin(customRoles, hasCustomRole)
       .where(
         and(
           eq(workspaceMembers.workspaceId, workspaceId),
@@ -76,9 +87,9 @@ export async function withWorkspace<T>(
           isNull(workspaces.deletedAt),
         ),
       );
-    if (!membership) throw new NotAMemberError();
+    if (!access) throw new NotAMemberError();
 
-    return work(tx, membership.role);
+    return work(tx, access);
   });
 }
 

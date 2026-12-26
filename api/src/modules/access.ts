@@ -1,9 +1,9 @@
 import type { FastifyRequest } from 'fastify';
 import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
-import { can, type Action, type Role } from '@driftline/shared';
+import { can, hasAllRightsOf, type Access, type Action, type RoleChoice } from '@driftline/shared';
 import { user } from '../db/auth-schema.js';
-import { workspaceMembers, workspaces } from '../db/schema.js';
+import { customRoles, workspaceMembers, workspaces } from '../db/schema.js';
 import { NotAMemberError, type WorkspaceTx } from '../db/withWorkspace.js';
 import { HttpError } from '../errors.js';
 
@@ -20,12 +20,41 @@ export function workspaceIdFrom(request: FastifyRequest): string {
 }
 
 /** Check 3 of every protected route: does this role allow it? If not, 403. */
-export function requirePermission(role: Role, action: Action) {
-  if (!can(role, action)) throw notAllowed();
+export function requirePermission(access: Access, action: Action) {
+  if (!can(access, action)) throw notAllowed();
 }
 
 export function notAllowed() {
   return new HttpError(403, 'Your role does not allow this.');
+}
+
+/** Finds the role that someone wants to give, and checks that they may. */
+export async function roleToGive(
+  tx: WorkspaceTx,
+  workspaceId: string,
+  mine: Access,
+  { role, customRoleId }: RoleChoice,
+): Promise<Access> {
+  const chosen: Access = { role, customRole: await findCustomRole(tx, workspaceId, customRoleId) };
+  if (!hasAllRightsOf(mine, chosen)) {
+    throw new HttpError(403, 'You cannot give a role that may do more than your own.');
+  }
+  return chosen;
+}
+
+export async function findCustomRole(tx: WorkspaceTx, workspaceId: string, id: string | null) {
+  if (id === null) return null;
+  const [customRole] = await tx
+    .select({ id: customRoles.id, name: customRoles.name, powers: customRoles.powers })
+    .from(customRoles)
+    .where(and(eq(customRoles.workspaceId, workspaceId), eq(customRoles.id, id)));
+  if (!customRole) throw new HttpError(404, 'This role does not exist any more.');
+  return customRole;
+}
+
+/** A role in the history. It has the name, so it can still be read when the role is gone. */
+export function roleInWords({ role, customRole }: Access) {
+  return customRole ? { role, customRole: customRole.name } : { role };
 }
 
 /**

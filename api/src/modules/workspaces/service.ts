@@ -1,8 +1,10 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Workspace } from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
-import { workspaceMembers, workspaces } from '../../db/schema.js';
+import { customRoles, workspaceMembers, workspaces } from '../../db/schema.js';
 import {
+  hasCustomRole,
+  memberAccess,
   NotAMemberError,
   withMyWorkspaces,
   withNewWorkspace,
@@ -25,22 +27,23 @@ export const workspaceFields = {
 export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   return withMyWorkspaces(userId, (tx) =>
     tx
-      .select({ ...workspaceFields, role: workspaceMembers.role })
+      .select({ ...workspaceFields, ...memberAccess })
       .from(workspaces)
       .innerJoin(workspaceMembers, eq(workspaceMembers.workspaceId, workspaces.id))
+      .leftJoin(customRoles, hasCustomRole)
       .where(and(eq(workspaceMembers.userId, userId), isNull(workspaces.deletedAt)))
       .orderBy(asc(workspaces.name)),
   );
 }
 
 export async function getWorkspace(userId: string, workspaceId: string): Promise<Workspace> {
-  return withWorkspace(userId, workspaceId, async (tx, role) => {
+  return withWorkspace(userId, workspaceId, async (tx, access) => {
     const [workspace] = await tx
       .select(workspaceFields)
       .from(workspaces)
       .where(eq(workspaces.id, workspaceId));
     if (!workspace) throw new NotAMemberError();
-    return { ...workspace, role };
+    return { ...workspace, ...access };
   });
 }
 
@@ -59,7 +62,7 @@ export async function createWorkspace(actor: Actor, name: string): Promise<Works
       entityId: workspaceId,
       after: { name, slug },
     });
-    return { id: workspaceId, name, slug, logo: null, role: 'owner', lastChange: 1 };
+    return { id: workspaceId, name, slug, logo: null, role: 'owner', customRole: null, lastChange: 1 };
   });
 }
 
@@ -68,8 +71,8 @@ export async function renameWorkspace(
   workspaceId: string,
   name: string,
 ): Promise<Workspace> {
-  return withWorkspace(actor.userId, workspaceId, async (tx, role) => {
-    requirePermission(role, 'workspace.edit');
+  return withWorkspace(actor.userId, workspaceId, async (tx, access) => {
+    requirePermission(access, 'workspace.edit');
     const before = await lockWorkspace(tx, workspaceId);
     await tx.update(workspaces).set({ name }).where(eq(workspaces.id, workspaceId));
     await writeAudit(tx, {
@@ -87,7 +90,7 @@ export async function renameWorkspace(
       name,
       slug: before.slug,
       logo: before.logo,
-      role,
+      ...access,
       lastChange: before.lastChange + 1,
     };
   });
@@ -99,8 +102,8 @@ export async function changeLogo(
   workspaceId: string,
   logo: string | null,
 ): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
-    requirePermission(role, 'workspace.edit');
+  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
+    requirePermission(access, 'workspace.edit');
     const before = await lockWorkspace(tx, workspaceId);
     await tx.update(workspaces).set({ logo }).where(eq(workspaces.id, workspaceId));
     await writeAudit(tx, {
@@ -123,8 +126,8 @@ export async function deleteWorkspace(
   workspaceId: string,
   confirmName: string,
 ): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
-    requirePermission(role, 'workspace.delete');
+  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
+    requirePermission(access, 'workspace.delete');
     const before = await lockWorkspace(tx, workspaceId);
     if (confirmName !== before.name) {
       throw new HttpError(400, 'The name does not match.');
