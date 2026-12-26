@@ -109,7 +109,9 @@ api/src/
     isolation.test.ts       the most important test file
     create-test-database.ts builds driftline_test before the tests run
 web/src/
-  pages/  components/  lib/api.ts
+  index.css                 colours, fonts and surfaces: the design system
+  pages/  components/       components/ui has the basic parts: button, dialog, field
+  lib/
 e2e/                        Playwright
 ```
 

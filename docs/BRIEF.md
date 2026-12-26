@@ -17,7 +17,8 @@ interview, so prefer simple, readable code and tell me why at each important cho
 
 ## Stack
 - TypeScript everywhere, in one repo: `web`, `api`, `worker`, `shared`
-- Web: React, Vite, Tailwind, TanStack Query, dnd-kit
+- Web: React, Vite, Tailwind, TanStack Query, dnd-kit. Radix, cmdk, GSAP and
+  Phosphor icons for the design (added in Stage 1, all free)
 - API: Fastify, Zod validation, WebSockets
 - Data: Postgres with pgvector, Drizzle, Redis, BullMQ
 - Auth: an established library with secure cookie sessions, never hand-written crypto

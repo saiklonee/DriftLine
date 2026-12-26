@@ -67,6 +67,16 @@ To change a table, edit `api/src/db/schema.ts`, then run
 needs grants and row-level security policies, written by hand as in
 `api/src/db/migrations/0001_row_level_security.sql`.
 
+## Design
+
+- Colours, surfaces and type live in `web/src/index.css`. The app follows the device's
+  light or dark setting, and the user menu can override it.
+- Graphite for the app, cobalt for actions. Amber is only for things that are late.
+- `web/src/components/ui` has the basic parts. Dialogs and menus use Radix, which is
+  what shadcn/ui is built on, so the keyboard and screen readers work.
+- GSAP does two things: the folders, and the delay story on the login page. People who
+  ask their device for less motion get neither.
+
 ## Known gaps
 
 - Email addresses are not verified until Stage 7, so someone could sign up with an
