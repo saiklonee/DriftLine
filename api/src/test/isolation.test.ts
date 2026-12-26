@@ -26,6 +26,7 @@ type Work = {
   first: string;
   second: string;
   message: string;
+  document: string;
   role: string;
 };
 const work: Record<string, Work> = {};
@@ -112,10 +113,24 @@ async function createWork(workspaceId: string, ownerId: string): Promise<Work> {
      VALUES ($1, $2, 'delay', $3, $4, 'Hello', '{"expectedOn":"2030-01-01"}', $5)`,
     [workspaceId, project, first, message, ownerId],
   );
+  // The triggers put the tasks, the message and these two into search_items.
+  const document = randomUUID();
+  await rawSql(
+    owner,
+    `INSERT INTO documents (id, workspace_id, project_id, kind, title, body, created_by, updated_by)
+     VALUES ($1, $2, $3, 'meeting', 'Kickoff', 'We start on Monday.', $4, $4)`,
+    [document, workspaceId, project, ownerId],
+  );
+  await rawSql(
+    owner,
+    `INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
+     VALUES ($1, $2, $3, 'Start on Monday', 'We start on Monday.', $4)`,
+    [workspaceId, project, document, ownerId],
+  );
   await rawSql(owner, `INSERT INTO ai_usage (workspace_id, day, calls) VALUES ($1, now(), 1)`, [
     workspaceId,
   ]);
-  return { project, first, second, message, role };
+  return { project, first, second, message, document, role };
 }
 
 beforeAll(async () => {
@@ -230,6 +245,10 @@ describe('raw SQL writes from A into B', () => {
     ['delete a role', `DELETE FROM custom_roles WHERE workspace_id = $1`],
     ['refuse a suggestion', `UPDATE suggestions SET status = 'refused' WHERE workspace_id = $1`],
     ['use up the AI', `UPDATE ai_usage SET calls = 99 WHERE workspace_id = $1`],
+    ['change a document', `UPDATE documents SET body = 'hacked' WHERE workspace_id = $1`],
+    ['take a decision away', `UPDATE decisions SET deleted_at = now() WHERE workspace_id = $1`],
+    ['change the search', `UPDATE search_items SET text = 'hacked' WHERE workspace_id = $1`],
+    ['hide something from the search', `DELETE FROM search_items WHERE workspace_id = $1`],
     ['edit a comment', `UPDATE comments SET body = 'hacked' WHERE workspace_id = $1`],
   ])('cannot %s: no row is found', async (_name, query) => {
     expect((await rawSql(sara, query, [B])).rowCount).toBe(0);
@@ -295,6 +314,21 @@ describe('raw SQL writes from A into B', () => {
     [
       'count a question to the AI',
       `INSERT INTO ai_usage (workspace_id, day, calls) VALUES ($1, '2030-01-01', 1)`,
+    ],
+    [
+      'write a document',
+      `INSERT INTO documents (workspace_id, project_id, kind, title, body, created_by, updated_by)
+       SELECT $1, project_id, 'doc', 'x', 'x', 'sara', 'sara' FROM documents LIMIT 1`,
+    ],
+    [
+      'decide something',
+      `INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
+       SELECT $1, project_id, id, 'x', 'x', 'sara' FROM documents LIMIT 1`,
+    ],
+    [
+      'put something into the search',
+      `INSERT INTO search_items (workspace_id, project_id, kind, item_id, part, text)
+       SELECT $1, project_id, 'task', gen_random_uuid(), 0, 'x' FROM documents LIMIT 1`,
     ],
     ['move an invite there', `UPDATE invites SET workspace_id = $1`],
     ['move a project there', `UPDATE projects SET workspace_id = $1`],
@@ -380,6 +414,33 @@ describe('links from A to something in B', () => {
     );
   });
 
+  it("cannot write a document in B's project", async () => {
+    const query = `INSERT INTO documents
+                     (workspace_id, project_id, kind, title, body, created_by, updated_by)
+                   VALUES ($1, $2, 'doc', 'x', 'x', 'sara', 'sara')`;
+    await expect(rawSql(sara, query, [A, b().project])).rejects.toMatchObject(
+      refused('documents_project_fk'),
+    );
+  });
+
+  it("cannot decide something in B's document", async () => {
+    const query = `INSERT INTO decisions
+                     (workspace_id, project_id, document_id, text, quote, created_by)
+                   VALUES ($1, $2, $3, 'x', 'x', 'sara')`;
+    await expect(rawSql(sara, query, [A, a().project, b().document])).rejects.toMatchObject(
+      refused('decisions_document_fk'),
+    );
+  });
+
+  it("cannot suggest something from B's document", async () => {
+    const query = `INSERT INTO suggestions
+                     (workspace_id, project_id, kind, document_id, source, proposal, created_by)
+                   VALUES ($1, $2, 'meeting', $3, 'x', '{}', 'sara')`;
+    await expect(rawSql(sara, query, [A, a().project, b().document])).rejects.toMatchObject(
+      refused('suggestions_document_fk'),
+    );
+  });
+
   it("cannot say that something happened in B's project", async () => {
     const query = `INSERT INTO audit_log
                      (workspace_id, project_id, actor_user_id, action, entity_type, entity_id)
@@ -461,6 +522,26 @@ describe('rules the database keeps for work', () => {
     });
   });
 
+  it.each([
+    ['a meeting without its transcript', 'meeting', null],
+    ['a plan with a transcript', 'plan', 'document'],
+  ])('refuses %s', async (_name, kind, document) => {
+    const query = `INSERT INTO suggestions
+                     (workspace_id, project_id, kind, document_id, source, proposal, created_by)
+                   VALUES ($1, $2, $3, $4, 'x', '{}', 'sara')`;
+    const values = [A, work[A]!.project, kind, document && work[A]!.document];
+    await expect(rawSql(sara, query, values)).rejects.toMatchObject({
+      constraint: 'suggestions_has_its_source',
+    });
+  });
+
+  it.each([
+    ['its words', `UPDATE decisions SET text = 'x'`],
+    ['its proof', `UPDATE decisions SET quote = 'x'`],
+  ])('never changes a decision: %s', async (_name, query) => {
+    await expect(rawSql(sara, query)).rejects.toMatchObject({ code: REFUSED });
+  });
+
   it('refuses a custom role for an owner', async () => {
     const query = `UPDATE workspace_members SET custom_role_id = $1 WHERE user_id = 'sara'`;
     await expect(rawSql(sara, query, [work[A]!.role])).rejects.toMatchObject({
@@ -494,7 +575,15 @@ describe('rules the database keeps for work', () => {
     await expect(rawSql(sara, query)).rejects.toMatchObject({ constraint: 'tasks_assignee_fk' });
   });
 
-  it.each(['projects', 'tasks', 'comments', 'messages', 'message_mentions'])('never deletes rows from %s', async (table) => {
+  it.each([
+    'projects',
+    'tasks',
+    'comments',
+    'messages',
+    'message_mentions',
+    'documents',
+    'decisions',
+  ])('never deletes rows from %s', async (table) => {
     await expect(rawSql(sara, `DELETE FROM ${table}`)).rejects.toMatchObject({ code: REFUSED });
   });
 

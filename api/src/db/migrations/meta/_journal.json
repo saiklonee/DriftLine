@@ -127,6 +127,27 @@
       "when": 1798280173815,
       "tag": "0017_suggestions_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798289415096,
+      "tag": "0018_knowledge",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798289415713,
+      "tag": "0019_knowledge_row_level_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798289416324,
+      "tag": "0020_search",
+      "breakpoints": true
     }
   ]
 }

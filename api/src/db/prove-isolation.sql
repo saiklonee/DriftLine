@@ -55,6 +55,10 @@ INSERT INTO custom_roles (id, workspace_id, name, powers)
 INSERT INTO suggestions (workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by)
   VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'delay', 'bbbbbbbb-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000004', 'Suggestion B', '{"expectedOn":"2030-01-01"}', 'proof-lee');
 INSERT INTO ai_usage (workspace_id, day, calls) VALUES (current_workspace_id(), '2030-01-01', 2);
+INSERT INTO documents (id, workspace_id, project_id, kind, title, body, created_by, updated_by)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000006', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'meeting', 'Document B', '', 'proof-lee', 'proof-lee');
+INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
+  VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000006', 'Decision B', 'x', 'proof-lee');
 
 SELECT set_config('app.user_id', 'proof-sara', true),
        set_config('app.workspace_id', 'aaaaaaaa-0000-4000-8000-000000000000', true);
@@ -84,6 +88,12 @@ INSERT INTO custom_roles (id, workspace_id, name, powers)
 INSERT INTO suggestions (workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by)
   VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'delay', 'aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000004', 'Suggestion A', '{"expectedOn":"2030-01-01"}', 'proof-sara');
 INSERT INTO ai_usage (workspace_id, day, calls) VALUES (current_workspace_id(), '2030-01-01', 1);
+INSERT INTO documents (id, workspace_id, project_id, kind, title, body, created_by, updated_by)
+  VALUES ('aaaaaaaa-0000-4000-8000-000000000006', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'meeting', 'Document A', '', 'proof-sara', 'proof-sara');
+INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
+  VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000006', 'Decision A', 'x', 'proof-sara');
+
+-- search_items has no INSERT here: its triggers have filled it.
 
 -- From here on we are Sara, inside workspace A ---------------------------------
 
@@ -105,7 +115,11 @@ BEGIN
   ASSERT (SELECT array_agg(name) FROM custom_roles) = ARRAY['Role A'], 'custom_roles leaked';
   ASSERT (SELECT array_agg(source) FROM suggestions) = ARRAY['Suggestion A'], 'suggestions leaked';
   ASSERT (SELECT array_agg(calls) FROM ai_usage) = ARRAY[1], 'ai_usage leaked';
-  RAISE NOTICE 'PASS  in workspace A, all 13 tables show A''s rows and hide B''s';
+  ASSERT (SELECT array_agg(title) FROM documents) = ARRAY['Document A'], 'documents leaked';
+  ASSERT (SELECT array_agg(text) FROM decisions) = ARRAY['Decision A'], 'decisions leaked';
+  ASSERT (SELECT array_agg(text ORDER BY text) FROM search_items)
+    = ARRAY['Comment A', 'Decision A', 'Document A', 'Message A', 'Task A1', 'Task A2'], 'search_items leaked';
+  RAISE NOTICE 'PASS  in workspace A, all 16 tables show A''s rows and hide B''s';
 END $$;
 
 DO $$
@@ -145,6 +159,15 @@ BEGIN
   UPDATE ai_usage SET calls = 99 WHERE calls = 2;
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'used up the AI of workspace B';
+  UPDATE documents SET body = 'Hacked' WHERE title = 'Document B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'changed a document of workspace B';
+  UPDATE decisions SET deleted_at = now() WHERE text = 'Decision B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'deleted a decision of workspace B';
+  DELETE FROM search_items WHERE text LIKE '% B%';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'removed something of workspace B from the search';
   RAISE NOTICE 'PASS  updating or deleting B''s rows changes 0 rows';
 END $$;
 
@@ -266,6 +289,23 @@ EXCEPTION WHEN insufficient_privilege THEN
   RAISE NOTICE 'PASS  changing what the AI proposed is refused: %', SQLERRM;
 END $$;
 
+DO $$
+BEGIN
+  INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
+    VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000006', 'x', 'x', 'proof-sara');
+  RAISE EXCEPTION 'decided something in a document of B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  a decision in B''s document is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  UPDATE decisions SET text = 'We never decided this';
+  RAISE EXCEPTION 'changed what was decided';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  changing what was decided is refused: %', SQLERRM;
+END $$;
+
 -- The audit log: Sara attacks her own workspace's history ----------------------
 
 DO $$
@@ -321,6 +361,9 @@ BEGIN
   ASSERT (SELECT count(*) FROM custom_roles) = 0, 'a role that Sara does not have is visible';
   ASSERT (SELECT count(*) FROM suggestions) = 0, 'suggestions visible without a workspace';
   ASSERT (SELECT count(*) FROM ai_usage) = 0, 'ai_usage visible without a workspace';
+  ASSERT (SELECT count(*) FROM documents) = 0, 'documents visible without a workspace';
+  ASSERT (SELECT count(*) FROM decisions) = 0, 'decisions visible without a workspace';
+  ASSERT (SELECT count(*) FROM search_items) = 0, 'search_items visible without a workspace';
   RAISE NOTICE 'PASS  with no workspace chosen, Sara sees only her own list: A and B';
 END $$;
 
@@ -348,7 +391,10 @@ BEGIN
   ASSERT (SELECT count(*) FROM custom_roles) = 0, 'custom_roles visible to nobody';
   ASSERT (SELECT count(*) FROM suggestions) = 0, 'suggestions visible to nobody';
   ASSERT (SELECT count(*) FROM ai_usage) = 0, 'ai_usage visible to nobody';
-  RAISE NOTICE 'PASS  with no user and no workspace, all 13 tables are empty';
+  ASSERT (SELECT count(*) FROM documents) = 0, 'documents visible to nobody';
+  ASSERT (SELECT count(*) FROM decisions) = 0, 'decisions visible to nobody';
+  ASSERT (SELECT count(*) FROM search_items) = 0, 'search_items visible to nobody';
+  RAISE NOTICE 'PASS  with no user and no workspace, all 16 tables are empty';
 END $$;
 
 -- Holding an invite link -------------------------------------------------------
@@ -371,6 +417,9 @@ BEGIN
   ASSERT (SELECT count(*) FROM custom_roles) = 0, 'a link shows a role that it does not give';
   ASSERT (SELECT count(*) FROM suggestions) = 0, 'a link shows suggestions';
   ASSERT (SELECT count(*) FROM ai_usage) = 0, 'a link shows the use of the AI';
+  ASSERT (SELECT count(*) FROM documents) = 0, 'a link shows documents';
+  ASSERT (SELECT count(*) FROM decisions) = 0, 'a link shows decisions';
+  ASSERT (SELECT count(*) FROM search_items) = 0, 'a link shows search_items';
   UPDATE invites SET role = 'admin';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'a link can change its invite';

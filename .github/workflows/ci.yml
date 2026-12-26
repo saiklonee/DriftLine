@@ -14,7 +14,7 @@ jobs:
     services:
       # An empty Postgres that exists only while this job runs.
       postgres:
-        image: postgres:16
+        image: pgvector/pgvector:pg16
         env:
           POSTGRES_PASSWORD: postgres_dev
           POSTGRES_DB: driftline

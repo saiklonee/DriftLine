@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   doublePrecision,
   foreignKey,
@@ -17,6 +18,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  vector,
 } from 'drizzle-orm/pg-core';
 import { user } from './auth-schema.js';
 
@@ -24,8 +26,8 @@ import { user } from './auth-schema.js';
 // This file only describes columns. The row-level security policies that keep
 // workspaces apart are plain SQL, in migrations/0001_row_level_security.sql and
 // migrations/0006_work_row_level_security.sql, 0008_chat_row_level_security.sql,
-// 0011_mentions_row_level_security.sql, 0015_custom_roles_row_level_security.sql and
-// 0017_suggestions_row_level_security.sql.
+// 0011_mentions_row_level_security.sql, 0015_custom_roles_row_level_security.sql,
+// 0017_suggestions_row_level_security.sql and 0019_knowledge_row_level_security.sql.
 
 export const workspaceRole = pgEnum('workspace_role', ['owner', 'admin', 'member']);
 // What an owner can switch on in a role of their own.
@@ -407,7 +409,120 @@ export const messageMentions = pgTable(
   ],
 );
 
-export const suggestionKind = pgEnum('suggestion_kind', ['delay', 'blocker', 'plan']);
+export const documentKind = pgEnum('document_kind', ['doc', 'meeting']);
+
+// Notes of a project, and transcripts of meetings.
+export const documents = pgTable(
+  'documents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    kind: documentKind('kind').notNull(),
+    title: text('title').notNull(),
+    // Markdown. The browser shows it without running any HTML in it.
+    body: text('body').notNull(),
+    // Goes up by one with each save. Saving needs the number you started from, so two
+    // people cannot overwrite each other without noticing.
+    version: integer('version').notNull().default(1),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    updatedBy: text('updated_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (table) => [
+    unique('documents_project_id_key').on(table.workspaceId, table.projectId, table.id),
+    foreignKey({
+      name: 'documents_project_fk',
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projects.workspaceId, projects.id],
+    }),
+  ],
+);
+
+// What a meeting decided. A person approved each one, and the quote is the proof.
+export const decisions = pgTable(
+  'decisions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    documentId: uuid('document_id').notNull(),
+    text: text('text').notNull(),
+    quote: text('quote').notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'decisions_document_fk',
+      columns: [table.workspaceId, table.projectId, table.documentId],
+      foreignColumns: [documents.workspaceId, documents.projectId, documents.id],
+    }),
+    index('decisions_document_idx').on(table.workspaceId, table.documentId),
+  ],
+);
+
+export const searchKind = pgEnum('search_kind', [
+  'task',
+  'message',
+  'comment',
+  'document',
+  'decision',
+]);
+
+const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' });
+
+// Everything the search can find, in pieces of about 1,000 characters. Our code never writes
+// here, except for the embedding: triggers in Postgres do (see 0020_search.sql).
+export const searchItems = pgTable(
+  'search_items',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    kind: searchKind('kind').notNull(),
+    itemId: uuid('item_id').notNull(),
+    // 0 is the title. The text itself starts at 1.
+    part: integer('part').notNull(),
+    text: text('text').notNull(),
+    // The words of the text without their endings, so "moved" also finds "move".
+    words: tsvector('words')
+      .notNull()
+      .generatedAlwaysAs(sql`to_tsvector('english', text)`),
+    // The meaning, as 384 numbers. Empty means: still to do (see search/fill.ts).
+    embedding: vector('embedding', { dimensions: 384 }),
+  },
+  (table) => [
+    primaryKey({
+      name: 'search_items_pk',
+      columns: [table.workspaceId, table.kind, table.itemId, table.part],
+    }),
+    foreignKey({
+      name: 'search_items_project_fk',
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projects.workspaceId, projects.id],
+    }),
+    index('search_items_todo_idx')
+      .on(table.workspaceId)
+      .where(sql`${table.embedding} IS NULL`),
+  ],
+);
+
+export const suggestionKind = pgEnum('suggestion_kind', ['delay', 'blocker', 'plan', 'meeting']);
 export const suggestionStatus = pgEnum('suggestion_status', [
   'pending',
   'approved',
@@ -431,7 +546,10 @@ export const suggestions = pgTable(
     // What it is about, and the message it comes from. Both are empty for a plan.
     taskId: uuid('task_id'),
     messageId: uuid('message_id'),
-    // The words it comes from: a part of the message, or the whole brief.
+    // The transcript that a meeting comes from.
+    documentId: uuid('document_id'),
+    // The words it comes from: a part of the message, the whole brief, or the title of the
+    // transcript.
     source: text('source').notNull(),
     // See `Proposal` in modules/suggestions/proposal.ts. `approved` is what a person made of it.
     proposal: jsonb('proposal').notNull(),
@@ -467,10 +585,17 @@ export const suggestions = pgTable(
       columns: [table.workspaceId, table.messageId],
       foreignColumns: [messages.workspaceId, messages.id],
     }),
+    foreignKey({
+      name: 'suggestions_document_fk',
+      columns: [table.workspaceId, table.projectId, table.documentId],
+      foreignColumns: [documents.workspaceId, documents.projectId, documents.id],
+    }),
     index('suggestions_status_created_idx').on(table.workspaceId, table.status, table.createdAt),
     check(
       'suggestions_has_its_source',
-      sql`(${table.kind} = 'plan') = (${table.taskId} IS NULL) AND (${table.kind} = 'plan') = (${table.messageId} IS NULL)`,
+      sql`(${table.kind} IN ('delay', 'blocker')) = (${table.taskId} IS NOT NULL)
+        AND (${table.kind} IN ('delay', 'blocker')) = (${table.messageId} IS NOT NULL)
+        AND (${table.kind} IN ('delay', 'blocker', 'plan')) = (${table.documentId} IS NULL)`,
     ),
   ],
 );

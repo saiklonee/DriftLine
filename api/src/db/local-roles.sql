@@ -15,3 +15,9 @@ CREATE ROLE driftline_app LOGIN PASSWORD 'driftline_app_dev' NOSUPERUSER NOBYPAS
 
 -- Lets driftline_owner create tables in this database.
 ALTER DATABASE driftline OWNER TO driftline_owner;
+
+-- pgvector, for the search by meaning. Only an admin may add it. In template1 as well,
+-- because every new database is a copy of that one: the tests build their own.
+CREATE EXTENSION IF NOT EXISTS vector;
+\connect template1
+CREATE EXTENSION IF NOT EXISTS vector;

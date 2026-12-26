@@ -1,7 +1,7 @@
 # Local database for development on a laptop. Not used on Vercel.
 services:
   postgres:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     environment:
       # The admin login. Only used to create the two logins below: it is a
       # superuser, so it ignores row-level security.
