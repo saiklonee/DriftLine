@@ -1,10 +1,17 @@
-import { and, eq, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { workspaceMembers } from './schema.js';
+import type { Role } from '@driftline/shared';
+import * as authSchema from './auth-schema.js';
+import { workspaceMembers, workspaces } from './schema.js';
 
 // The only way to reach workspace data. `pool` and `db` are not exported on
-// purpose: other files cannot query without choosing a workspace first.
+// purpose: other files cannot query without going through one of these doors.
+//   withWorkspace     work inside a workspace you belong to
+//   withMyWorkspaces  read the list of workspaces you belong to
+//   withNewWorkspace  create a workspace
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 // Without this, losing an unused connection would crash the whole server.
@@ -12,10 +19,18 @@ pool.on('error', (error) => console.error('Lost an idle database connection:', e
 
 const db = drizzle(pool);
 
-/** The database handle that `withWorkspace` gives to your code. */
+/** Gives Better Auth its four login tables, and no others. */
+export const authDatabase = drizzleAdapter(db, {
+  provider: 'pg',
+  schema: authSchema,
+  // Sign-up writes a user and an account. Save both or neither.
+  transaction: true,
+});
+
+/** The database handle that the doors below give to your code. */
 export type WorkspaceTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** The routes turn this into a 404, so outsiders cannot learn that a workspace exists. */
+/** Becomes a 404, so outsiders cannot learn that a workspace exists. */
 export class NotAMemberError extends Error {
   override name = 'NotAMemberError';
 
@@ -31,6 +46,53 @@ export class NotAMemberError extends Error {
 export async function withWorkspace<T>(
   userId: string,
   workspaceId: string,
+  work: (tx: WorkspaceTx, role: Role) => Promise<T>,
+): Promise<T> {
+  return inTransaction(userId, workspaceId, async (tx) => {
+    // Row-level security trusts the workspace id we just set, so check it here.
+    const [membership] = await tx
+      .select({ role: workspaceMembers.role })
+      .from(workspaceMembers)
+      .innerJoin(workspaces, eq(workspaces.id, workspaceMembers.workspaceId))
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, userId),
+          isNull(workspaces.deletedAt),
+        ),
+      );
+    if (!membership) throw new NotAMemberError();
+
+    return work(tx, membership.role);
+  });
+}
+
+/**
+ * Runs `work` with a user but no workspace. The policies then show only this
+ * user's own memberships and the workspaces they point to, and allow no changes.
+ */
+export async function withMyWorkspaces<T>(
+  userId: string,
+  work: (tx: WorkspaceTx) => Promise<T>,
+): Promise<T> {
+  return inTransaction(userId, '', work);
+}
+
+/**
+ * Runs `work` inside a workspace that does not exist yet. There is no
+ * membership to check, and the id is made here, so it cannot be someone else's.
+ */
+export async function withNewWorkspace<T>(
+  userId: string,
+  work: (tx: WorkspaceTx, workspaceId: string) => Promise<T>,
+): Promise<T> {
+  const workspaceId = randomUUID();
+  return inTransaction(userId, workspaceId, (tx) => work(tx, workspaceId));
+}
+
+async function inTransaction<T>(
+  userId: string,
+  workspaceId: string,
   work: (tx: WorkspaceTx) => Promise<T>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
@@ -40,16 +102,6 @@ export async function withWorkspace<T>(
       SELECT set_config('app.user_id', ${userId}, true),
              set_config('app.workspace_id', ${workspaceId}, true)
     `);
-
-    // Row-level security trusts the workspace id we just set, so check it here.
-    const [membership] = await tx
-      .select({ role: workspaceMembers.role })
-      .from(workspaceMembers)
-      .where(
-        and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
-      );
-    if (!membership) throw new NotAMemberError();
-
     return work(tx);
   });
 }

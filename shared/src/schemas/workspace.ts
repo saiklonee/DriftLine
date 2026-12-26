@@ -1,0 +1,28 @@
+import { z } from 'zod';
+
+export const roleSchema = z.enum(['owner', 'admin', 'member']);
+export type Role = z.infer<typeof roleSchema>;
+
+export const workspaceSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  // The readable part of the address: /w/acme
+  slug: z.string(),
+  // The role of the person asking, not of the workspace.
+  role: roleSchema,
+});
+export type Workspace = z.infer<typeof workspaceSchema>;
+
+export const workspaceListSchema = z.array(workspaceSchema);
+
+// The body for both "create" and "rename".
+export const workspaceNameSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter a name.')
+    .max(80, 'Use 80 characters or fewer.'),
+});
+
+// The person types the workspace's name to confirm that they want to delete it.
+export const deleteWorkspaceSchema = z.object({ confirmName: z.string() });

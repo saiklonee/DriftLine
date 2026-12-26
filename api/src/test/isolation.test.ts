@@ -3,7 +3,13 @@ import { eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { auditLog, invites, workspaceMembers, workspaces } from '../db/schema.js';
-import { NotAMemberError, withWorkspace } from '../db/withWorkspace.js';
+import {
+  NotAMemberError,
+  withMyWorkspaces,
+  withNewWorkspace,
+  withWorkspace,
+} from '../db/withWorkspace.js';
+import { appPool, rawSql } from './raw-sql.js';
 
 // The most important test file: workspace A must never reach workspace B.
 //
@@ -17,31 +23,6 @@ const B = randomUUID();
 // The error code Postgres uses both for a missing GRANT and a broken policy.
 const REFUSED = '42501';
 
-// A direct connection as driftline_app. It stands in for code that forgot to use
-// withWorkspace, so these tests show what the database does on its own.
-const appPool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-
-type Settings = { userId?: string; workspaceId?: string };
-
-async function rawSql(settings: Settings, query: string, values: unknown[] = []) {
-  const client = await appPool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(
-      `SELECT set_config('app.user_id', $1, true), set_config('app.workspace_id', $2, true)`,
-      [settings.userId ?? '', settings.workspaceId ?? ''],
-    );
-    const result = await client.query(query, values);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
 async function createWorkspace(workspaceId: string, name: string, ownerId: string) {
   const owner = { userId: ownerId, workspaceId };
   await rawSql(owner, 'INSERT INTO workspaces (id, name, slug, created_by) VALUES ($1, $2, $2, $3)', [
@@ -51,7 +32,7 @@ async function createWorkspace(workspaceId: string, name: string, ownerId: strin
   ]);
   await rawSql(
     owner,
-    `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'owner'), ($1, 'mia', 'member')`,
+    `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'owner')`,
     [workspaceId, ownerId],
   );
   await rawSql(
@@ -74,10 +55,14 @@ beforeAll(async () => {
     `INSERT INTO "user" (id, name, email) VALUES
      ('sara', 'Sara', 'sara@test.invalid'),
      ('lee', 'Lee', 'lee@test.invalid'),
-     ('mia', 'Mia', 'mia@test.invalid')`,
+     ('mia', 'Mia', 'mia@test.invalid'),
+     ('tom', 'Tom', 'tom@test.invalid')`,
   );
   await createWorkspace(A, 'a', 'sara');
   await createWorkspace(B, 'b', 'lee');
+  const addMia = `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, 'mia', 'member')`;
+  await rawSql({ userId: 'sara', workspaceId: A }, addMia, [A]);
+  await rawSql({ userId: 'lee', workspaceId: B }, addMia, [B]);
 });
 
 afterAll(() => appPool.end());
@@ -266,6 +251,23 @@ describe('withWorkspace', () => {
     expect(work).not.toHaveBeenCalled();
   });
 
+  it('gives the work the role of the person asking', async () => {
+    expect(await withWorkspace('sara', A, async (_tx, role) => role)).toBe('owner');
+    expect(await withWorkspace('mia', A, async (_tx, role) => role)).toBe('member');
+  });
+
+  it('refuses a deleted workspace, even for its owner', async () => {
+    const deleted = randomUUID();
+    await createWorkspace(deleted, 'deleted', 'tom');
+    const tom = { userId: 'tom', workspaceId: deleted };
+    await expect(withWorkspace('tom', deleted, async () => 'ok')).resolves.toBe('ok');
+
+    await rawSql(tom, 'UPDATE workspaces SET deleted_at = now()');
+    const work = vi.fn();
+    await expect(withWorkspace('tom', deleted, work)).rejects.toThrow(NotAMemberError);
+    expect(work).not.toHaveBeenCalled();
+  });
+
   it('undoes every change when one step fails', async () => {
     const attempt = withWorkspace('sara', A, async (tx) => {
       await tx.update(workspaces).set({ name: 'half done' }).where(eq(workspaces.id, A));
@@ -319,5 +321,34 @@ describe('withWorkspace', () => {
     await Promise.all(requests);
     // Fewer connections than requests, so they really were reused.
     expect(connections.size).toBeLessThan(100);
+  });
+});
+
+describe('withMyWorkspaces', () => {
+  it('shows only your own memberships', async () => {
+    const rows = await withMyWorkspaces('mia', (tx) => tx.select().from(workspaceMembers));
+    expect(rows.map((row) => row.userId)).toEqual(['mia', 'mia']);
+    expect(new Set(rows.map((row) => row.workspaceId))).toEqual(new Set([A, B]));
+  });
+
+  it('cannot change anything', async () => {
+    const changed = await withMyWorkspaces('sara', (tx) =>
+      tx.update(workspaces).set({ name: 'hacked' }).returning(),
+    );
+    expect(changed).toEqual([]);
+  });
+});
+
+describe('withNewWorkspace', () => {
+  it('sees nothing of the workspaces you already have', async () => {
+    const seen = await withNewWorkspace('sara', (tx) => tx.select().from(workspaces));
+    expect(seen).toEqual([]);
+  });
+
+  it('cannot write into an existing workspace', async () => {
+    const attempt = withNewWorkspace('sara', (tx) =>
+      tx.insert(workspaceMembers).values({ workspaceId: B, userId: 'sara', role: 'owner' }),
+    );
+    await expect(attempt).rejects.toMatchObject({ cause: { code: REFUSED } });
   });
 });

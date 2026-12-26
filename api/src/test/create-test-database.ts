@@ -28,6 +28,8 @@ export default async function setup() {
 
   // The test processes start after this and inherit it.
   process.env.DATABASE_URL = useTestDatabase(appUrl);
+  process.env.BETTER_AUTH_URL = 'http://localhost:5173';
+  process.env.BETTER_AUTH_SECRET = 'only-for-tests-only-for-tests-only-for-tests';
 }
 
 async function runAsOwner(url: string, work: (client: pg.Client) => Promise<void>) {
