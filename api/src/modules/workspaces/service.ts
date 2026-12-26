@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Workspace } from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
@@ -12,6 +11,7 @@ import {
 } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
 import { lockWorkspace, requirePermission, type Actor } from '../access.js';
+import { slugsToTry } from '../slug.js';
 
 /** What everyone in a workspace may see of it. Their own role is added to this. */
 export const workspaceFields = {
@@ -136,13 +136,11 @@ export async function deleteWorkspace(
   });
 }
 
-/** Tries "acme" first, then "acme-3f9a1c" if another workspace has it. */
 async function insertWithFreeSlug(
   tx: WorkspaceTx,
   values: { id: string; name: string; createdBy: string },
 ): Promise<string> {
-  const base = toSlug(values.name);
-  for (const slug of [base, `${base}-${randomBytes(3).toString('hex')}`]) {
+  for (const slug of slugsToTry(values.name, 'workspace')) {
     // We cannot look for a taken slug first, because row-level security hides
     // other workspaces. The unique rule still sees them, so let it decide.
     const inserted = await tx
@@ -153,17 +151,4 @@ async function insertWithFreeSlug(
     if (inserted.length > 0) return slug;
   }
   throw new Error('Could not find a free slug');
-}
-
-/** "Café Acme!" becomes "cafe-acme". */
-export function toSlug(name: string): string {
-  const slug = name
-    .normalize('NFKD') // splits é into e and an accent
-    .replace(/\p{Mark}/gu, '') // drops the accent
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .slice(0, 40)
-    .replace(/^-|-$/g, '');
-  // A name with no Latin letters or digits, such as "東京".
-  return slug || 'workspace';
 }

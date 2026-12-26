@@ -13,7 +13,7 @@ import {
   type Person,
 } from '../../test/http.js';
 import { appPool, rawSql, waitUntilBlockedBy } from '../../test/raw-sql.js';
-import { toSlug } from './service.js';
+import { toSlug } from '../slug.js';
 
 // Sends real HTTP requests through the whole API, with real sign-ups.
 
@@ -190,7 +190,7 @@ describe('creating a workspace', () => {
     ['東京', 'workspace'],
     ['a'.repeat(39) + ' bc', 'a'.repeat(39)],
   ])('turns the name %j into the address %s', (name, slug) => {
-    expect(toSlug(name)).toBe(slug);
+    expect(toSlug(name, 'workspace')).toBe(slug);
   });
 });
 

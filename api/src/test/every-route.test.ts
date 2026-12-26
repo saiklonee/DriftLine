@@ -22,6 +22,7 @@ let tom: Person;
 let workspace: Workspace;
 let inviteId: string;
 let token: string;
+let projectId: string;
 
 beforeAll(async () => {
   [sara, lee, tom] = await Promise.all([signUp('Sara'), signUp('Lee'), signUp('Tom')]);
@@ -30,6 +31,9 @@ beforeAll(async () => {
   const url = `/api/workspaces/${workspace.id}/invites`;
   const invite = { email: tom.email, role: 'member' };
   token = (await send('POST', url, sara.cookie, invite)).json().token;
+  const project = { name: 'Launch', dueOn: null };
+  const projects = `/api/workspaces/${workspace.id}/projects`;
+  projectId = (await send('POST', projects, sara.cookie, project)).json().id;
   inviteId = (await send('GET', url, sara.cookie)).json()[0].id;
 });
 afterAll(closeAll);
@@ -46,6 +50,11 @@ const bodies: Record<string, object | undefined> = {
   'GET /api/workspaces/:id/invites': undefined,
   'POST /api/workspaces/:id/invites': { email: 'new@test.invalid', role: 'member' },
   'DELETE /api/workspaces/:id/invites/:inviteId': undefined,
+  'GET /api/workspaces/:id/projects': undefined,
+  'POST /api/workspaces/:id/projects': { name: 'New', dueOn: '2030-01-31' },
+  'PATCH /api/workspaces/:id/projects/:projectId': { name: 'Changed' },
+  'PUT /api/workspaces/:id/projects/:projectId/image': { image: null },
+  'DELETE /api/workspaces/:id/projects/:projectId': undefined,
   'GET /api/workspaces/:id/audit': undefined,
 };
 const names = Object.keys(bodies);
@@ -55,13 +64,14 @@ function call(name: string, person?: Person) {
   const url = path
     .replace(':id', workspace.id)
     .replace(':userId', lee.id)
-    .replace(':inviteId', inviteId);
+    .replace(':inviteId', inviteId)
+    .replace(':projectId', projectId);
   return send(method, url, person?.cookie, bodies[name]);
 }
 
 /** Everything saved in the workspace, to see whether anything changed. */
 async function snapshot() {
-  const tables = ['workspaces', 'workspace_members', 'invites', 'audit_log'];
+  const tables = ['workspaces', 'workspace_members', 'invites', 'projects', 'audit_log'];
   const read = (table: string) => rawSql({ workspaceId: workspace.id }, `SELECT * FROM ${table}`);
   return (await Promise.all(tables.map(read))).map((result) => result.rows);
 }

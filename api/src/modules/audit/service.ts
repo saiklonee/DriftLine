@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { auditPageSchema, type AuditPage } from '@driftline/shared';
 import { user } from '../../db/auth-schema.js';
-import { auditLog } from '../../db/schema.js';
+import { auditLog, projects } from '../../db/schema.js';
 import { withWorkspace } from '../../db/withWorkspace.js';
 import { requirePermission } from '../access.js';
 
@@ -35,6 +35,7 @@ export async function listAudit(
         actorId: actor.id,
         actorName: actor.name,
         memberName: member.name,
+        projectName: projects.name,
         before: auditLog.before,
         after: auditLog.after,
         createdAt: auditLog.createdAt,
@@ -42,6 +43,15 @@ export async function listAudit(
       .from(auditLog)
       .innerJoin(actor, eq(actor.id, auditLog.actorUserId))
       .leftJoin(member, and(eq(auditLog.entityType, 'member'), eq(member.id, auditLog.entityId)))
+      .leftJoin(
+        projects,
+        and(
+          eq(projects.workspaceId, workspaceId),
+          eq(auditLog.entityType, 'project'),
+          // entity_id is text, because people have text ids and projects have uuids.
+          eq(sql`${projects.id}::text`, auditLog.entityId),
+        ),
+      )
       .where(and(eq(auditLog.workspaceId, workspaceId), olderThanCursor))
       .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
       .limit(PAGE_SIZE + 1); // one extra, to know whether there is a next page

@@ -7,6 +7,7 @@ describe('can', () => {
     ['workspace.delete', { owner: true, admin: false, member: false }],
     ['members.manage', { owner: true, admin: true, member: false }],
     ['invites.manage', { owner: true, admin: true, member: false }],
+    ['projects.manage', { owner: true, admin: true, member: false }],
     ['audit.read', { owner: true, admin: true, member: false }],
   ] as const)('%s', (action, expected) => {
     expect({

@@ -6,6 +6,7 @@ import { handleError, HttpError } from './errors.js';
 import { auditRoutes } from './modules/audit/routes.js';
 import { inviteRoutes } from './modules/invites/routes.js';
 import { memberRoutes } from './modules/members/routes.js';
+import { projectRoutes } from './modules/projects/routes.js';
 import { workspaceRoutes } from './modules/workspaces/routes.js';
 
 // Builds the app without starting it, so tests can send requests to it
@@ -34,6 +35,7 @@ export function buildApp(options: FastifyServerOptions = {}) {
   app.register(workspaceRoutes);
   app.register(memberRoutes);
   app.register(inviteRoutes);
+  app.register(projectRoutes);
   app.register(auditRoutes);
 
   return app;

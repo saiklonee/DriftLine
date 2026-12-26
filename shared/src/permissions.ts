@@ -7,6 +7,7 @@ const allowedRoles = {
   'workspace.delete': ['owner'],
   'members.manage': ['owner', 'admin'],
   'invites.manage': ['owner', 'admin'],
+  'projects.manage': ['owner', 'admin'],
   'audit.read': ['owner', 'admin'],
 } satisfies Record<string, Role[]>;
 

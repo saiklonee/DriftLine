@@ -6,6 +6,7 @@ import { WorkspaceBar } from '../components/WorkspaceBar';
 import { Button } from '../components/ui/Button';
 import { FormError, LoadError } from '../components/ui/Messages';
 import { useAudit, useMembers } from '../lib/queries';
+import { formatDay } from '../lib/days';
 import { useWorkspace } from '../lib/shell';
 
 export function AuditPage() {
@@ -13,7 +14,7 @@ export function AuditPage() {
   return (
     <>
       <title>{`${workspace.name} audit log | Driftline`}</title>
-      <WorkspaceBar page="Audit log" />
+      <WorkspaceBar path={[{ name: 'Audit log' }]} />
       <div className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-10">
         <h1 className="heading text-2xl">Audit log</h1>
         {can(workspace.role, 'audit.read') ? (
@@ -86,7 +87,7 @@ function Entry({ entry, photo }: { entry: AuditEntry; photo?: string | null }) {
 }
 
 /** Finishes the sentence that starts with the person's name. */
-function describe({ action, before, after, memberName }: AuditEntry): ReactNode {
+function describe({ action, before, after, memberName, projectName }: AuditEntry): ReactNode {
   switch (action) {
     case 'workspace.created':
       return (
@@ -133,6 +134,47 @@ function describe({ action, before, after, memberName }: AuditEntry): ReactNode 
       );
     case 'member.left':
       return <>left the workspace</>;
+    case 'project.created':
+      return (
+        <>
+          created the project <Strong>{after?.name}</Strong>
+        </>
+      );
+    case 'project.changed':
+      return (
+        <>
+          {after?.name !== undefined && (
+            <>
+              renamed the project from <Strong>{before?.name}</Strong> to{' '}
+              <Strong>{after.name}</Strong>
+              {after.dueOn !== undefined && ' and '}
+            </>
+          )}
+          {after?.dueOn === null && (
+            <>
+              removed the due date of <Strong>{projectName}</Strong>
+            </>
+          )}
+          {typeof after?.dueOn === 'string' && (
+            <>
+              set the due date of <Strong>{projectName}</Strong> to{' '}
+              <Strong>{formatDay(after.dueOn)}</Strong>
+            </>
+          )}
+        </>
+      );
+    case 'project.image_changed':
+      return (
+        <>
+          {after?.hasImage ? 'changed' : 'removed'} the picture of <Strong>{projectName}</Strong>
+        </>
+      );
+    case 'project.deleted':
+      return (
+        <>
+          deleted the project <Strong>{projectName}</Strong>
+        </>
+      );
   }
 }
 
