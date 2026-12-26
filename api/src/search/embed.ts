@@ -1,4 +1,5 @@
 import { Worker } from 'node:worker_threads';
+import { workerFile } from './model-files.js';
 import { toTokens } from './tokens.js';
 
 // Turns a text into 384 numbers. Texts with a similar meaning get similar numbers. The
@@ -36,7 +37,7 @@ function askModel(tokens: number[]): Promise<Float32Array> {
 }
 
 function startWorker() {
-  const started = new Worker(new URL('../../model/worker.mjs', import.meta.url));
+  const started = new Worker(workerFile());
   started.on('message', (answer: Answer) => {
     const question = waiting.get(answer.id);
     waiting.delete(answer.id);

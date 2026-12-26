@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { URL } from 'node:url';
 import { parentPort } from 'node:worker_threads';
 import * as ort from 'onnxruntime-web/wasm';
+// The library loads this file by itself, but Vercel only takes along files that are named here.
+import 'onnxruntime-web/ort-wasm-simd-threaded.mjs';
 
 // The model in a thread of its own. It calculates without a pause, up to 0.15 seconds for a
 // long text, and in the main thread every other request would have to wait for it.

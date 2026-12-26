@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { vocabularyFile } from './model-files.js';
 
 // Cuts a text into the word pieces that the search model knows, and gives back their
 // numbers. The model was trained with exactly this way of cutting (WordPiece, as in BERT).
@@ -11,8 +12,7 @@ let numbers: Map<string, number> | undefined;
 /** One word piece in each line. Its number is the number of the line. */
 function vocabulary() {
   if (!numbers) {
-    const file = new URL('../../model/vocab.txt', import.meta.url);
-    const pieces = readFileSync(file, 'utf8').trimEnd().split('\n');
+    const pieces = readFileSync(vocabularyFile(), 'utf8').trimEnd().split('\n');
     numbers = new Map(pieces.map((piece, index) => [piece, index]));
   }
   return numbers;
