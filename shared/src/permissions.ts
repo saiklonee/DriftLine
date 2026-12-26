@@ -8,6 +8,8 @@ const allowedRoles = {
   'members.manage': ['owner', 'admin'],
   'invites.manage': ['owner', 'admin'],
   'projects.manage': ['owner', 'admin'],
+  // Delete what someone else wrote in a comment or in the chat.
+  'discussion.moderate': ['owner', 'admin'],
   'audit.read': ['owner', 'admin'],
 } satisfies Record<string, Role[]>;
 

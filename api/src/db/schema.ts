@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   check,
   date,
   doublePrecision,
@@ -20,7 +21,7 @@ import { user } from './auth-schema.js';
 // The workspace tables. Each row belongs to exactly one workspace.
 // This file only describes columns. The row-level security policies that keep
 // workspaces apart are plain SQL, in migrations/0001_row_level_security.sql and
-// migrations/0006_work_row_level_security.sql.
+// migrations/0006_work_row_level_security.sql and 0008_chat_row_level_security.sql.
 
 export const workspaceRole = pgEnum('workspace_role', ['owner', 'admin', 'member']);
 
@@ -36,6 +37,9 @@ export const workspaces = pgTable('workspaces', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   // Set instead of deleting the row, so the audit history survives.
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  // Counts every change in the workspace: 1, 2, 3. A browser that saw change 41 and
+  // hears that the last one is 43 knows that it missed two. See audit.ts.
+  lastChange: bigint('last_change', { mode: 'number' }).notNull().default(0),
 });
 
 export const workspaceMembers = pgTable(
@@ -98,12 +102,25 @@ export const auditLog = pgTable(
     // Empty when something is created (no before) or removed (no after).
     before: jsonb('before'),
     after: jsonb('after'),
+    // The project it happened in, if any. Empty for older rows and for changes to
+    // the workspace itself.
+    projectId: uuid('project_id'),
+    // The number of this change in its workspace (see workspaces.last_change).
+    // Empty for rows from before live updates existed.
+    seq: bigint('seq', { mode: 'number' }),
     requestId: text('request_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     // The audit page reads one workspace, newest first.
     index('audit_log_workspace_created_idx').on(table.workspaceId, table.createdAt, table.id),
+    // For "what happened after change 41?". It also proves that no number repeats.
+    unique('audit_log_workspace_seq_key').on(table.workspaceId, table.seq),
+    foreignKey({
+      name: 'audit_log_project_fk',
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projects.workspaceId, projects.id],
+    }),
   ],
 );
 
@@ -252,5 +269,41 @@ export const comments = pgTable(
       foreignColumns: [tasks.workspaceId, tasks.id],
     }),
     index('comments_task_created_idx').on(table.workspaceId, table.taskId, table.createdAt),
+  ],
+);
+
+// Project chat. A message can be deleted, but never rewritten: the database does not
+// even let the app login change `body`. In Stage 5 the AI quotes messages as proof.
+export const messages = pgTable(
+  'messages',
+  {
+    // Chosen by the browser. Sending the same message again after a lost answer
+    // then finds the first one, instead of adding a second.
+    id: uuid('id').notNull(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    authorId: text('author_id')
+      .notNull()
+      .references(() => user.id),
+    body: text('body').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  },
+  (table) => [
+    // Starts with the workspace, for the same reason as in task_dependencies.
+    primaryKey({ name: 'messages_pk', columns: [table.workspaceId, table.id] }),
+    foreignKey({
+      name: 'messages_project_fk',
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projects.workspaceId, projects.id],
+    }),
+    index('messages_project_created_idx').on(
+      table.workspaceId,
+      table.projectId,
+      table.createdAt,
+      table.id,
+    ),
   ],
 );

@@ -9,6 +9,10 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@dnd-kit/abstract": "0.5.4",
+    "@dnd-kit/dom": "0.5.4",
+    "@dnd-kit/helpers": "0.5.4",
+    "@dnd-kit/react": "0.5.4",
     "@driftline/shared": "^0.0.0",
     "@fontsource-variable/mona-sans": "^6.0.0",
     "@gsap/react": "^2.1.2",

@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import type { Role, Workspace } from '@driftline/shared';
+import type { Project, Role, Task, TaskStatus, Workspace } from '@driftline/shared';
 import { expect } from 'vitest';
 import { buildApp } from '../build-app.js';
 import { appPool, rawSql } from './raw-sql.js';
@@ -70,6 +70,33 @@ export async function addMember(workspace: Workspace, owner: Person, person: Per
     'INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, $3)',
     [workspace.id, person.id, role],
   );
+}
+
+/** A project, and a short way to add tasks to it. */
+export async function createProject(workspace: Workspace, owner: Person, name = 'Launch') {
+  const url = `/api/workspaces/${workspace.id}/projects`;
+  const response = await send('POST', url, owner.cookie, { name, dueOn: null });
+  expect(response.statusCode).toBe(201);
+  const project: Project = response.json();
+
+  async function addTask(title: string, status: TaskStatus = 'todo'): Promise<Task> {
+    const added = await send('POST', `${url}/${project.id}/tasks`, owner.cookie, { title, status });
+    expect(added.statusCode).toBe(201);
+    return added.json();
+  }
+  return { project, addTask };
+}
+
+/** Opens a live connection, the way a browser does. */
+export async function openLive(
+  workspace: Workspace,
+  person: Person,
+  { after = workspace.lastChange, origin = ORIGIN } = {},
+) {
+  await app.ready();
+  return app.injectWS(`/api/workspaces/${workspace.id}/live?after=${after}`, {
+    headers: { cookie: person.cookie, origin },
+  });
 }
 
 export async function closeAll() {

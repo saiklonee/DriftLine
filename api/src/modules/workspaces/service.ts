@@ -19,6 +19,7 @@ export const workspaceFields = {
   name: workspaces.name,
   slug: workspaces.slug,
   logo: workspaces.logo,
+  lastChange: workspaces.lastChange,
 };
 
 export async function listWorkspaces(userId: string): Promise<Workspace[]> {
@@ -58,7 +59,7 @@ export async function createWorkspace(actor: Actor, name: string): Promise<Works
       entityId: workspaceId,
       after: { name, slug },
     });
-    return { id: workspaceId, name, slug, logo: null, role: 'owner' };
+    return { id: workspaceId, name, slug, logo: null, role: 'owner', lastChange: 1 };
   });
 }
 
@@ -81,7 +82,14 @@ export async function renameWorkspace(
       before: { name: before.name },
       after: { name },
     });
-    return { id: workspaceId, name, slug: before.slug, logo: before.logo, role };
+    return {
+      id: workspaceId,
+      name,
+      slug: before.slug,
+      logo: before.logo,
+      role,
+      lastChange: before.lastChange + 1,
+    };
   });
 }
 

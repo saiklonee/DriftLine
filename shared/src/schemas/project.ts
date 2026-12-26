@@ -15,6 +15,10 @@ export const projectSchema = z.object({
   slug: z.string(),
   image: z.string().nullable(),
   dueOn: z.string().nullable(),
+  taskCount: z.int(),
+  doneCount: z.int(),
+  /** When someone else last wrote in the chat. Null if nobody has. */
+  lastMessageAt: z.coerce.date().nullable(),
 });
 export type Project = z.infer<typeof projectSchema>;
 

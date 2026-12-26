@@ -79,6 +79,7 @@ export async function revokeInvite(
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
     requirePermission(role, 'invites.manage');
+    await lockWorkspace(tx, workspaceId);
     const [revoked] = await tx
       .update(invites)
       .set({ revokedAt: new Date() })

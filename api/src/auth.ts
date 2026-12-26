@@ -4,6 +4,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { profileSchema, type CurrentUser, type Profile } from '@driftline/shared';
 import { authDatabase } from './db/withWorkspace.js';
+import { describeError, withoutValues } from './describe-error.js';
 import { HttpError } from './errors.js';
 
 // Better Auth hashes passwords, creates sessions and sets the session cookie.
@@ -11,6 +12,13 @@ import { HttpError } from './errors.js';
 const auth = betterAuth({
   database: authDatabase,
   emailAndPassword: { enabled: true },
+  // Its own log would print the session code when the database cannot be reached.
+  logger: {
+    log(level, message, ...details) {
+      const errors = details.filter((detail) => detail instanceof Error).map(describeError);
+      console[level]('[Better Auth]', withoutValues(message), ...errors);
+    },
+  },
   // Better Auth would save any text as a name or photo, so check them ourselves.
   databaseHooks: {
     user: {
@@ -65,13 +73,18 @@ export async function authRoutes(app: FastifyInstance) {
   });
 }
 
-/** Check 1 of every protected route: is someone logged in? If not, 401. */
+/**
+ * Check 1 of every protected route: is someone logged in? If not, 401.
+ * A live connection has no `reply`, because its answer cannot carry a cookie.
+ */
 export async function requireUser(
   request: FastifyRequest,
-  reply: FastifyReply,
+  reply?: FastifyReply,
 ): Promise<CurrentUser> {
   const { headers, response: session } = await auth.api.getSession({
     headers: fromNodeHeaders(request.headers),
+    // Do not use up today's extension when we cannot send the fresh cookie.
+    query: { disableRefresh: !reply },
     returnHeaders: true,
   });
   if (!session) throw new HttpError(401, 'Log in to continue.');
@@ -79,7 +92,7 @@ export async function requireUser(
   // About once a day Better Auth extends the session and sends a fresh cookie.
   // Pass it on, or active people would be logged out after a week.
   const cookies = headers.getSetCookie();
-  if (cookies.length > 0) reply.header('set-cookie', cookies);
+  if (cookies.length > 0) reply?.header('set-cookie', cookies);
 
   const { id, name, email, image } = session.user;
   return { id, name, email, image: image ?? null };

@@ -16,6 +16,17 @@ export const auditActionSchema = z.enum([
   'project.changed',
   'project.image_changed',
   'project.deleted',
+  'task.created',
+  'task.changed',
+  'task.moved',
+  'task.deleted',
+  'task.dependency_added',
+  'task.dependency_removed',
+  'comment.created',
+  'comment.edited',
+  'comment.deleted',
+  'message.sent',
+  'message.deleted',
 ]);
 export type AuditAction = z.infer<typeof auditActionSchema>;
 
@@ -28,8 +39,10 @@ export const auditEntrySchema = z.object({
   actorName: z.string(),
   /** The member the change was about. Null when it was not about a member. */
   memberName: z.string().nullable(),
-  /** The project the change was about, with the name it has now. */
+  /** The project it happened in, with the name it has now. */
   projectName: z.string().nullable(),
+  /** The task the change was about, with the title it has now. */
+  taskTitle: z.string().nullable(),
   before: valuesSchema,
   after: valuesSchema,
   createdAt: z.coerce.date(),

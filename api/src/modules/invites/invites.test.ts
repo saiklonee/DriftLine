@@ -67,7 +67,7 @@ describe('inviting', () => {
     });
     const joined = await accept(token, lee);
     expect(joined.statusCode).toBe(200);
-    expect(joined.json()).toEqual({ ...workspace, role: 'admin' });
+    expect(joined.json()).toEqual({ ...workspace, role: 'admin', lastChange: 3 });
 
     expect((await send('GET', `/api/workspaces/${workspace.id}`, lee.cookie)).json().role).toBe(
       'admin',

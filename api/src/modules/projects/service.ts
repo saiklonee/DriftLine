@@ -1,10 +1,10 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, max, ne, sql } from 'drizzle-orm';
 import type { NewProject, Project, ProjectChange } from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
-import { projects } from '../../db/schema.js';
+import { messages, projects, tasks } from '../../db/schema.js';
 import { withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
-import { requirePermission, type Actor } from '../access.js';
+import { lockWorkspace, requirePermission, type Actor } from '../access.js';
 import { slugsToTry } from '../slug.js';
 
 const projectFields = {
@@ -16,13 +16,53 @@ const projectFields = {
 };
 
 export async function listProjects(userId: string, workspaceId: string): Promise<Project[]> {
-  return withWorkspace(userId, workspaceId, (tx) =>
-    tx
-      .select(projectFields)
+  return withWorkspace(userId, workspaceId, async (tx) => {
+    const counts = tx
+      .select({
+        projectId: tasks.projectId,
+        taskCount: count().as('task_count'),
+        doneCount: sql<number>`(count(*) FILTER (WHERE ${tasks.status} = 'done'))::int`.as(
+          'done_count',
+        ),
+      })
+      .from(tasks)
+      .where(and(eq(tasks.workspaceId, workspaceId), isNull(tasks.deletedAt)))
+      .groupBy(tasks.projectId)
+      .as('counts');
+    const chat = tx
+      .select({
+        projectId: messages.projectId,
+        lastMessageAt: max(messages.createdAt).as('last_message_at'),
+      })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.workspaceId, workspaceId),
+          ne(messages.authorId, userId),
+          isNull(messages.deletedAt),
+        ),
+      )
+      .groupBy(messages.projectId)
+      .as('chat');
+
+    const rows = await tx
+      .select({
+        ...projectFields,
+        taskCount: counts.taskCount,
+        doneCount: counts.doneCount,
+        lastMessageAt: chat.lastMessageAt,
+      })
       .from(projects)
+      .leftJoin(counts, eq(counts.projectId, projects.id))
+      .leftJoin(chat, eq(chat.projectId, projects.id))
       .where(and(eq(projects.workspaceId, workspaceId), isNull(projects.deletedAt)))
-      .orderBy(asc(projects.name), asc(projects.id)),
-  );
+      .orderBy(asc(projects.name), asc(projects.id));
+    return rows.map((row) => ({
+      ...row,
+      taskCount: row.taskCount ?? 0,
+      doneCount: row.doneCount ?? 0,
+    }));
+  });
 }
 
 export async function createProject(
@@ -32,6 +72,7 @@ export async function createProject(
 ): Promise<Project> {
   return withWorkspace(actor.userId, workspaceId, async (tx, role) => {
     requirePermission(role, 'projects.manage');
+    await lockWorkspace(tx, workspaceId);
     const project = await insertWithFreeSlug(tx, {
       workspaceId,
       name,
@@ -40,6 +81,7 @@ export async function createProject(
     });
     await writeAudit(tx, {
       workspaceId,
+      projectId: project.id,
       actorUserId: actor.userId,
       requestId: actor.requestId,
       action: 'project.created',
@@ -60,7 +102,8 @@ export async function changeProject(
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
     requirePermission(role, 'projects.manage');
-    const project = await lockProject(tx, workspaceId, projectId);
+    await lockWorkspace(tx, workspaceId);
+    const project = await findProject(tx, workspaceId, projectId);
 
     // Only what is really different, so the history has no empty entries.
     const before: ProjectChange = {};
@@ -78,6 +121,7 @@ export async function changeProject(
     await tx.update(projects).set(after).where(isProject(workspaceId, projectId));
     await writeAudit(tx, {
       workspaceId,
+      projectId,
       actorUserId: actor.userId,
       requestId: actor.requestId,
       action: 'project.changed',
@@ -98,10 +142,12 @@ export async function changeImage(
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
     requirePermission(role, 'projects.manage');
-    const project = await lockProject(tx, workspaceId, projectId);
+    await lockWorkspace(tx, workspaceId);
+    const project = await findProject(tx, workspaceId, projectId);
     await tx.update(projects).set({ image }).where(isProject(workspaceId, projectId));
     await writeAudit(tx, {
       workspaceId,
+      projectId,
       actorUserId: actor.userId,
       requestId: actor.requestId,
       action: 'project.image_changed',
@@ -122,11 +168,13 @@ export async function deleteProject(
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
     requirePermission(role, 'projects.manage');
-    await lockProject(tx, workspaceId, projectId);
+    await lockWorkspace(tx, workspaceId);
+    await findProject(tx, workspaceId, projectId);
     const deletedAt = new Date();
     await tx.update(projects).set({ deletedAt }).where(isProject(workspaceId, projectId));
     await writeAudit(tx, {
       workspaceId,
+      projectId,
       actorUserId: actor.userId,
       requestId: actor.requestId,
       action: 'project.deleted',
@@ -138,13 +186,12 @@ export async function deleteProject(
   });
 }
 
-/** Reads the project and makes other changes to it wait until we are done. */
-async function lockProject(tx: WorkspaceTx, workspaceId: string, projectId: string) {
+/** Finds a project that is not deleted. */
+export async function findProject(tx: WorkspaceTx, workspaceId: string, projectId: string) {
   const [project] = await tx
     .select()
     .from(projects)
-    .where(and(isProject(workspaceId, projectId), isNull(projects.deletedAt)))
-    .for('update');
+    .where(and(isProject(workspaceId, projectId), isNull(projects.deletedAt)));
   if (!project) throw new HttpError(404, 'Project not found.');
   return project;
 }
@@ -165,7 +212,7 @@ async function insertWithFreeSlug(
       .values({ ...values, slug })
       .onConflictDoNothing({ target: [projects.workspaceId, projects.slug] })
       .returning(projectFields);
-    if (project) return project;
+    if (project) return { ...project, taskCount: 0, doneCount: 0, lastMessageAt: null };
   }
   throw new Error('Could not find a free slug');
 }

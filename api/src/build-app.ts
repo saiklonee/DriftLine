@@ -1,12 +1,17 @@
 import { randomUUID } from 'node:crypto';
+import websocket from '@fastify/websocket';
 import Fastify, { type FastifyServerOptions } from 'fastify';
 import type { Health } from '@driftline/shared';
 import { authRoutes } from './auth.js';
 import { handleError, HttpError } from './errors.js';
+import { liveRoutes } from './live/routes.js';
 import { auditRoutes } from './modules/audit/routes.js';
+import { commentRoutes } from './modules/comments/routes.js';
 import { inviteRoutes } from './modules/invites/routes.js';
 import { memberRoutes } from './modules/members/routes.js';
+import { messageRoutes } from './modules/messages/routes.js';
 import { projectRoutes } from './modules/projects/routes.js';
+import { taskRoutes } from './modules/tasks/routes.js';
 import { workspaceRoutes } from './modules/workspaces/routes.js';
 
 // Builds the app without starting it, so tests can send requests to it
@@ -19,9 +24,11 @@ export function buildApp(options: FastifyServerOptions = {}) {
   app.setErrorHandler(handleError);
 
   // Stops another website from sending a change with this user's cookie (CSRF).
-  // Browsers add the Origin header themselves, and a page cannot fake it.
+  // Browsers add the Origin header themselves, and a page cannot fake it. A live
+  // connection starts as a GET, but another website could then read what we send.
   app.addHook('onRequest', async (request) => {
-    const changesNothing = request.method === 'GET' || request.method === 'HEAD';
+    const isRead = request.method === 'GET' || request.method === 'HEAD';
+    const changesNothing = isRead && !request.headers.upgrade;
     if (!changesNothing && request.headers.origin !== process.env.BETTER_AUTH_URL) {
       throw new HttpError(403, 'This request did not come from Driftline.');
     }
@@ -36,7 +43,13 @@ export function buildApp(options: FastifyServerOptions = {}) {
   app.register(memberRoutes);
   app.register(inviteRoutes);
   app.register(projectRoutes);
+  app.register(taskRoutes);
+  app.register(commentRoutes);
+  app.register(messageRoutes);
   app.register(auditRoutes);
+  // A browser only ever says which project it shows, so 1 KB is plenty.
+  app.register(websocket, { options: { maxPayload: 1024 } });
+  app.register(liveRoutes);
 
   return app;
 }

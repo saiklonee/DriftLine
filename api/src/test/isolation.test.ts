@@ -82,6 +82,12 @@ async function createWork(workspaceId: string, ownerId: string): Promise<Work> {
     `INSERT INTO comments (workspace_id, task_id, author_id, body) VALUES ($1, $2, $3, 'Hello')`,
     [workspaceId, second, ownerId],
   );
+  await rawSql(
+    owner,
+    `INSERT INTO messages (id, workspace_id, project_id, author_id, body)
+     VALUES (gen_random_uuid(), $1, $2, $3, 'Hello')`,
+    [workspaceId, project, ownerId],
+  );
   return { project, first, second };
 }
 
@@ -236,6 +242,11 @@ describe('raw SQL writes from A into B', () => {
       `INSERT INTO comments (workspace_id, task_id, author_id, body)
        SELECT $1, task_id, 'sara', 'x' FROM comments LIMIT 1`,
     ],
+    [
+      'write in the chat',
+      `INSERT INTO messages (id, workspace_id, project_id, author_id, body)
+       SELECT gen_random_uuid(), $1, project_id, 'sara', 'x' FROM messages LIMIT 1`,
+    ],
     ['move an invite there', `UPDATE invites SET workspace_id = $1`],
     ['move a project there', `UPDATE projects SET workspace_id = $1`],
     [
@@ -276,6 +287,23 @@ describe('links from A to something in B', () => {
                    VALUES ($1, $2, 'sara', 'x')`;
     await expect(rawSql(sara, query, [A, b().first])).rejects.toMatchObject(
       refused('comments_task_fk'),
+    );
+  });
+
+  it("cannot write in the chat of B's project", async () => {
+    const query = `INSERT INTO messages (id, workspace_id, project_id, author_id, body)
+                   VALUES (gen_random_uuid(), $1, $2, 'sara', 'x')`;
+    await expect(rawSql(sara, query, [A, b().project])).rejects.toMatchObject(
+      refused('messages_project_fk'),
+    );
+  });
+
+  it("cannot say that something happened in B's project", async () => {
+    const query = `INSERT INTO audit_log
+                     (workspace_id, project_id, actor_user_id, action, entity_type, entity_id)
+                   VALUES ($1, $2, 'sara', 'x', 'x', 'x')`;
+    await expect(rawSql(sara, query, [A, b().project])).rejects.toMatchObject(
+      refused('audit_log_project_fk'),
     );
   });
 
@@ -351,8 +379,13 @@ describe('rules the database keeps for work', () => {
     await expect(rawSql(sara, query)).rejects.toMatchObject({ constraint: 'tasks_assignee_fk' });
   });
 
-  it.each(['projects', 'tasks', 'comments'])('never deletes rows from %s', async (table) => {
+  it.each(['projects', 'tasks', 'comments', 'messages'])('never deletes rows from %s', async (table) => {
     await expect(rawSql(sara, `DELETE FROM ${table}`)).rejects.toMatchObject({ code: REFUSED });
+  });
+
+  it('never changes the words of a message', async () => {
+    const query = `UPDATE messages SET body = 'I never said this'`;
+    await expect(rawSql(sara, query)).rejects.toMatchObject({ code: REFUSED });
   });
 
   it('never changes a dependency, only adds or removes one', async () => {

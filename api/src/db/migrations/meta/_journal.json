@@ -50,6 +50,20 @@
       "when": 1798261769176,
       "tag": "0006_work_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798272075989,
+      "tag": "0007_live_updates_and_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798272076562,
+      "tag": "0008_chat_row_level_security",
+      "breakpoints": true
     }
   ]
 }

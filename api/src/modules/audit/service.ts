@@ -1,8 +1,8 @@
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { auditPageSchema, type AuditPage } from '@driftline/shared';
 import { user } from '../../db/auth-schema.js';
-import { auditLog, projects } from '../../db/schema.js';
+import { auditLog, projects, tasks } from '../../db/schema.js';
 import { withWorkspace } from '../../db/withWorkspace.js';
 import { requirePermission } from '../access.js';
 
@@ -36,6 +36,7 @@ export async function listAudit(
         actorName: actor.name,
         memberName: member.name,
         projectName: projects.name,
+        taskTitle: tasks.title,
         before: auditLog.before,
         after: auditLog.after,
         createdAt: auditLog.createdAt,
@@ -47,9 +48,23 @@ export async function listAudit(
         projects,
         and(
           eq(projects.workspaceId, workspaceId),
-          eq(auditLog.entityType, 'project'),
-          // entity_id is text, because people have text ids and projects have uuids.
-          eq(sql`${projects.id}::text`, auditLog.entityId),
+          or(
+            eq(projects.id, auditLog.projectId),
+            // Older rows have no project_id. entity_id is text, because people have
+            // text ids and projects have uuids.
+            and(
+              eq(auditLog.entityType, 'project'),
+              eq(sql`${projects.id}::text`, auditLog.entityId),
+            ),
+          ),
+        ),
+      )
+      .leftJoin(
+        tasks,
+        and(
+          eq(tasks.workspaceId, workspaceId),
+          eq(auditLog.entityType, 'task'),
+          eq(sql`${tasks.id}::text`, auditLog.entityId),
         ),
       )
       .where(and(eq(auditLog.workspaceId, workspaceId), olderThanCursor))

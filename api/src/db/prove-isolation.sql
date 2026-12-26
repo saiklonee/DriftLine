@@ -46,6 +46,8 @@ INSERT INTO task_dependencies (workspace_id, project_id, task_id, depends_on_id,
   VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000003', 'bbbbbbbb-0000-4000-8000-000000000002', 'proof-lee');
 INSERT INTO comments (workspace_id, task_id, author_id, body)
   VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000002', 'proof-lee', 'Comment B');
+INSERT INTO messages (id, workspace_id, project_id, author_id, body)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000004', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'proof-lee', 'Message B');
 
 SELECT set_config('app.user_id', 'proof-sara', true),
        set_config('app.workspace_id', 'aaaaaaaa-0000-4000-8000-000000000000', true);
@@ -66,6 +68,8 @@ INSERT INTO task_dependencies (workspace_id, project_id, task_id, depends_on_id,
   VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000003', 'aaaaaaaa-0000-4000-8000-000000000002', 'proof-sara');
 INSERT INTO comments (workspace_id, task_id, author_id, body)
   VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000002', 'proof-sara', 'Comment A');
+INSERT INTO messages (id, workspace_id, project_id, author_id, body)
+  VALUES ('aaaaaaaa-0000-4000-8000-000000000004', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'proof-sara', 'Message A');
 
 -- From here on we are Sara, inside workspace A ---------------------------------
 
@@ -82,7 +86,8 @@ BEGIN
   ASSERT (SELECT array_agg(title ORDER BY title) FROM tasks) = ARRAY['Task A1', 'Task A2'], 'tasks leaked';
   ASSERT (SELECT array_agg(created_by) FROM task_dependencies) = ARRAY['proof-sara'], 'task_dependencies leaked';
   ASSERT (SELECT array_agg(body) FROM comments) = ARRAY['Comment A'], 'comments leaked';
-  RAISE NOTICE 'PASS  in workspace A, all 8 tables show A''s rows and hide B''s';
+  ASSERT (SELECT array_agg(body) FROM messages) = ARRAY['Message A'], 'messages leaked';
+  RAISE NOTICE 'PASS  in workspace A, all 9 tables show A''s rows and hide B''s';
 END $$;
 
 DO $$
@@ -110,6 +115,9 @@ BEGIN
   UPDATE comments SET body = 'Hacked' WHERE body = 'Comment B';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'changed a comment of workspace B';
+  UPDATE messages SET deleted_at = now() WHERE body = 'Message B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'deleted a message of workspace B';
   RAISE NOTICE 'PASS  updating or deleting B''s rows changes 0 rows';
 END $$;
 
@@ -170,6 +178,23 @@ EXCEPTION WHEN foreign_key_violation THEN
   RAISE NOTICE 'PASS  waiting for B''s task is refused: %', SQLERRM;
 END $$;
 
+DO $$
+BEGIN
+  INSERT INTO messages (id, workspace_id, project_id, author_id, body)
+    VALUES (gen_random_uuid(), current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'proof-sara', 'x');
+  RAISE EXCEPTION 'wrote in the chat of a project of B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  a message in B''s project is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  UPDATE messages SET body = 'I never said this';
+  RAISE EXCEPTION 'changed the words of a message';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  changing the words of a message is refused: %', SQLERRM;
+END $$;
+
 -- The audit log: Sara attacks her own workspace's history ----------------------
 
 DO $$
@@ -220,6 +245,7 @@ BEGIN
   ASSERT (SELECT count(*) FROM tasks) = 0, 'tasks visible without a workspace';
   ASSERT (SELECT count(*) FROM task_dependencies) = 0, 'task_dependencies visible without a workspace';
   ASSERT (SELECT count(*) FROM comments) = 0, 'comments visible without a workspace';
+  ASSERT (SELECT count(*) FROM messages) = 0, 'messages visible without a workspace';
   RAISE NOTICE 'PASS  with no workspace chosen, Sara sees only her own list: A and B';
 END $$;
 
@@ -242,7 +268,8 @@ BEGIN
   ASSERT (SELECT count(*) FROM tasks) = 0, 'tasks visible to nobody';
   ASSERT (SELECT count(*) FROM task_dependencies) = 0, 'task_dependencies visible to nobody';
   ASSERT (SELECT count(*) FROM comments) = 0, 'comments visible to nobody';
-  RAISE NOTICE 'PASS  with no user and no workspace, all 8 tables are empty';
+  ASSERT (SELECT count(*) FROM messages) = 0, 'messages visible to nobody';
+  RAISE NOTICE 'PASS  with no user and no workspace, all 9 tables are empty';
 END $$;
 
 -- Holding an invite link -------------------------------------------------------
@@ -260,6 +287,7 @@ BEGIN
   ASSERT (SELECT count(*) FROM tasks) = 0, 'a link shows tasks';
   ASSERT (SELECT count(*) FROM task_dependencies) = 0, 'a link shows dependencies';
   ASSERT (SELECT count(*) FROM comments) = 0, 'a link shows comments';
+  ASSERT (SELECT count(*) FROM messages) = 0, 'a link shows messages';
   UPDATE invites SET role = 'admin';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'a link can change its invite';

@@ -13,6 +13,8 @@ export const workspaceSchema = z.object({
   logo: z.string().nullable(),
   // The role of the person asking, not of the workspace.
   role: roleSchema,
+  /** The number of the last change in it. Live updates continue from here. */
+  lastChange: z.int(),
 });
 export type Workspace = z.infer<typeof workspaceSchema>;
 

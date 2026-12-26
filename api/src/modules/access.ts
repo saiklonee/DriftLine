@@ -28,8 +28,11 @@ export function notAllowed() {
 }
 
 /**
- * Reads the workspace and makes other changes to it wait until we are done, so
- * what we read here is still true when we save.
+ * Makes other changes in this workspace wait until we are done, so what we read from
+ * here on is still true when we save. Reading never waits.
+ *
+ * Every change starts with this. Because all of them lock the same row first, two
+ * changes can never each hold something that the other one needs (a deadlock).
  */
 export async function lockWorkspace(tx: WorkspaceTx, workspaceId: string) {
   const [workspace] = await tx

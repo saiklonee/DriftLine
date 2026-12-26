@@ -54,6 +54,6 @@ export async function projectRoutes(app: FastifyInstance) {
   });
 }
 
-function projectIdFrom(request: FastifyRequest): string {
+export function projectIdFrom(request: FastifyRequest): string {
   return z.object({ projectId: z.uuid() }).parse(request.params).projectId;
 }

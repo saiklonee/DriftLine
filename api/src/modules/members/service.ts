@@ -2,10 +2,11 @@ import { and, asc, eq } from 'drizzle-orm';
 import { assignableRoles, canManageMember, type Member, type Role } from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
 import { user } from '../../db/auth-schema.js';
-import { workspaceMembers } from '../../db/schema.js';
+import { tasks, workspaceMembers } from '../../db/schema.js';
 import { NotAMemberError, withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
 import { lockWorkspace, notAllowed, type Actor } from '../access.js';
+import { aboutTask } from '../tasks/service.js';
 
 export async function listMembers(userId: string, workspaceId: string): Promise<Member[]> {
   return withWorkspace(userId, workspaceId, (tx) =>
@@ -76,16 +77,31 @@ export async function removeMember(
     if (!isLeaving && !canManageMember(mine, member.role)) throw notAllowed();
     if (isLastOwner) throw lastOwnerError();
 
+    // Tasks can only belong to members, so give back this person's tasks first.
+    const unassigned = await tx
+      .update(tasks)
+      .set({ assigneeId: null, updatedAt: new Date() })
+      .where(and(eq(tasks.workspaceId, workspaceId), eq(tasks.assigneeId, memberId)))
+      .returning({ id: tasks.id, projectId: tasks.projectId });
     await tx.delete(workspaceMembers).where(isMember(workspaceId, memberId));
-    await writeAudit(tx, {
-      workspaceId,
-      actorUserId: actor.userId,
-      requestId: actor.requestId,
-      action: isLeaving ? 'member.left' : 'member.removed',
-      entityType: 'member',
-      entityId: memberId,
-      before: { role: member.role },
-    });
+    await writeAudit(
+      tx,
+      {
+        workspaceId,
+        actorUserId: actor.userId,
+        requestId: actor.requestId,
+        action: isLeaving ? 'member.left' : 'member.removed',
+        entityType: 'member',
+        entityId: memberId,
+        before: { role: member.role },
+      },
+      ...unassigned.map((task) => ({
+        ...aboutTask(actor, workspaceId, task),
+        action: 'task.changed' as const,
+        before: { assigneeId: memberId, assignee: member.name },
+        after: { assigneeId: null, assignee: null },
+      })),
+    );
   });
 }
 
@@ -97,8 +113,9 @@ export async function removeMember(
 async function lockMembers(tx: WorkspaceTx, workspaceId: string, myId: string, memberId: string) {
   await lockWorkspace(tx, workspaceId);
   const members = await tx
-    .select({ userId: workspaceMembers.userId, role: workspaceMembers.role })
+    .select({ userId: workspaceMembers.userId, role: workspaceMembers.role, name: user.name })
     .from(workspaceMembers)
+    .innerJoin(user, eq(user.id, workspaceMembers.userId))
     .where(eq(workspaceMembers.workspaceId, workspaceId));
 
   const me = members.find((item) => item.userId === myId);

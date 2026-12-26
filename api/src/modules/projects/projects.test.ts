@@ -55,6 +55,9 @@ describe('creating a project', () => {
       slug: 'website',
       image: null,
       dueOn: '2030-01-31',
+      taskCount: 0,
+      doneCount: 0,
+      lastMessageAt: null,
     });
 
     const member = await signUp('Mia');
@@ -157,6 +160,7 @@ describe('deleting a project', () => {
     const first = await appPool.connect();
     await first.query('BEGIN');
     await first.query(`SELECT set_config('app.workspace_id', $1, true)`, [workspace.id]);
+    await first.query('SELECT FROM workspaces FOR UPDATE'); // every change starts with this
     await first.query('UPDATE projects SET deleted_at = now() WHERE id = $1', [project.id]);
 
     const second = send('PATCH', projectUrl(project), sara.cookie, { name: 'Too late' });
