@@ -84,8 +84,8 @@ are always in the same project.
 A role that an owner made can give a member more of these, see `docs/STAGE-1.md`.
 
 Every member sees every project, which keeps the rules easy to understand. The brief also
-says members approve AI suggestions "in projects they belong to". A table of project
-members is added in Stage 5, when approvals first need it.
+says members approve AI suggestions "in projects they belong to". That needs no table of
+project members any more: you can approve what you could do by hand, see `docs/STAGE-5.md`.
 
 ## API routes
 All start with `/api/workspaces/:id` and pass the same checks as in Stage 1.

@@ -3,15 +3,19 @@
 An AI project workspace that finds delays in team chat and shows which tasks
 will slip, by how much, and why.
 
-**Status:** Stages 1 (Foundation), 2 (Work), 3 (Live) and 4 (Risk) are done. On
+**Status:** Stages 1 (Foundation), 2 (Work), 3 (Live), 4 (Risk) and 5 (AI) are built. On
 [the live site](https://web-hcj2.vercel.app) you can create a workspace, invite people and
 give them roles, plan projects with tasks on a list or a board, say which task waits for
 which, comment, and chat. You see what others do at once, and who is there. When a task will
 be finished later than planned, you see what else will be late, by how much, and why. An
-audit log keeps every change. Finding the delays in the chat comes next, in Stage 5.
-Browser tests play through the main paths on every push.
+audit log keeps every change.
+
+The AI reads the project chats, if the owner turns it on. Someone writes "auth will be 3 days
+late", and a card below the message shows what else would move. It also turns a brief into a
+plan. It never changes anything by itself: a person approves each suggestion. Browser tests play through the main paths on every push.
 The plans are in [docs/STAGE-1.md](docs/STAGE-1.md), [docs/STAGE-2.md](docs/STAGE-2.md),
-[docs/STAGE-3.md](docs/STAGE-3.md) and [docs/STAGE-4.md](docs/STAGE-4.md).
+[docs/STAGE-3.md](docs/STAGE-3.md), [docs/STAGE-4.md](docs/STAGE-4.md) and
+[docs/STAGE-5.md](docs/STAGE-5.md).
 
 ## Folders
 
@@ -19,7 +23,7 @@ The plans are in [docs/STAGE-1.md](docs/STAGE-1.md), [docs/STAGE-2.md](docs/STAG
 |---|---|
 | `web` | React app: what people see |
 | `api` | Fastify server: checks requests, saves data and sends live updates |
-| `shared` | Used by both: the shape of all data (Zod), and the risk engine |
+| `shared` | Used by both: the shape of all data (Zod), the risk engine, and the dates of a plan |
 
 ## Run it on your computer
 
@@ -82,6 +86,19 @@ needs grants and row-level security policies, written by hand as in
 - GSAP does two things: the folders, and the delay story on the login page. People who
   ask their device for less motion get neither.
 
+## The AI
+
+- It reads and proposes. Code calculates every date and checks every answer, for example
+  that the quoted words really are in the message. A person decides.
+- Text from people is data. A message with orders for the AI can at worst lead to a wrong
+  card, which shows that message as its source.
+- It is off until the owner turns it on. Then new chat messages go to Groq, with the names of
+  the members and the open tasks of that one project, and never what was written before.
+- To use it on your computer, put a free key from [Groq](https://console.groq.com) into `.env`
+  as `AI_API_KEY`, and restart. Without a key, everything else works.
+- `npm run ai:measure` sends 100 made-up messages to the real AI and counts the mistakes.
+- [docs/STAGE-5.md](docs/STAGE-5.md) has the details.
+
 ## Known gaps
 
 - Email addresses are not verified until Stage 7, so someone could sign up with an
@@ -96,6 +113,8 @@ needs grants and row-level security policies, written by hand as in
   cannot go to sleep while someone has a workspace open. A tab nobody looks at closes its
   connection after a minute. [docs/STAGE-3.md](docs/STAGE-3.md) has the details.
 - What you have read in a chat is remembered in your browser, not in your account.
+- All workspaces share one free plan of the AI service. When it is used up, the messages wait
+  and are read later.
 - Driftline does not send emails yet, so you send the invite link yourself.
 - Logging in is limited to five tries a minute from one internet address. Someone
   with many addresses could still guess slowly, and people who share one address, as
@@ -139,7 +158,9 @@ ignores and into Vercel. Never put them in the repo or in a chat.
 4. In GitHub, open the repo's **Settings**, then **Secrets and variables**, then
    **Actions**. Press **New repository secret**, name it `LIVE_DATABASE`, and paste the
    whole text of `.env.live`.
-5. Delete `.env.vercel`. Keep `.env.live` somewhere private.
+5. For the AI, add one more variable in Vercel: `AI_API_KEY`, with your key from Groq. Choose
+   **Sensitive** and **Production** only, and deploy again. Without it the AI cannot be turned on.
+6. Delete `.env.vercel`. Keep `.env.live` somewhere private.
 
 After a change to the tables, update the live database before the change reaches `main`.
 In GitHub, open **Actions**, then **Update live database**, press **Run workflow** and
@@ -164,10 +185,12 @@ This runs lint, type checks, tests and the build. The tests need Postgres runnin
 as set up above. They build their own database, `driftline_test`, from scratch on
 each run, so your development data is never touched.
 
-Two more tests use the whole app in a real browser. In the first, someone signs up,
+Three more tests use the whole app in a real browser. In the first, someone signs up,
 creates a workspace and invites a second person, who signs up on a phone-sized screen and
-joins. The first person then makes a role, and the second gets its power at once. In the second, two people have the same project open: one drags a card and the
-other sees it move, and a chat message written without a network arrives later.
+joins. The first person then makes a role, and the second gets its power at once. In the second, two people have the same project
+open: one drags a card and the other sees it move, and a chat message written without a
+network arrives later. In the third, a brief becomes a plan, and a message in the chat moves
+a task after an approval. A small program plays the AI there, so it needs no key.
 
 ```
 npx playwright install chromium
@@ -175,8 +198,8 @@ npm run test:e2e
 ```
 
 The first line downloads the browser and is needed once. The test starts the app by
-itself, or uses the one you already have running. It adds four made-up accounts to your
-development database each time.
+itself. Stop your own `npm run dev` first, because the third test needs the program that plays
+the AI. Each run adds six made-up accounts to your development database.
 
 On every push to `main` and every pull request, GitHub runs `npm run check`, the
 migrations, `npm run db:prove` and the browser test on an empty Postgres.

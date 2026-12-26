@@ -1,6 +1,7 @@
 # Stage 5: AI planning
 
-Status: plan, waiting for an OK. Nothing of this is built yet.
+Status: built in one go, with the first four steps and the tests of the fifth. Open: the
+measurement with the real AI, and the live site.
 
 ## What you can do after this stage
 - Paste a messy brief. Driftline proposes tasks, owners, dates and what waits for what. You
@@ -35,10 +36,12 @@ as if a person had typed it. The engine does not change.
 2. After the answer is sent, the same server function waits until the chat was quiet for
    10 seconds. People often write one thought in three messages. If a newer message came, that
    one takes over.
-3. It reads the new messages, a few older ones, and the open tasks of this one project. Then it
+3. It reads the new messages, up to six older ones to understand them, and the open tasks of this one project. Then it
    closes the transaction, because no lock may wait for the AI.
 4. It asks the AI for a list in a fixed form: which message, the exact words, which task,
-   delay or blocker, and by how many days or until which day.
+   delay or blocker. For a delay, the AI only sorts what was said into one of three fields:
+   "3 days late" counts from the due day, "2 more days" counts from what is expected now, and
+   "on Thursday" is a day from a calendar it gets to see. The new day is calculated by our code.
 5. **Our code checks each entry** and throws it away unless
    - the message was one of the new ones, and the quote stands in it word for word,
    - the task is an open task of this project,
@@ -133,7 +136,7 @@ changing this file. No new library: it is one `fetch`, checked with Zod.
 - **The AI sees one project per call**, loaded through `withWorkspace(...)` with the rights of the
   person who wrote the message. So it cannot mix two workspaces.
 - **Off until the owner turns it on.** The switch says in plain words what is sent to whom.
-  Messages from before that moment are never read.
+  Messages from before that moment are never sent, also not as older messages to compare with.
 - **A limit per workspace and day**, 20 calls to start with, so one team cannot use up everything.
 - **The key** is only in the environment of the server, as `AI_API_KEY`. Without it the app works
   and the AI is off.
@@ -144,7 +147,7 @@ so the messages are read later. The Suggestions page says so in one line. A brie
 text field, and you can try again.
 
 ## Is it any good? A measurement, not a feeling
-`api/evals/messages.json` has 100 made-up chat messages with the right answer next to each:
+`api/src/evals/messages.json` has 100 made-up chat messages with the right answer next to each:
 clear delays, vague ones ("might slip a bit"), blockers, delays that are over, jokes,
 messages without a delay, and attempts to give the AI orders.
 
@@ -164,12 +167,14 @@ nothing and give the same result each time.
   message_id, source (the quote or the brief), proposal (jsonb, checked with Zod), approved
   (what was really applied), created_by (whose message or brief it was), decided_by, decided_at,
   created_at. Unique: workspace_id + message_id + task_id + kind.
-- **ai_usage**: workspace_id, day, calls. For the limit per day.
+- **ai_usage**: workspace_id, day, calls. For the limit per day. A question without
+  any answer is not counted. A useless answer is, because it uses up the free plan as well.
 - **workspaces** gets `ai_enabled`, off at first.
 - **projects** gets `ai_read_to`, the number of the last change that the AI has read.
 
 `ai_usage` and `ai_read_to` are counters like `last_change`, so they get no audit rows.
-Everything else does.
+Everything else does. The entries hold ids and values, but no words from the chat: the audit log
+keeps everything forever, and a deleted message must really be gone.
 
 ## Isolation
 - Both tables have a `workspace_id`, forced row-level security, and links that carry the
@@ -184,7 +189,7 @@ All start with `/api/workspaces/:id`.
 | Route | Who | What |
 |---|---|---|
 | PUT /ai | owner | turn the AI on or off |
-| GET /suggestions | member | pending ones first, 40 at a time |
+| GET /suggestions | member | the newest pending ones, and the last decided ones |
 | POST /suggestions/:suggestionId/approve | see above | apply it, with corrections if there are any |
 | POST /suggestions/:suggestionId/refuse | member | |
 | POST /projects/:projectId/plans | member | a brief in, a pending plan out |
@@ -197,16 +202,18 @@ api/src/ai/
   read-chat.ts              question and checks for delays and blockers
   read-brief.ts             question and checks for a plan
 api/src/modules/suggestions/
-api/evals/                  the 100 messages, and the measurement
+api/src/evals/              the 100 messages, and the measurement
 shared/src/plan.ts          days and links in, dates out
 shared/src/schemas/suggestion.ts
 web/src/pages/SuggestionsPage.tsx
-web/src/pages/PlanPage.tsx  the brief, and the table to correct
+web/src/pages/NewPlanPage.tsx   the brief
+web/src/pages/PlanPage.tsx      the plan, corrected with components/suggestions/PlanEditor.tsx
+e2e/fake-ai.ts              plays the AI in the browser test, so it needs no key
 web/src/components/suggestions/SuggestionCard.tsx   on the page and in the chat
 ```
 
 ## Build steps
-Each step ends with working screens where it has any, and waits for an OK.
+The plan was to stop after each step. They were built together in the end, as asked.
 
 1. **Can the AI do it?** The provider file, the question about the chat, the 100 messages and
    the first real numbers. No screens and no tables. If the numbers are bad, we find out before

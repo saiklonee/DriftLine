@@ -5,12 +5,12 @@ will slip, by how much, and why.
 
 Read before working:
 - `docs/BRIEF.md`: the full brief for all 8 stages (the app is now called Driftline)
-- `docs/STAGE-1.md` to `docs/STAGE-4.md`: the finished stages, with the rules they set.
-  `docs/STAGE-1.md` has the isolation rules
+- `docs/STAGE-1.md` to `docs/STAGE-5.md`: the finished stages, with the rules they set.
+  `docs/STAGE-1.md` has the isolation rules, `docs/STAGE-5.md` what the AI may do
 
 ## Current stage
-Stages 1 to 4 are done. Stage 5, AI, starts with a plan in `docs/STAGE-5.md`, and only
-after my OK. Do not build anything from a later stage.
+Stages 1 to 5 are built. `docs/STAGE-5.md` says what is still open. Stage 6 starts with a plan
+in `docs/STAGE-6.md`, and only after my OK. Do not build anything from a later stage.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run
@@ -18,6 +18,8 @@ Build the screens for a feature in the same step as the feature.
   In a cloud session, use the Postgres that is already installed there.
 - Live app: Vercel, configured in `vercel.json`. Live database: Neon.
 - `npm run check` runs lint, type checks, tests and the build. It needs Postgres running.
+- `npm run ai:measure` sends 100 made-up messages to the real AI and counts the mistakes. Run it
+  after a change to the instructions in `api/src/ai/`. It needs `AI_API_KEY`.
 - `npm run test:e2e` runs the browser test. Playwright stays on the exact version whose
   browser is installed in the cloud sessions.
 - `npm run db:migrate` updates the database. `npm run db:prove` checks the isolation rules.
@@ -40,6 +42,7 @@ Build the screens for a feature in the same step as the feature.
 - Tenant data is reached only through `withWorkspace(...)`.
 - Every write locks the workspace first, and saves its audit row in the same transaction.
   The audit row is also what the live updates are made from.
+- The AI never changes anything. It fills in a form, our code checks it, and a person approves.
 - Passwords and sessions are handled by the auth library, never by our own crypto.
 
 ## Git
