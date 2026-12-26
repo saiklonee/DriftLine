@@ -1,6 +1,6 @@
 # Stage 6: Knowledge
 
-Status: in progress. Built in one go, as asked, without an OK for each step.
+Status: built and tested here, not live yet. Built in one go, as asked, without an OK for each step.
 
 ## What you can do after this stage
 - Write simple documents in a project, and find them again.
@@ -50,6 +50,9 @@ the search, it costs nothing and needs no key. That is also why search works wit
 - It is one file of 23 MB in `api/model/`, with its licence. I compared its results with the original
   file: they agree to 99%.
 - It runs as WebAssembly (`onnxruntime-web`), because the normal runtime is too big for Vercel.
+- It has **a thread of its own** (`api/model/worker.mjs`). It calculates without a pause, and in the main
+  thread everybody else had to wait: while one long document was read, other requests took 802 ms in the middle
+  and 1,504 ms at worst. With its own thread it is 10 ms and 42 ms.
 - If it cannot be loaded, the search uses only words, and says nothing wrong.
 
 ### The list that is searched
@@ -70,7 +73,10 @@ it is fast enough for 100,000 items.
 ## Double tasks
 While you type a title, it is compared with the titles of the open tasks in this project. If one is very
 similar, you see "Looks like …". It is only a hint, and never stops you. The limit for "similar" comes from
-a list of pairs with the right answer (`api/src/evals/task-pairs.json`), not from a feeling.
+a list of 40 pairs with the right answer (`api/src/evals/task-pairs.json`), not from a feeling. `npm run
+search:measure` checks it: **16 of 20 double tasks are found, and 4 of 20 different ones get a wrong hint.**
+A lower limit finds more, but warns too often. Two titles with different numbers in them ("Chapter 1",
+"Chapter 2") never count as the same.
 
 ## This week
 Everything comes from the audit log and the risk engine. No AI writes it, so it cannot invent anything.
@@ -109,6 +115,15 @@ missing, the workflow stops before it changes anything.
 - **A transcript of at most 15,000 characters**, because the free AI plan counts words per minute. That
   is about 20 minutes of talking. Longer ones have to be split.
 - **A new text is found by meaning a moment later**, by its words at once.
+
+## Done when
+- [x] Documents, meetings, search, the hint and the week work in a real browser, also on a phone and in dark mode.
+- [x] An accessibility checker (axe) finds nothing on the new screens.
+- [x] The isolation tests and the SQL proof cover the three new tables.
+- [x] Two people who save the same document lose nothing.
+- [ ] Search in 100,000 items is measured (Stage 8 does it, with the other load tests).
+- [ ] The reading of meetings is measured with the real AI. Until now a fake one answered, because there is no key.
+- [ ] Live.
 
 ## Interview questions after this stage
 1. Why does the search use words and meaning, and how do you put two lists into one order?
