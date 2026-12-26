@@ -142,10 +142,7 @@ function Row({ task, forecast, allTasks, place }: RowProps) {
               'items-center rounded-lg py-1.5 transition-colors hover:bg-hover max-md:gap-y-1 max-md:py-2.5',
             )}
           >
-            <span className="flex min-w-0 items-baseline gap-2 max-md:col-span-2">
-              <span className="shrink-0 text-xs text-muted tabular-nums">#{task.number}</span>
-              <span className="truncate">{task.title}</span>
-            </span>
+            <span className="truncate max-md:col-span-2">{task.title}</span>
             <span aria-hidden className="relative h-5">
               {isMoved && (
                 <span

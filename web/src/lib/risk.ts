@@ -18,7 +18,7 @@ export function lateText(days: number) {
 /** One sentence that says why a task cannot be finished earlier. */
 export function reasonOf(task: Task, forecast: Forecast, tasks: Task[]) {
   const blocker = tasks.find((other) => other.id === forecast.heldUpBy);
-  if (blocker) return `It waits for #${blocker.number} ${blocker.title}.`;
+  if (blocker) return `It waits for “${blocker.title}”.`;
   switch (forecast.problem) {
     case 'said-late':
       return `It is expected to be finished on ${formatShortDay(forecast.finishOn)}.`;

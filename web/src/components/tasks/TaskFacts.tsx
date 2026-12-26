@@ -1,5 +1,6 @@
 import { CalendarBlankIcon, ChatCircleIcon, HourglassMediumIcon } from '@phosphor-icons/react';
 import type { Forecast, Member, Task } from '@driftline/shared';
+import { cn } from '../../lib/cn';
 import { formatDay, formatShortDay } from '../../lib/days';
 import { lateText } from '../../lib/risk';
 import { Avatar } from '../Avatar';
@@ -12,21 +13,22 @@ type Props = {
   /** Missing when the task is done. */
   forecast?: Forecast;
   assignee?: Member;
+  className?: string;
 };
 
 /** The small signs on a task in the list and on the board. Nothing to say, no sign. */
-export function TaskFacts({ task, blockers, forecast, assignee }: Props) {
+export function TaskFacts({ task, blockers, forecast, assignee, className }: Props) {
   return (
-    <span className="flex shrink-0 items-center gap-2 text-[13px] text-muted">
+    <span className={cn('flex shrink-0 items-center gap-2 text-[13px] text-muted', className)}>
       {blockers.length > 0 && (
         <span
           title={`Waits for ${blockers.map((blocker) => blocker.title).join(', ')}`}
           className="flex items-center gap-1"
         >
           <HourglassMediumIcon size={14} aria-hidden />
-          <span className="sr-only">Waits for</span>
-          {blockers.length === 1 ? `#${blockers[0]!.number}` : blockers.length}
-          {blockers.length > 1 && <span className="sr-only"> tasks</span>}
+          <span className="sr-only">Waits for </span>
+          {blockers.length}
+          <span className="sr-only">{blockers.length === 1 ? ' task' : ' tasks'}</span>
         </span>
       )}
       {task.commentCount > 0 && (
@@ -38,7 +40,7 @@ export function TaskFacts({ task, blockers, forecast, assignee }: Props) {
       )}
       {task.dueOn && <DueDay dueOn={task.dueOn} daysLate={forecast?.daysLate ?? 0} />}
       {assignee && (
-        <span title={assignee.name}>
+        <span title={assignee.name} className="ml-auto">
           <Avatar name={assignee.name} image={assignee.image} className="size-6 text-[9px]" />
           <span className="sr-only">Assigned to {assignee.name}</span>
         </span>

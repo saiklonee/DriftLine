@@ -85,7 +85,7 @@ export function useNotices() {
       {
         key: `${task.id}/${task.dueOn}/${task.daysLate}`,
         kind: task.daysLate > 0 ? 'late' : 'due',
-        title: `#${task.number} ${task.title}`,
+        title: task.title,
         text: aboutTask(task, today),
       },
       address && `${address}?task=${task.number}`,

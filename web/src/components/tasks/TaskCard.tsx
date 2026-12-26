@@ -110,12 +110,15 @@ export function TaskCard({
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
-      <div className="flex min-h-5 items-center justify-between gap-2 pr-1">
-        <span className="text-xs text-muted tabular-nums">#{task.number}</span>
-        {hasFacts && (
-          <TaskFacts task={task} blockers={blockers} forecast={forecast} assignee={assignee} />
-        )}
-      </div>
+      {hasFacts && (
+        <TaskFacts
+          task={task}
+          blockers={blockers}
+          forecast={forecast}
+          assignee={assignee}
+          className="w-full pr-1"
+        />
+      )}
     </li>
   );
 }

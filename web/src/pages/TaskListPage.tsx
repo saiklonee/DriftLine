@@ -110,8 +110,7 @@ function Row({ task, blockers, forecast, assignee, onToggle }: RowProps) {
         <StatusIcon status={task.status} size={20} />
       </button>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 py-2.5 pr-3">
-        <span className="flex min-w-0 flex-[1_1_12rem] items-baseline gap-2">
-          <span className="shrink-0 text-xs text-muted tabular-nums">#{task.number}</span>
+        <span className="flex min-w-0 flex-[1_1_12rem]">
           <Link
             to={`?task=${task.number}`}
             // The ::after covers the whole row, so you can click anywhere on it.

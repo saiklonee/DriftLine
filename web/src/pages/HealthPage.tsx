@@ -177,7 +177,6 @@ function TaskLink({ task, className = '' }: { task: Task; className?: string }) 
       to={`?task=${task.number}`}
       className={`min-w-0 rounded underline-offset-3 wrap-anywhere hover:underline ${className}`}
     >
-      <span className="mr-1.5 text-xs font-normal text-muted tabular-nums">#{task.number}</span>
       {task.title}
     </Link>
   );

@@ -55,7 +55,6 @@ function LinkedTask({ task, onRemove }: { task: Task; onRemove?: () => void }) {
         className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-2 hover:text-accent"
       >
         <StatusIcon status={task.status} size={16} />
-        <span className="text-xs text-muted tabular-nums">#{task.number}</span>
         <span className={cn('truncate', task.status === 'done' && 'text-muted')}>{task.title}</span>
       </Link>
       {onRemove && (
@@ -133,7 +132,7 @@ function Choices({ task, allTasks, text, onPick }: ChoicesProps) {
   const choices: Task[] = [];
   for (const other of allTasks) {
     if (choices.length === MOST_SHOWN) break;
-    if (!`#${other.number} ${other.title}`.toLowerCase().includes(wanted)) continue;
+    if (!other.title.toLowerCase().includes(wanted)) continue;
     if (task.waitsFor.includes(other.id)) continue;
     if (wouldMakeCircle(links, { taskId: task.id, dependsOnId: other.id })) continue;
     choices.push(other);
@@ -153,7 +152,6 @@ function Choices({ task, allTasks, text, onPick }: ChoicesProps) {
           className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 data-[selected=true]:bg-hover"
         >
           <StatusIcon status={choice.status} size={16} />
-          <span className="text-xs text-muted tabular-nums">#{choice.number}</span>
           <span className="truncate">{choice.title}</span>
         </Command.Item>
       ))}

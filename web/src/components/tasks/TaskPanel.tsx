@@ -52,7 +52,7 @@ export function TaskPanel({ number, onClose }: Props) {
           className="floating fixed inset-0 z-20 flex animate-panel flex-col overflow-y-auto focus:outline-none md:inset-y-4 md:right-4 md:left-auto md:w-[28rem] md:rounded-2xl"
         >
           <div className="sticky top-0 z-10 flex h-13 shrink-0 items-center gap-2 border-b border-line bg-float pr-2 pl-5">
-            <Radix.Title className="text-[13px] text-muted">Task #{number}</Radix.Title>
+            <Radix.Title className="text-[13px] text-muted">Task {number}</Radix.Title>
             <span className="flex-1" />
             {task && <DeleteTask task={task} onDeleted={onClose} />}
             <Button look="ghost" size="icon" onClick={onClose} aria-label="Close">
@@ -69,7 +69,7 @@ export function TaskPanel({ number, onClose }: Props) {
           )}
           {tasks.data && !task && (
             <p className="p-8 text-center leading-relaxed text-pretty text-muted">
-              There is no task #{number} in this project. It may have been deleted.
+              There is no task {number} in this project. It may have been deleted.
             </p>
           )}
           {/* The key starts the fields fresh when you open another task. */}
@@ -127,7 +127,7 @@ function Details({ task, allTasks }: { task: Task; allTasks: Task[] }) {
       )}
       {task.status === 'done' && blockers.length > 0 && (
         <p className="-mt-3 text-[13px] text-pretty text-muted">
-          This is done, although {blockers.map(({ number }) => `#${number}`).join(', ')} is not
+          This is done, although {blockers.map(({ title }) => `“${title}”`).join(', ')} {blockers.length === 1 ? 'is' : 'are'} not
           finished yet.
         </p>
       )}
