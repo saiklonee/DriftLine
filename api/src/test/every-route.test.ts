@@ -33,6 +33,7 @@ let commentId: string;
 let suggestionId: string;
 let documentId: string;
 let decisionId: string;
+let connectedId: string;
 const messageId = randomUUID();
 
 beforeAll(async () => {
@@ -79,6 +80,11 @@ beforeAll(async () => {
   const decide = `INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
                   VALUES ($1, $2, $3, 'Start', 'We start', $4) RETURNING id`;
   decisionId = (await rawSql(here, decide, [workspace.id, projectId, documentId, sara.id])).rows[0].id;
+  // One project can be connected once, so disconnecting needs a second project.
+  const second = { name: 'Connected', dueOn: null };
+  connectedId = (await send('POST', projects, sara.cookie, second)).json().id;
+  await send('POST', `${projects}/${connectedId}/github`, sara.cookie);
+  await send('POST', `/api/workspaces/${workspace.id}/calendar`, sara.cookie);
   // What the AI finds in the message, in a brief, and in a transcript.
   answerWith({
     found: [
@@ -145,6 +151,14 @@ const bodies: Record<string, object | (() => object) | undefined> = {
   'DELETE /api/workspaces/:id/documents/:documentId': undefined,
   'POST /api/workspaces/:id/documents/:documentId/read-meeting': { heldOn: '2030-01-01' },
   'DELETE /api/workspaces/:id/decisions/:decisionId': undefined,
+  'POST /api/workspaces/:id/projects/:projectId/transcripts': undefined,
+  'GET /api/workspaces/:id/projects/:projectId/github': undefined,
+  'POST /api/workspaces/:id/projects/:projectId/github': undefined,
+  'DELETE /api/workspaces/:id/projects/:projectId/github': undefined,
+  'GET /api/workspaces/:id/tasks/:taskId/pull-requests': undefined,
+  'GET /api/workspaces/:id/calendar': undefined,
+  'POST /api/workspaces/:id/calendar': undefined,
+  'DELETE /api/workspaces/:id/calendar': undefined,
   'GET /api/workspaces/:id/search': undefined,
   'GET /api/workspaces/:id/projects/:projectId/similar-tasks': undefined,
   'GET /api/workspaces/:id/week': undefined,
@@ -172,7 +186,7 @@ function call(name: string, person?: Person) {
     .replace(':userId', lee.id)
     .replace(':inviteId', inviteId)
     .replace(':roleId', roleId)
-    .replace(':projectId', projectId)
+    .replace(':projectId', path.endsWith('/github') && method === 'DELETE' ? connectedId : projectId)
     .replace(':taskId', taskId)
     .replace(':dependsOnId', dependsOnId)
     .replace(':commentId', commentId)
@@ -202,9 +216,14 @@ async function snapshot() {
     'documents',
     'decisions',
     'search_items',
+    'github_connections',
+    'task_pull_requests',
+    'calendar_feeds',
     'audit_log',
   ];
-  const read = (table: string) => rawSql({ workspaceId: workspace.id }, `SELECT * FROM ${table}`);
+  // In a fixed order, because without one Postgres may give the same rows in any order.
+  const read = (table: string) =>
+    rawSql({ workspaceId: workspace.id }, `SELECT * FROM ${table} t ORDER BY t::text`);
   return (await Promise.all(tables.map(read))).map((result) => result.rows);
 }
 
@@ -227,7 +246,9 @@ describe('someone from outside', () => {
 });
 
 describe('a change whose audit row cannot be saved', () => {
-  const changes = names.filter((name) => !name.startsWith('GET'));
+  // This one saves nothing. Its text goes back to the person (see recordings.test.ts).
+  const savesNothing = 'POST /api/workspaces/:id/projects/:projectId/transcripts';
+  const changes = names.filter((name) => !name.startsWith('GET') && name !== savesNothing);
 
   async function expectUndone(change: () => ReturnType<typeof send>) {
     const before = await snapshot();
