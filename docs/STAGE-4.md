@@ -152,7 +152,8 @@ No new library. The chart is plain HTML and CSS.
 - [x] no accessibility problems found by axe on the new screens, light, dark and phone
 - [x] clicking a card on the board opens it. That was broken with a mouse since Stage 2: a drag
   began at the first press, so no click arrived. The browser test found it, and now checks it
-- [ ] tried on the live site
+- [x] tried on the live site: a delay shows on the other screen after 0.8 seconds, and the bell
+  rings for the late task and for a mention
 
 ## Interview questions after this stage
 1. Why is the forecast calculated each time and not saved?
