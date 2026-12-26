@@ -1,8 +1,7 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
-import { z } from 'zod';
+import type { FastifyInstance } from 'fastify';
 import { deleteWorkspaceSchema, workspaceNameSchema, type Workspace } from '@driftline/shared';
 import { requireUser } from '../../auth.js';
-import { NotAMemberError } from '../../db/withWorkspace.js';
+import { workspaceIdFrom } from '../access.js';
 import {
   createWorkspace,
   deleteWorkspace,
@@ -44,11 +43,4 @@ export async function workspaceRoutes(app: FastifyInstance) {
     await deleteWorkspace(actor, workspaceIdFrom(request), confirmName);
     return reply.status(204).send();
   });
-}
-
-function workspaceIdFrom(request: FastifyRequest): string {
-  const params = z.object({ id: z.uuid() }).safeParse(request.params);
-  // Something that is not even an id gets the same answer as an unknown id.
-  if (!params.success) throw new NotAMemberError();
-  return params.data.id;
 }

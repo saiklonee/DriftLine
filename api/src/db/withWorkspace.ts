@@ -6,13 +6,15 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import type { Role } from '@driftline/shared';
 import * as authSchema from './auth-schema.js';
-import { workspaceMembers, workspaces } from './schema.js';
+import { invites, workspaceMembers, workspaces } from './schema.js';
 
 // The only way to reach workspace data. `pool` and `db` are not exported on
 // purpose: other files cannot query without going through one of these doors.
 //   withWorkspace     work inside a workspace you belong to
 //   withMyWorkspaces  read the list of workspaces you belong to
 //   withNewWorkspace  create a workspace
+//   withInvite        read the one invite you hold the link to
+//   withInvitedWorkspace  join the workspace of that invite
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 // Without this, losing an unused connection would crash the whole server.
@@ -43,6 +45,15 @@ export class NotAMemberError extends Error {
   }
 }
 
+/** The link is wrong, or its invite was used, cancelled or has expired. */
+export class InvalidInviteError extends Error {
+  override name = 'InvalidInviteError';
+
+  constructor() {
+    super('No open invite has this token');
+  }
+}
+
 /**
  * Runs `work` in one transaction that can only see `workspaceId`.
  * If anything throws, every change made in `work` is undone.
@@ -52,7 +63,7 @@ export async function withWorkspace<T>(
   workspaceId: string,
   work: (tx: WorkspaceTx, role: Role) => Promise<T>,
 ): Promise<T> {
-  return inTransaction(userId, workspaceId, async (tx) => {
+  return inTransaction({ userId, workspaceId }, async (tx) => {
     // Row-level security trusts the workspace id we just set, so check it here.
     const [membership] = await tx
       .select({ role: workspaceMembers.role })
@@ -79,7 +90,7 @@ export async function withMyWorkspaces<T>(
   userId: string,
   work: (tx: WorkspaceTx) => Promise<T>,
 ): Promise<T> {
-  return inTransaction(userId, '', work);
+  return inTransaction({ userId }, work);
 }
 
 /**
@@ -91,12 +102,49 @@ export async function withNewWorkspace<T>(
   work: (tx: WorkspaceTx, workspaceId: string) => Promise<T>,
 ): Promise<T> {
   const workspaceId = randomUUID();
-  return inTransaction(userId, workspaceId, (tx) => work(tx, workspaceId));
+  return inTransaction({ userId, workspaceId }, (tx) => work(tx, workspaceId));
 }
 
-async function inTransaction<T>(
+/**
+ * Runs `work` with only an invite link, so it needs no login. The policies then
+ * show that one invite and its workspace's name, and allow no changes.
+ */
+export async function withInvite<T>(
+  inviteHash: string,
+  work: (tx: WorkspaceTx) => Promise<T>,
+): Promise<T> {
+  return inTransaction({ inviteHash }, work);
+}
+
+/**
+ * Runs `work` inside the workspace of an open invite, for someone who is not a
+ * member yet. `work` must still check that the invite is meant for this user.
+ */
+export async function withInvitedWorkspace<T>(
   userId: string,
-  workspaceId: string,
+  inviteHash: string,
+  work: (tx: WorkspaceTx, invite: typeof invites.$inferSelect) => Promise<T>,
+): Promise<T> {
+  return inTransaction({ userId, inviteHash }, async (tx) => {
+    const [found] = await tx
+      .select({ invite: invites })
+      .from(invites)
+      .innerJoin(workspaces, eq(workspaces.id, invites.workspaceId))
+      .where(and(eq(invites.tokenHash, inviteHash), isNull(workspaces.deletedAt)));
+    if (!found) throw new InvalidInviteError();
+
+    // From here on the normal rules of that workspace apply.
+    await tx.execute(
+      sql`SELECT set_config('app.workspace_id', ${found.invite.workspaceId}, true)`,
+    );
+    return work(tx, found.invite);
+  });
+}
+
+type Settings = { userId?: string; workspaceId?: string; inviteHash?: string };
+
+async function inTransaction<T>(
+  { userId = '', workspaceId = '', inviteHash = '' }: Settings,
   work: (tx: WorkspaceTx) => Promise<T>,
 ): Promise<T> {
   return db.transaction(async (tx) => {
@@ -104,7 +152,8 @@ async function inTransaction<T>(
     // requests, so a value that stayed behind could leak into the next one.
     await tx.execute(sql`
       SELECT set_config('app.user_id', ${userId}, true),
-             set_config('app.workspace_id', ${workspaceId}, true)
+             set_config('app.workspace_id', ${workspaceId}, true),
+             set_config('app.invite_hash', ${inviteHash}, true)
     `);
     return work(tx);
   });

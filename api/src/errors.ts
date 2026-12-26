@@ -1,6 +1,6 @@
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { ZodError } from 'zod';
-import { NotAMemberError } from './db/withWorkspace.js';
+import { InvalidInviteError, NotAMemberError } from './db/withWorkspace.js';
 
 /** Throw this to answer with a status and a message the user may read. */
 export class HttpError extends Error {
@@ -20,6 +20,11 @@ export function handleError(
 ) {
   if (error instanceof NotAMemberError) {
     return reply.status(404).send({ message: 'Workspace not found.' });
+  }
+  if (error instanceof InvalidInviteError) {
+    return reply.status(404).send({
+      message: 'This invite link does not work any more. Ask for a new one.',
+    });
   }
   if (error instanceof ZodError) {
     return reply.status(400).send({ message: error.issues[0]?.message ?? 'Invalid request.' });

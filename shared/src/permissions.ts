@@ -5,6 +5,9 @@ import type { Role } from './schemas/workspace.js';
 const allowedRoles = {
   'workspace.rename': ['owner', 'admin'],
   'workspace.delete': ['owner'],
+  'members.manage': ['owner', 'admin'],
+  'invites.manage': ['owner', 'admin'],
+  'audit.read': ['owner', 'admin'],
 } satisfies Record<string, Role[]>;
 
 export type Action = keyof typeof allowedRoles;
@@ -12,4 +15,17 @@ export type Action = keyof typeof allowedRoles;
 export function can(role: Role, action: Action): boolean {
   const roles: Role[] = allowedRoles[action];
   return roles.includes(role);
+}
+
+/** May someone with role `mine` change or remove a member with role `theirs`? */
+export function canManageMember(mine: Role, theirs: Role): boolean {
+  if (theirs === 'owner') return mine === 'owner';
+  return can(mine, 'members.manage');
+}
+
+/** The roles that someone with role `mine` may give to others. */
+export function assignableRoles(mine: Role): Role[] {
+  if (mine === 'owner') return ['owner', 'admin', 'member'];
+  if (mine === 'admin') return ['admin', 'member'];
+  return [];
 }

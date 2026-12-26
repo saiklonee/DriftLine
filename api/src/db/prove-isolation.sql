@@ -163,4 +163,21 @@ BEGIN
   RAISE NOTICE 'PASS  with no user and no workspace, all 4 tables are empty';
 END $$;
 
+-- Holding an invite link -------------------------------------------------------
+
+SELECT set_config('app.invite_hash', 'proof-b', true);
+DO $$
+DECLARE
+  changed int;
+BEGIN
+  ASSERT (SELECT array_agg(token_hash) FROM invites) = ARRAY['proof-b'], 'a link shows the wrong invites';
+  ASSERT (SELECT array_agg(name) FROM workspaces) = ARRAY['Workspace B'], 'a link shows the wrong workspaces';
+  ASSERT (SELECT count(*) FROM workspace_members) = 0, 'a link shows members';
+  ASSERT (SELECT count(*) FROM audit_log) = 0, 'a link shows the audit log';
+  UPDATE invites SET role = 'admin';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'a link can change its invite';
+  RAISE NOTICE 'PASS  an invite link to B shows that invite and B''s name, and changes nothing';
+END $$;
+
 ROLLBACK;

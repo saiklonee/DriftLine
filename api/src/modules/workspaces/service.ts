@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { and, asc, eq, isNull } from 'drizzle-orm';
-import { can, type Action, type Role, type Workspace } from '@driftline/shared';
+import type { Workspace } from '@driftline/shared';
 import { writeAudit } from '../../audit.js';
 import { workspaceMembers, workspaces } from '../../db/schema.js';
 import {
@@ -11,9 +11,7 @@ import {
   type WorkspaceTx,
 } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
-
-/** Who is asking, and in which request. Every change records both. */
-export type Actor = { userId: string; requestId: string };
+import { lockWorkspace, requirePermission, type Actor } from '../access.js';
 
 export async function listWorkspaces(userId: string): Promise<Workspace[]> {
   return withMyWorkspaces(userId, (tx) =>
@@ -109,26 +107,6 @@ export async function deleteWorkspace(
       after: { deletedAt },
     });
   });
-}
-
-/** Check 3 of every protected route: does this role allow it? If not, 403. */
-function requirePermission(role: Role, action: Action) {
-  if (!can(role, action)) throw new HttpError(403, 'Your role does not allow this.');
-}
-
-/**
- * Reads the workspace and makes other changes to it wait until we are done, so
- * the "before" value in the audit row is the one we really replaced.
- */
-async function lockWorkspace(tx: WorkspaceTx, workspaceId: string) {
-  const [workspace] = await tx
-    .select()
-    .from(workspaces)
-    .where(and(eq(workspaces.id, workspaceId), isNull(workspaces.deletedAt)))
-    .for('update');
-  // Someone else deleted it a moment ago.
-  if (!workspace) throw new NotAMemberError();
-  return workspace;
 }
 
 /** Tries "acme" first, then "acme-3f9a1c" if another workspace has it. */

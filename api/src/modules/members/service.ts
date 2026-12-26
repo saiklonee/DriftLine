@@ -1,0 +1,108 @@
+import { and, asc, eq } from 'drizzle-orm';
+import { assignableRoles, canManageMember, type Member, type Role } from '@driftline/shared';
+import { writeAudit } from '../../audit.js';
+import { user } from '../../db/auth-schema.js';
+import { workspaceMembers } from '../../db/schema.js';
+import { NotAMemberError, withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
+import { HttpError } from '../../errors.js';
+import { lockWorkspace, notAllowed, type Actor } from '../access.js';
+
+export async function listMembers(userId: string, workspaceId: string): Promise<Member[]> {
+  return withWorkspace(userId, workspaceId, (tx) =>
+    tx
+      .select({
+        userId: workspaceMembers.userId,
+        name: user.name,
+        email: user.email,
+        role: workspaceMembers.role,
+        joinedAt: workspaceMembers.createdAt,
+      })
+      .from(workspaceMembers)
+      .innerJoin(user, eq(user.id, workspaceMembers.userId))
+      .where(eq(workspaceMembers.workspaceId, workspaceId))
+      // Owners come first, because the database lists the roles in that order.
+      .orderBy(asc(workspaceMembers.role), asc(user.name)),
+  );
+}
+
+export async function changeRole(
+  actor: Actor,
+  workspaceId: string,
+  memberId: string,
+  role: Role,
+): Promise<void> {
+  await withWorkspace(actor.userId, workspaceId, async (tx) => {
+    const { mine, member, isLastOwner } = await lockMembers(tx, workspaceId, actor.userId, memberId);
+    if (!canManageMember(mine, member.role) || !assignableRoles(mine).includes(role)) {
+      throw notAllowed();
+    }
+    if (member.role === role) return;
+    if (isLastOwner) throw lastOwnerError();
+
+    await tx.update(workspaceMembers).set({ role }).where(isMember(workspaceId, memberId));
+    await writeAudit(tx, {
+      workspaceId,
+      actorUserId: actor.userId,
+      requestId: actor.requestId,
+      action: 'member.role_changed',
+      entityType: 'member',
+      entityId: memberId,
+      before: { role: member.role },
+      after: { role },
+    });
+  });
+}
+
+/** Removes someone, or lets you leave when `memberId` is yourself. */
+export async function removeMember(
+  actor: Actor,
+  workspaceId: string,
+  memberId: string,
+): Promise<void> {
+  await withWorkspace(actor.userId, workspaceId, async (tx) => {
+    const { mine, member, isLastOwner } = await lockMembers(tx, workspaceId, actor.userId, memberId);
+    const isLeaving = memberId === actor.userId;
+    if (!isLeaving && !canManageMember(mine, member.role)) throw notAllowed();
+    if (isLastOwner) throw lastOwnerError();
+
+    await tx.delete(workspaceMembers).where(isMember(workspaceId, memberId));
+    await writeAudit(tx, {
+      workspaceId,
+      actorUserId: actor.userId,
+      requestId: actor.requestId,
+      action: isLeaving ? 'member.left' : 'member.removed',
+      entityType: 'member',
+      entityId: memberId,
+      before: { role: member.role },
+    });
+  });
+}
+
+/**
+ * Makes other member changes wait, then reads the roles. Without the lock, two
+ * owners could demote each other at the same moment and leave nobody in charge.
+ * Your own role is read again too: it may have changed while we waited.
+ */
+async function lockMembers(tx: WorkspaceTx, workspaceId: string, myId: string, memberId: string) {
+  await lockWorkspace(tx, workspaceId);
+  const members = await tx
+    .select({ userId: workspaceMembers.userId, role: workspaceMembers.role })
+    .from(workspaceMembers)
+    .where(eq(workspaceMembers.workspaceId, workspaceId));
+
+  const me = members.find((item) => item.userId === myId);
+  if (!me) throw new NotAMemberError();
+  const member = members.find((item) => item.userId === memberId);
+  if (!member) throw new HttpError(404, 'This person is not in the workspace.');
+
+  const owners = members.filter((item) => item.role === 'owner');
+  return { mine: me.role, member, isLastOwner: member.role === 'owner' && owners.length === 1 };
+}
+
+function isMember(workspaceId: string, userId: string) {
+  return and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId));
+}
+
+function lastOwnerError() {
+  return new HttpError(409, 'A workspace needs an owner. Make someone else an owner first.');
+}

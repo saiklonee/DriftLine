@@ -353,3 +353,51 @@ describe('withNewWorkspace', () => {
     await expect(attempt).rejects.toMatchObject({ cause: { code: REFUSED } });
   });
 });
+
+describe('an invite link, held by someone who is not a member', () => {
+  const hash = (name: string) => `${name}-${A}`;
+  const DAY = 24 * 60 * 60 * 1000;
+
+  async function addInvite(name: string, dates: { accepted?: Date; revoked?: Date; expires?: Date }) {
+    await rawSql(
+      { userId: 'sara', workspaceId: A },
+      `INSERT INTO invites (workspace_id, email, role, token_hash, invited_by, expires_at, accepted_at, revoked_at)
+       VALUES ($1, 'new@test.invalid', 'member', $2, 'sara', $3, $4, $5)`,
+      [A, hash(name), dates.expires ?? new Date(Date.now() + DAY), dates.accepted, dates.revoked],
+    );
+  }
+
+  beforeAll(async () => {
+    await addInvite('open', {});
+    await addInvite('used', { accepted: new Date() });
+    await addInvite('cancelled', { revoked: new Date() });
+    await addInvite('expired', { expires: new Date(Date.now() - 1000) });
+  });
+
+  it('shows that one invite and its workspace, and nothing else', async () => {
+    const holder = { inviteHash: hash('open') };
+    const seen = await rawSql(holder, 'SELECT token_hash FROM invites');
+    expect(seen.rows).toEqual([{ token_hash: hash('open') }]);
+    expect((await rawSql(holder, 'SELECT id FROM workspaces')).rows).toEqual([{ id: A }]);
+    expect((await rawSql(holder, 'SELECT * FROM workspace_members')).rows).toEqual([]);
+    expect((await rawSql(holder, 'SELECT * FROM audit_log')).rows).toEqual([]);
+  });
+
+  it.each(['used', 'cancelled', 'expired', 'unknown'])('shows nothing for a link that is %s', async (name) => {
+    const holder = { inviteHash: hash(name) };
+    expect((await rawSql(holder, 'SELECT * FROM invites')).rows).toEqual([]);
+    expect((await rawSql(holder, 'SELECT * FROM workspaces')).rows).toEqual([]);
+  });
+
+  it('cannot change the invite', async () => {
+    const holder = { inviteHash: hash('open') };
+    expect((await rawSql(holder, `UPDATE invites SET role = 'admin'`)).rowCount).toBe(0);
+  });
+
+  it('shows nothing extra while you work inside another workspace', async () => {
+    const lee = { userId: 'lee', workspaceId: B, inviteHash: hash('open') };
+    const { rows } = await rawSql(lee, 'SELECT DISTINCT workspace_id FROM invites');
+    expect(rows).toEqual([{ workspace_id: B }]);
+    expect((await rawSql(lee, 'SELECT id FROM workspaces')).rows).toEqual([{ id: B }]);
+  });
+});

@@ -1,0 +1,201 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { and, asc, eq, gt, isNull } from 'drizzle-orm';
+import type {
+  CurrentUser,
+  Invite,
+  InvitePreview,
+  NewInvite,
+  Workspace,
+} from '@driftline/shared';
+import { writeAudit } from '../../audit.js';
+import { user } from '../../db/auth-schema.js';
+import { invites, workspaceMembers, workspaces } from '../../db/schema.js';
+import {
+  InvalidInviteError,
+  withInvite,
+  withInvitedWorkspace,
+  withWorkspace,
+  type WorkspaceTx,
+} from '../../db/withWorkspace.js';
+import { HttpError } from '../../errors.js';
+import { lockWorkspace, requirePermission, type Actor } from '../access.js';
+
+const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000;
+
+export async function listInvites(userId: string, workspaceId: string): Promise<Invite[]> {
+  return withWorkspace(userId, workspaceId, (tx, role) => {
+    requirePermission(role, 'invites.manage');
+    return tx
+      .select({
+        id: invites.id,
+        email: invites.email,
+        role: invites.role,
+        invitedBy: user.name,
+        expiresAt: invites.expiresAt,
+      })
+      .from(invites)
+      .innerJoin(user, eq(user.id, invites.invitedBy))
+      .where(and(eq(invites.workspaceId, workspaceId), isOpen()))
+      .orderBy(asc(invites.email));
+  });
+}
+
+/** Returns the secret for the link. This is the only time anyone can see it. */
+export async function createInvite(
+  actor: Actor,
+  workspaceId: string,
+  { email, role }: NewInvite,
+): Promise<{ token: string }> {
+  const token = randomBytes(32).toString('base64url');
+  await withWorkspace(actor.userId, workspaceId, async (tx, myRole) => {
+    requirePermission(myRole, 'invites.manage');
+    // Two admins inviting the same person must take turns, or both would pass this check.
+    await lockWorkspace(tx, workspaceId);
+    await checkCanBeInvited(tx, workspaceId, email);
+
+    const [invite] = await tx
+      .insert(invites)
+      .values({
+        workspaceId,
+        email,
+        role,
+        tokenHash: hashToken(token),
+        invitedBy: actor.userId,
+        expiresAt: new Date(Date.now() + SEVEN_DAYS),
+      })
+      .returning({ id: invites.id });
+    await writeAudit(tx, {
+      workspaceId,
+      actorUserId: actor.userId,
+      requestId: actor.requestId,
+      action: 'invite.created',
+      entityType: 'invite',
+      entityId: invite!.id,
+      after: { email, role },
+    });
+  });
+  return { token };
+}
+
+export async function revokeInvite(
+  actor: Actor,
+  workspaceId: string,
+  inviteId: string,
+): Promise<void> {
+  await withWorkspace(actor.userId, workspaceId, async (tx, role) => {
+    requirePermission(role, 'invites.manage');
+    const [revoked] = await tx
+      .update(invites)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(invites.workspaceId, workspaceId), eq(invites.id, inviteId), isOpen()))
+      .returning({ email: invites.email, role: invites.role });
+    if (!revoked) throw new HttpError(404, 'This invite was already used, cancelled or has expired.');
+    await writeAudit(tx, {
+      workspaceId,
+      actorUserId: actor.userId,
+      requestId: actor.requestId,
+      action: 'invite.revoked',
+      entityType: 'invite',
+      entityId: inviteId,
+      before: revoked,
+    });
+  });
+}
+
+/** What the invite page shows. Holding the link is enough, so no login is needed. */
+export async function previewInvite(token: string): Promise<InvitePreview> {
+  const inviteHash = hashToken(token);
+  return withInvite(inviteHash, async (tx) => {
+    const [preview] = await tx
+      .select({
+        workspaceId: workspaces.id,
+        workspaceName: workspaces.name,
+        email: invites.email,
+        role: invites.role,
+        invitedBy: user.name,
+      })
+      .from(invites)
+      .innerJoin(workspaces, eq(workspaces.id, invites.workspaceId))
+      .innerJoin(user, eq(user.id, invites.invitedBy))
+      .where(and(eq(invites.tokenHash, inviteHash), isNull(workspaces.deletedAt)));
+    if (!preview) throw new InvalidInviteError();
+    return preview;
+  });
+}
+
+export async function acceptInvite(
+  me: CurrentUser,
+  requestId: string,
+  token: string,
+): Promise<Workspace> {
+  return withInvitedWorkspace(me.id, hashToken(token), async (tx, invite) => {
+    const { workspaceId, role } = invite;
+    // A forwarded link must not let someone else in.
+    if (invite.email !== me.email) {
+      throw new HttpError(403, `This invite is for ${invite.email}. Log in with that address.`);
+    }
+
+    // Marks the invite as used only if it is still open. If two requests arrive
+    // together, the second waits here, finds it used, and gets nothing.
+    const used = await tx
+      .update(invites)
+      .set({ acceptedAt: new Date() })
+      .where(and(eq(invites.id, invite.id), isOpen()))
+      .returning({ id: invites.id });
+    if (used.length === 0) throw new InvalidInviteError();
+
+    await tx.insert(workspaceMembers).values({ workspaceId, userId: me.id, role });
+    await writeAudit(tx, {
+      workspaceId,
+      actorUserId: me.id,
+      requestId,
+      action: 'member.joined',
+      entityType: 'member',
+      entityId: me.id,
+      after: { role, inviteId: invite.id },
+    });
+
+    const [workspace] = await tx
+      .select({ id: workspaces.id, name: workspaces.name, slug: workspaces.slug })
+      .from(workspaces)
+      .where(and(eq(workspaces.id, workspaceId), isNull(workspaces.deletedAt)));
+    // Deleted a moment ago. Throwing undoes everything above.
+    if (!workspace) throw new InvalidInviteError();
+    return { ...workspace, role };
+  });
+}
+
+async function checkCanBeInvited(tx: WorkspaceTx, workspaceId: string, email: string) {
+  const [member] = await tx
+    .select({ userId: user.id })
+    .from(workspaceMembers)
+    .innerJoin(user, eq(user.id, workspaceMembers.userId))
+    .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(user.email, email)));
+  if (member) throw new HttpError(409, 'This person is already in the workspace.');
+
+  const [invite] = await tx
+    .select({ id: invites.id })
+    .from(invites)
+    .where(and(eq(invites.workspaceId, workspaceId), eq(invites.email, email), isOpen()));
+  if (invite) {
+    throw new HttpError(409, 'This person already has an invite. Cancel it to make a new link.');
+  }
+}
+
+/** Not used, not cancelled, and not expired. */
+function isOpen() {
+  return and(
+    isNull(invites.acceptedAt),
+    isNull(invites.revokedAt),
+    gt(invites.expiresAt, new Date()),
+  );
+}
+
+/**
+ * The database keeps only this fingerprint, so a stolen copy of it contains no
+ * working links. A fast hash is fine here: unlike a password, the token is 32
+ * random bytes, so there is nothing to guess.
+ */
+function hashToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
