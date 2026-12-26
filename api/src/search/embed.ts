@@ -1,5 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import * as ort from 'onnxruntime-web/wasm';
+import { Worker } from 'node:worker_threads';
 import { toTokens } from './tokens.js';
 
 // Turns a text into 384 numbers. Texts with a similar meaning get similar numbers. The
@@ -7,21 +6,13 @@ import { toTokens } from './tokens.js';
 
 const DIMENSIONS = 384;
 
-// One thread. More need a setting that Vercel does not have.
-ort.env.wasm.numThreads = 1;
+type Answer = { id: number; values: Float32Array } | { id: number; error: string };
+type Waiting = { resolve: (values: Float32Array) => void; reject: (error: Error) => void };
 
-let session: Promise<ort.InferenceSession> | undefined;
-
-/** Loads the model the first time it is needed. That takes about a third of a second. */
-function loadModel() {
-  session ??= readFile(new URL('../../model/all-MiniLM-L6-v2-q8.onnx', import.meta.url))
-    .then((model) => ort.InferenceSession.create(model))
-    .catch((error: unknown) => {
-      session = undefined; // Try again the next time.
-      throw error;
-    });
-  return session;
-}
+let worker: Worker | undefined;
+let lastId = 0;
+/** The questions that the model has not answered yet. */
+const waiting = new Map<number, Waiting>();
 
 /** Off in the tests that are not about the search, because the model needs much memory. */
 export function isMeaningOn() {
@@ -29,16 +20,38 @@ export function isMeaningOn() {
 }
 
 export async function embed(text: string): Promise<number[]> {
-  const model = await loadModel();
   const tokens = toTokens(text);
-  const tensor = (values: number[]) =>
-    new ort.Tensor('int64', BigInt64Array.from(values, BigInt), [1, values.length]);
-  const output = await model.run({
-    input_ids: tensor(tokens),
-    attention_mask: tensor(tokens.map(() => 1)), // look at every token
-    token_type_ids: tensor(tokens.map(() => 0)), // all of them belong to one text
+  return average(await askModel(tokens), tokens.length);
+}
+
+function askModel(tokens: number[]): Promise<Float32Array> {
+  return new Promise((resolve, reject) => {
+    worker ??= startWorker();
+    const id = (lastId += 1);
+    waiting.set(id, { resolve, reject });
+    // The program stays alive while someone waits for an answer, and only then.
+    worker.ref();
+    worker.postMessage({ id, tokens });
   });
-  return average(output.last_hidden_state!.data as Float32Array, tokens.length);
+}
+
+function startWorker() {
+  const started = new Worker(new URL('../../model/worker.mjs', import.meta.url));
+  started.on('message', (answer: Answer) => {
+    const question = waiting.get(answer.id);
+    waiting.delete(answer.id);
+    if (waiting.size === 0) started.unref();
+    if ('error' in answer) question?.reject(new Error(answer.error));
+    else question?.resolve(answer.values);
+  });
+  // The thread is gone, for example because the memory was full. The next question starts a
+  // new one.
+  started.on('error', (error) => {
+    worker = undefined;
+    for (const { reject } of waiting.values()) reject(error as Error);
+    waiting.clear();
+  });
+  return started;
 }
 
 /** The model gives 384 numbers for each token. The text gets their average, with length 1,
