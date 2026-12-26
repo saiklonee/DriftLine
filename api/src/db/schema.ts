@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   date,
   doublePrecision,
@@ -23,7 +24,8 @@ import { user } from './auth-schema.js';
 // This file only describes columns. The row-level security policies that keep
 // workspaces apart are plain SQL, in migrations/0001_row_level_security.sql and
 // migrations/0006_work_row_level_security.sql, 0008_chat_row_level_security.sql,
-// 0011_mentions_row_level_security.sql and 0015_custom_roles_row_level_security.sql.
+// 0011_mentions_row_level_security.sql, 0015_custom_roles_row_level_security.sql and
+// 0017_suggestions_row_level_security.sql.
 
 export const workspaceRole = pgEnum('workspace_role', ['owner', 'admin', 'member']);
 // What an owner can switch on in a role of their own.
@@ -50,6 +52,8 @@ export const workspaces = pgTable('workspaces', {
   // Counts every change in the workspace: 1, 2, 3. A browser that saw change 41 and
   // hears that the last one is 43 knows that it missed two. See audit.ts.
   lastChange: bigint('last_change', { mode: 'number' }).notNull().default(0),
+  // The owner lets the AI read the chat, and briefs. Off until then.
+  isAiEnabled: boolean('ai_enabled').notNull().default(false),
 });
 
 // Roles that an owner made, such as "Team lead". Each one adds powers to a member.
@@ -203,6 +207,8 @@ export const projects = pgTable(
     managerId: text('manager_id'),
     // Hands out task numbers: 1, 2, 3 in each project.
     nextTaskNumber: integer('next_task_number').notNull().default(1),
+    // The AI has read the chat up to the change with this number (see audit_log.seq).
+    aiReadTo: bigint('ai_read_to', { mode: 'number' }).notNull().default(0),
     createdBy: text('created_by')
       .notNull()
       .references(() => user.id),
@@ -337,7 +343,7 @@ export const comments = pgTable(
 );
 
 // Project chat. A message can be deleted, but never rewritten: the database does not
-// even let the app login change `body`. In Stage 5 the AI quotes messages as proof.
+// even let the app login change `body`. The AI quotes messages as proof (see suggestions).
 export const messages = pgTable(
   'messages',
   {
@@ -399,4 +405,85 @@ export const messageMentions = pgTable(
     }),
     index('message_mentions_message_idx').on(table.workspaceId, table.messageId),
   ],
+);
+
+export const suggestionKind = pgEnum('suggestion_kind', ['delay', 'blocker', 'plan']);
+export const suggestionStatus = pgEnum('suggestion_status', [
+  'pending',
+  'approved',
+  'refused',
+  'replaced',
+  'withdrawn',
+]);
+
+// What the AI proposed, and what became of it. The app login can add rows and write down
+// the decision. It cannot change what was proposed, or where it came from.
+export const suggestions = pgTable(
+  'suggestions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    kind: suggestionKind('kind').notNull(),
+    status: suggestionStatus('status').notNull().default('pending'),
+    // What it is about, and the message it comes from. Both are empty for a plan.
+    taskId: uuid('task_id'),
+    messageId: uuid('message_id'),
+    // The words it comes from: a part of the message, or the whole brief.
+    source: text('source').notNull(),
+    // See `Proposal` in modules/suggestions/proposal.ts. `approved` is what a person made of it.
+    proposal: jsonb('proposal').notNull(),
+    approved: jsonb('approved'),
+    // Who wrote the message or the brief.
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    decidedBy: text('decided_by').references(() => user.id),
+    decidedAt: timestamp('decided_at', { withTimezone: true }),
+  },
+  (table) => [
+    // Reading the same message twice, for example after a crash, adds nothing.
+    unique('suggestions_message_task_kind_key').on(
+      table.workspaceId,
+      table.messageId,
+      table.taskId,
+      table.kind,
+    ),
+    foreignKey({
+      name: 'suggestions_project_fk',
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projects.workspaceId, projects.id],
+    }),
+    foreignKey({
+      name: 'suggestions_task_fk',
+      columns: [table.workspaceId, table.projectId, table.taskId],
+      foreignColumns: [tasks.workspaceId, tasks.projectId, tasks.id],
+    }),
+    foreignKey({
+      name: 'suggestions_message_fk',
+      columns: [table.workspaceId, table.messageId],
+      foreignColumns: [messages.workspaceId, messages.id],
+    }),
+    index('suggestions_status_created_idx').on(table.workspaceId, table.status, table.createdAt),
+    check(
+      'suggestions_has_its_source',
+      sql`(${table.kind} = 'plan') = (${table.taskId} IS NULL) AND (${table.kind} = 'plan') = (${table.messageId} IS NULL)`,
+    ),
+  ],
+);
+
+// How often a workspace asked the AI on each day. It has a limit (see ai/usage.ts).
+export const aiUsage = pgTable(
+  'ai_usage',
+  {
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    day: date('day').notNull(),
+    calls: integer('calls').notNull(),
+  },
+  (table) => [primaryKey({ name: 'ai_usage_pk', columns: [table.workspaceId, table.day] })],
 );

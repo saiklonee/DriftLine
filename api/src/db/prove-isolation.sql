@@ -52,6 +52,9 @@ INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
   VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000004', 'proof-lee', 'Mention B');
 INSERT INTO custom_roles (id, workspace_id, name, powers)
   VALUES ('bbbbbbbb-0000-4000-8000-000000000005', current_workspace_id(), 'Role B', '{audit.read}');
+INSERT INTO suggestions (workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by)
+  VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'delay', 'bbbbbbbb-0000-4000-8000-000000000002', 'bbbbbbbb-0000-4000-8000-000000000004', 'Suggestion B', '{"expectedOn":"2030-01-01"}', 'proof-lee');
+INSERT INTO ai_usage (workspace_id, day, calls) VALUES (current_workspace_id(), '2030-01-01', 2);
 
 SELECT set_config('app.user_id', 'proof-sara', true),
        set_config('app.workspace_id', 'aaaaaaaa-0000-4000-8000-000000000000', true);
@@ -78,6 +81,9 @@ INSERT INTO message_mentions (workspace_id, message_id, user_id, name)
   VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000004', 'proof-sara', 'Mention A');
 INSERT INTO custom_roles (id, workspace_id, name, powers)
   VALUES ('aaaaaaaa-0000-4000-8000-000000000005', current_workspace_id(), 'Role A', '{audit.read}');
+INSERT INTO suggestions (workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by)
+  VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'delay', 'aaaaaaaa-0000-4000-8000-000000000002', 'aaaaaaaa-0000-4000-8000-000000000004', 'Suggestion A', '{"expectedOn":"2030-01-01"}', 'proof-sara');
+INSERT INTO ai_usage (workspace_id, day, calls) VALUES (current_workspace_id(), '2030-01-01', 1);
 
 -- From here on we are Sara, inside workspace A ---------------------------------
 
@@ -97,7 +103,9 @@ BEGIN
   ASSERT (SELECT array_agg(body) FROM messages) = ARRAY['Message A'], 'messages leaked';
   ASSERT (SELECT array_agg(name) FROM message_mentions) = ARRAY['Mention A'], 'message_mentions leaked';
   ASSERT (SELECT array_agg(name) FROM custom_roles) = ARRAY['Role A'], 'custom_roles leaked';
-  RAISE NOTICE 'PASS  in workspace A, all 11 tables show A''s rows and hide B''s';
+  ASSERT (SELECT array_agg(source) FROM suggestions) = ARRAY['Suggestion A'], 'suggestions leaked';
+  ASSERT (SELECT array_agg(calls) FROM ai_usage) = ARRAY[1], 'ai_usage leaked';
+  RAISE NOTICE 'PASS  in workspace A, all 13 tables show A''s rows and hide B''s';
 END $$;
 
 DO $$
@@ -131,6 +139,12 @@ BEGIN
   UPDATE custom_roles SET powers = '{}' WHERE name = 'Role B';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'changed a role of workspace B';
+  UPDATE suggestions SET status = 'approved' WHERE source = 'Suggestion B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'approved a suggestion of workspace B';
+  UPDATE ai_usage SET calls = 99 WHERE calls = 2;
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'used up the AI of workspace B';
   RAISE NOTICE 'PASS  updating or deleting B''s rows changes 0 rows';
 END $$;
 
@@ -234,6 +248,24 @@ EXCEPTION WHEN insufficient_privilege THEN
   RAISE NOTICE 'PASS  changing the words of a message is refused: %', SQLERRM;
 END $$;
 
+DO $$
+BEGIN
+  INSERT INTO suggestions (workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by)
+    VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'blocker', 'bbbbbbbb-0000-4000-8000-000000000002',
+            'aaaaaaaa-0000-4000-8000-000000000004', 'x', '{}', 'proof-sara');
+  RAISE EXCEPTION 'suggested something for a task of B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  a suggestion about B''s task is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  UPDATE suggestions SET proposal = '{"expectedOn":"2031-01-01"}';
+  RAISE EXCEPTION 'changed what the AI proposed';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  changing what the AI proposed is refused: %', SQLERRM;
+END $$;
+
 -- The audit log: Sara attacks her own workspace's history ----------------------
 
 DO $$
@@ -287,6 +319,8 @@ BEGIN
   ASSERT (SELECT count(*) FROM messages) = 0, 'messages visible without a workspace';
   ASSERT (SELECT count(*) FROM message_mentions) = 0, 'message_mentions visible without a workspace';
   ASSERT (SELECT count(*) FROM custom_roles) = 0, 'a role that Sara does not have is visible';
+  ASSERT (SELECT count(*) FROM suggestions) = 0, 'suggestions visible without a workspace';
+  ASSERT (SELECT count(*) FROM ai_usage) = 0, 'ai_usage visible without a workspace';
   RAISE NOTICE 'PASS  with no workspace chosen, Sara sees only her own list: A and B';
 END $$;
 
@@ -312,7 +346,9 @@ BEGIN
   ASSERT (SELECT count(*) FROM messages) = 0, 'messages visible to nobody';
   ASSERT (SELECT count(*) FROM message_mentions) = 0, 'message_mentions visible to nobody';
   ASSERT (SELECT count(*) FROM custom_roles) = 0, 'custom_roles visible to nobody';
-  RAISE NOTICE 'PASS  with no user and no workspace, all 11 tables are empty';
+  ASSERT (SELECT count(*) FROM suggestions) = 0, 'suggestions visible to nobody';
+  ASSERT (SELECT count(*) FROM ai_usage) = 0, 'ai_usage visible to nobody';
+  RAISE NOTICE 'PASS  with no user and no workspace, all 13 tables are empty';
 END $$;
 
 -- Holding an invite link -------------------------------------------------------
@@ -333,6 +369,8 @@ BEGIN
   ASSERT (SELECT count(*) FROM messages) = 0, 'a link shows messages';
   ASSERT (SELECT count(*) FROM message_mentions) = 0, 'a link shows mentions';
   ASSERT (SELECT count(*) FROM custom_roles) = 0, 'a link shows a role that it does not give';
+  ASSERT (SELECT count(*) FROM suggestions) = 0, 'a link shows suggestions';
+  ASSERT (SELECT count(*) FROM ai_usage) = 0, 'a link shows the use of the AI';
   UPDATE invites SET role = 'admin';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'a link can change its invite';

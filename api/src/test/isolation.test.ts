@@ -21,7 +21,13 @@ const A = randomUUID();
 const B = randomUUID();
 
 // The project and tasks that createWorkspace makes, by workspace id.
-type Work = { project: string; first: string; second: string; message: string; role: string };
+type Work = {
+  project: string;
+  first: string;
+  second: string;
+  message: string;
+  role: string;
+};
 const work: Record<string, Work> = {};
 
 // The error code Postgres uses both for a missing GRANT and a broken policy.
@@ -100,6 +106,15 @@ async function createWork(workspaceId: string, ownerId: string): Promise<Work> {
     `INSERT INTO custom_roles (id, workspace_id, name, powers) VALUES ($1, $2, 'Lead', '{audit.read}')`,
     [role, workspaceId],
   );
+  await rawSql(
+    owner,
+    `INSERT INTO suggestions (workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by)
+     VALUES ($1, $2, 'delay', $3, $4, 'Hello', '{"expectedOn":"2030-01-01"}', $5)`,
+    [workspaceId, project, first, message, ownerId],
+  );
+  await rawSql(owner, `INSERT INTO ai_usage (workspace_id, day, calls) VALUES ($1, now(), 1)`, [
+    workspaceId,
+  ]);
   return { project, first, second, message, role };
 }
 
@@ -213,6 +228,8 @@ describe('raw SQL writes from A into B', () => {
     ['remove a dependency', `DELETE FROM task_dependencies WHERE workspace_id = $1`],
     ['give a role more power', `UPDATE custom_roles SET powers = '{}' WHERE workspace_id = $1`],
     ['delete a role', `DELETE FROM custom_roles WHERE workspace_id = $1`],
+    ['refuse a suggestion', `UPDATE suggestions SET status = 'refused' WHERE workspace_id = $1`],
+    ['use up the AI', `UPDATE ai_usage SET calls = 99 WHERE workspace_id = $1`],
     ['edit a comment', `UPDATE comments SET body = 'hacked' WHERE workspace_id = $1`],
   ])('cannot %s: no row is found', async (_name, query) => {
     expect((await rawSql(sara, query, [B])).rowCount).toBe(0);
@@ -269,6 +286,15 @@ describe('raw SQL writes from A into B', () => {
     [
       'make a role',
       `INSERT INTO custom_roles (workspace_id, name, powers) VALUES ($1, 'x', '{}')`,
+    ],
+    [
+      'suggest something',
+      `INSERT INTO suggestions (workspace_id, project_id, kind, source, proposal, created_by)
+       SELECT $1, project_id, 'plan', 'x', '{}', 'sara' FROM messages LIMIT 1`,
+    ],
+    [
+      'count a question to the AI',
+      `INSERT INTO ai_usage (workspace_id, day, calls) VALUES ($1, '2030-01-01', 1)`,
     ],
     ['move an invite there', `UPDATE invites SET workspace_id = $1`],
     ['move a project there', `UPDATE projects SET workspace_id = $1`],
@@ -336,6 +362,24 @@ describe('links from A to something in B', () => {
     );
   });
 
+  it("cannot suggest something for B's project, task or message", async () => {
+    const query = `INSERT INTO suggestions
+                     (workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by)
+                   VALUES ($1, $2, 'blocker', $3, $4, 'x', '{}', 'sara')`;
+    const suggest = (project: string, task: string, message: string) =>
+      rawSql(sara, query, [A, project, task, message]);
+    // The first wrong link that Postgres looks at is the one in the error.
+    await expect(suggest(b().project, b().first, a().message)).rejects.toMatchObject({
+      code: NO_SUCH_TARGET,
+    });
+    await expect(suggest(a().project, b().first, a().message)).rejects.toMatchObject(
+      refused('suggestions_task_fk'),
+    );
+    await expect(suggest(a().project, a().first, b().message)).rejects.toMatchObject(
+      refused('suggestions_message_fk'),
+    );
+  });
+
   it("cannot say that something happened in B's project", async () => {
     const query = `INSERT INTO audit_log
                      (workspace_id, project_id, actor_user_id, action, entity_type, entity_id)
@@ -390,6 +434,32 @@ describe('links from A to something in B', () => {
 
 describe('rules the database keeps for work', () => {
   const sara = { userId: 'sara', workspaceId: A };
+
+  it.each([
+    ['what was proposed', `UPDATE suggestions SET proposal = '{}'`],
+    ['where it came from', `UPDATE suggestions SET source = 'x'`],
+    ['anything by deleting it', `DELETE FROM suggestions`],
+  ])('refuses to change a suggestion: %s', async (_name, query) => {
+    await expect(rawSql(sara, query)).rejects.toMatchObject({ code: REFUSED });
+  });
+
+  it('keeps one suggestion for the same message, task and kind', async () => {
+    const query = `INSERT INTO suggestions
+                     (workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by)
+                   SELECT workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by
+                   FROM suggestions`;
+    await expect(rawSql(sara, query)).rejects.toMatchObject({
+      constraint: 'suggestions_message_task_kind_key',
+    });
+  });
+
+  it('refuses a delay without a task and a message', async () => {
+    const query = `INSERT INTO suggestions (workspace_id, project_id, kind, source, proposal, created_by)
+                   VALUES ($1, $2, 'delay', 'x', '{}', 'sara')`;
+    await expect(rawSql(sara, query, [A, work[A]!.project])).rejects.toMatchObject({
+      constraint: 'suggestions_has_its_source',
+    });
+  });
 
   it('refuses a custom role for an owner', async () => {
     const query = `UPDATE workspace_members SET custom_role_id = $1 WHERE user_id = 'sara'`;
