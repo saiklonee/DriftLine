@@ -29,6 +29,12 @@ export function handleError(
   if (error instanceof ZodError) {
     return reply.status(400).send({ message: error.issues[0]?.message ?? 'Invalid request.' });
   }
+  if (error instanceof HttpError) {
+    // 500 and above is a problem on our side, such as an AI that does not answer.
+    if (error.statusCode >= 500) request.log.warn(error);
+    return reply.status(error.statusCode).send({ message: error.message });
+  }
+  // Fastify's own complaints, for example about text that is not JSON.
   if ('statusCode' in error && error.statusCode && error.statusCode < 500) {
     return reply.status(error.statusCode).send({ message: error.message });
   }

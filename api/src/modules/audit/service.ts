@@ -23,8 +23,9 @@ export async function listAudit(
     // Continues after a known entry instead of counting ("skip 30"), so entries
     // added in the meantime cannot make a page repeat or skip any.
     const olderThanCursor = before
-      ? sql`(${auditLog.createdAt}, ${auditLog.id}) < (
-          SELECT created_at, id FROM audit_log WHERE id = ${before} AND workspace_id = ${workspaceId}
+      ? sql`(${auditLog.createdAt}, coalesce(${auditLog.seq}, 0), ${auditLog.id}) < (
+          SELECT created_at, coalesce(seq, 0), id FROM audit_log
+          WHERE id = ${before} AND workspace_id = ${workspaceId}
         )`
       : undefined;
 
@@ -63,12 +64,22 @@ export async function listAudit(
         tasks,
         and(
           eq(tasks.workspaceId, workspaceId),
-          eq(auditLog.entityType, 'task'),
-          eq(sql`${tasks.id}::text`, auditLog.entityId),
+          or(
+            and(
+              eq(auditLog.entityType, 'task'),
+              eq(sql`${tasks.id}::text`, auditLog.entityId),
+            ),
+            // A suggestion says in its values which task it is about.
+            and(
+              eq(auditLog.entityType, 'suggestion'),
+              eq(sql`${tasks.id}::text`, sql`${auditLog.after}->>'taskId'`),
+            ),
+          ),
         ),
       )
       .where(and(eq(auditLog.workspaceId, workspaceId), olderThanCursor))
-      .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+      // Changes that were saved together have the same time, but not the same number.
+      .orderBy(desc(auditLog.createdAt), desc(sql`coalesce(${auditLog.seq}, 0)`), desc(auditLog.id))
       .limit(PAGE_SIZE + 1); // one extra, to know whether there is a next page
 
     const entries = rows.slice(0, PAGE_SIZE);

@@ -13,6 +13,7 @@ import { withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
 import { lockWorkspace, notAllowed, type Actor } from '../access.js';
 import { findProject } from '../projects/service.js';
+import { withdrawFromMessage } from '../suggestions/create.js';
 
 const PAGE_SIZE = 40;
 const MOST_MENTIONS = 20;
@@ -120,15 +121,18 @@ export async function listMentions(userId: string, workspaceId: string): Promise
   );
 }
 
-/** Sending the same message again, after a lost answer, changes nothing. */
+/**
+ * Sending the same message again, after a lost answer, changes nothing. The result says
+ * whether there is something new for the AI to read.
+ */
 export async function sendMessage(
   actor: Actor,
   workspaceId: string,
   projectId: string,
   { id, body }: NewMessage,
-): Promise<void> {
-  await withWorkspace(actor.userId, workspaceId, async (tx) => {
-    await lockWorkspace(tx, workspaceId);
+): Promise<boolean> {
+  return withWorkspace(actor.userId, workspaceId, async (tx) => {
+    const { isAiEnabled } = await lockWorkspace(tx, workspaceId);
     await findProject(tx, workspaceId, projectId);
     const inserted = await tx
       .insert(messages)
@@ -144,7 +148,7 @@ export async function sendMessage(
       })
       .onConflictDoNothing()
       .returning({ id: messages.id });
-    if (inserted.length === 0) return;
+    if (inserted.length === 0) return false;
     await saveMentions(tx, actor, workspaceId, id, body);
 
     await writeAudit(tx, {
@@ -157,6 +161,7 @@ export async function sendMessage(
       entityId: id,
       // Without the text. A message never changes, so its own row still has it.
     });
+    return isAiEnabled;
   });
 }
 
@@ -201,16 +206,20 @@ export async function deleteMessage(
 
     const deletedAt = new Date();
     await tx.update(messages).set({ deletedAt }).where(isMessage);
-    await writeAudit(tx, {
-      workspaceId,
-      projectId: message.projectId,
-      actorUserId: actor.userId,
-      requestId: actor.requestId,
-      action: 'message.deleted',
-      entityType: 'message',
-      entityId: messageId,
-      before: { authorId: message.authorId, deletedAt: null },
-      after: { authorId: message.authorId, deletedAt },
-    });
+    await writeAudit(
+      tx,
+      {
+        workspaceId,
+        projectId: message.projectId,
+        actorUserId: actor.userId,
+        requestId: actor.requestId,
+        action: 'message.deleted',
+        entityType: 'message',
+        entityId: messageId,
+        before: { authorId: message.authorId, deletedAt: null },
+        after: { authorId: message.authorId, deletedAt },
+      },
+      ...(await withdrawFromMessage(tx, actor, workspaceId, messageId)),
+    );
   });
 }

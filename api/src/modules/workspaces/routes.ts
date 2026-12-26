@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import {
+  aiSettingSchema,
   deleteWorkspaceSchema,
   workspaceLogoSchema,
   workspaceNameSchema,
@@ -14,6 +15,7 @@ import {
   getWorkspace,
   listWorkspaces,
   renameWorkspace,
+  switchAi,
 } from './service.js';
 
 // Routes read the request and send the answer. The rules are in service.ts.
@@ -47,6 +49,14 @@ export async function workspaceRoutes(app: FastifyInstance) {
     const { logo } = workspaceLogoSchema.parse(request.body);
     const actor = { userId: user.id, requestId: request.id };
     await changeLogo(actor, workspaceIdFrom(request), logo);
+    return reply.status(204).send();
+  });
+
+  app.put('/api/workspaces/:id/ai', async (request, reply) => {
+    const user = await requireUser(request, reply);
+    const { isEnabled } = aiSettingSchema.parse(request.body);
+    const actor = { userId: user.id, requestId: request.id };
+    await switchAi(actor, workspaceIdFrom(request), isEnabled);
     return reply.status(204).send();
   });
 

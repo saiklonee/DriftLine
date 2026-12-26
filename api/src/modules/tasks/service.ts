@@ -1,18 +1,20 @@
 import { and, asc, count, desc, eq, ilike, isNull, max, ne, or, sql } from 'drizzle-orm';
 import {
   canChangeAssignee,
+  type Access,
   type FoundTask,
   type NewTask,
   type Task,
   type TaskChange,
   type TaskMove,
 } from '@driftline/shared';
-import { writeAudit } from '../../audit.js';
+import { writeAudit, type NewAuditEntry } from '../../audit.js';
 import { comments, projects, taskDependencies, tasks } from '../../db/schema.js';
 import { withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
 import { lockWorkspace, nameOfMember, type Actor } from '../access.js';
 import { findProject } from '../projects/service.js';
+import { withdrawFromTask } from '../suggestions/create.js';
 import { positionBetween } from './position.js';
 
 const MOST_FOUND = 8;
@@ -170,47 +172,59 @@ export async function changeTask(
 ): Promise<void> {
   await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
     await lockWorkspace(tx, workspaceId);
-    const task = await findTask(tx, workspaceId, taskId);
-
-    // Only what is really different, so the history has no empty entries.
-    const fields = (Object.keys(change) as (keyof TaskChange)[]).filter(
-      (field) => change[field] !== undefined && change[field] !== task[field],
-    );
-    if (fields.length === 0) return;
-    const before = Object.fromEntries(fields.map((field) => [field, task[field]]));
-    const after = Object.fromEntries(fields.map((field) => [field, change[field]]));
-
-    // One of the two dates may be an old one, so check them together. Dates written
-    // as 2027-01-31 sort as text.
-    const { startOn, dueOn } = { ...task, ...after };
-    if (startOn && dueOn && dueOn < startOn) {
-      throw new HttpError(400, 'The due date is before the start date.');
-    }
-    if (fields.includes('assigneeId')) {
-      const { managerId } = await findProject(tx, workspaceId, task.projectId);
-      const who = { ...access, userId: actor.userId, managerId };
-      if (!canChangeAssignee(who, task.assigneeId, change.assigneeId ?? null)) {
-        throw new HttpError(
-          403,
-          'You cannot assign the tasks of this project to others. You can take a task that nobody has, or give up your own.',
-        );
-      }
-      // Names too, so the history can still be read when the person has left.
-      before.assignee = await nameOfMember(tx, workspaceId, task.assigneeId);
-      after.assignee = await nameOfMember(tx, workspaceId, change.assigneeId ?? null);
-    }
-
-    await tx
-      .update(tasks)
-      .set({ ...pick(change, fields), updatedAt: new Date() })
-      .where(isTask(workspaceId, taskId));
-    await writeAudit(tx, {
-      ...aboutTask(actor, workspaceId, task),
-      action: 'task.changed',
-      before,
-      after,
-    });
+    const entry = await applyChange(tx, access, actor, workspaceId, taskId, change);
+    if (entry) await writeAudit(tx, entry);
   });
+}
+
+/**
+ * The work of changeTask, for a transaction that has more to do: approving a suggestion
+ * uses it too, so both follow the same rules. The caller has locked the workspace, and
+ * must save the audit entry. Null means that nothing was different.
+ */
+export async function applyChange(
+  tx: WorkspaceTx,
+  access: Access,
+  actor: Actor,
+  workspaceId: string,
+  taskId: string,
+  change: TaskChange,
+): Promise<NewAuditEntry | null> {
+  const task = await findTask(tx, workspaceId, taskId);
+
+  // Only what is really different, so the history has no empty entries.
+  const fields = (Object.keys(change) as (keyof TaskChange)[]).filter(
+    (field) => change[field] !== undefined && change[field] !== task[field],
+  );
+  if (fields.length === 0) return null;
+  const before = Object.fromEntries(fields.map((field) => [field, task[field]]));
+  const after = Object.fromEntries(fields.map((field) => [field, change[field]]));
+
+  // One of the two dates may be an old one, so check them together. Dates written
+  // as 2027-01-31 sort as text.
+  const { startOn, dueOn } = { ...task, ...after };
+  if (startOn && dueOn && dueOn < startOn) {
+    throw new HttpError(400, 'The due date is before the start date.');
+  }
+  if (fields.includes('assigneeId')) {
+    const { managerId } = await findProject(tx, workspaceId, task.projectId);
+    const who = { ...access, userId: actor.userId, managerId };
+    if (!canChangeAssignee(who, task.assigneeId, change.assigneeId ?? null)) {
+      throw new HttpError(
+        403,
+        'You cannot assign the tasks of this project to others. You can take a task that nobody has, or give up your own.',
+      );
+    }
+    // Names too, so the history can still be read when the person has left.
+    before.assignee = await nameOfMember(tx, workspaceId, task.assigneeId);
+    after.assignee = await nameOfMember(tx, workspaceId, change.assigneeId ?? null);
+  }
+
+  await tx
+    .update(tasks)
+    .set({ ...pick(change, fields), updatedAt: new Date() })
+    .where(isTask(workspaceId, taskId));
+  return { ...aboutTask(actor, workspaceId, task), action: 'task.changed', before, after };
 }
 
 /** Puts a task in a column, right below `afterId`, or at the top. */
@@ -281,12 +295,16 @@ export async function deleteTask(
       .returning({ taskId: taskDependencies.taskId, dependsOnId: taskDependencies.dependsOnId });
     const deletedAt = new Date();
     await tx.update(tasks).set({ deletedAt }).where(isTask(workspaceId, taskId));
-    await writeAudit(tx, {
-      ...aboutTask(actor, workspaceId, task),
-      action: 'task.deleted',
-      before: { deletedAt: null, links: removedLinks },
-      after: { deletedAt, links: [] },
-    });
+    await writeAudit(
+      tx,
+      {
+        ...aboutTask(actor, workspaceId, task),
+        action: 'task.deleted',
+        before: { deletedAt: null, links: removedLinks },
+        after: { deletedAt, links: [] },
+      },
+      ...(await withdrawFromTask(tx, actor, workspaceId, taskId)),
+    );
   });
 }
 

@@ -30,6 +30,10 @@ export default async function setup() {
   process.env.DATABASE_URL = useTestDatabase(appUrl);
   process.env.BETTER_AUTH_URL = 'http://localhost:5173';
   process.env.BETTER_AUTH_SECRET = 'only-for-tests-only-for-tests-only-for-tests';
+  // No test may ask the real AI, also not by mistake. They use fake-ai.ts.
+  process.env.AI_API_KEY = 'only-for-tests';
+  process.env.AI_API_URL = 'http://ai.invalid';
+  process.env.AI_QUIET_MS = '0';
 }
 
 async function runAsOwner(url: string, work: (client: pg.Client) => Promise<void>) {

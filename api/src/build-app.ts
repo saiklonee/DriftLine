@@ -13,6 +13,7 @@ import { messageRoutes } from './modules/messages/routes.js';
 import { projectRoutes } from './modules/projects/routes.js';
 import { roleRoutes } from './modules/roles/routes.js';
 import { riskRoutes } from './modules/risk/routes.js';
+import { suggestionRoutes } from './modules/suggestions/routes.js';
 import { taskRoutes } from './modules/tasks/routes.js';
 import { workspaceRoutes } from './modules/workspaces/routes.js';
 
@@ -50,6 +51,7 @@ export function buildApp(options: FastifyServerOptions = {}) {
   app.register(commentRoutes);
   app.register(messageRoutes);
   app.register(riskRoutes);
+  app.register(suggestionRoutes);
   app.register(auditRoutes);
   // A browser only ever says which project it shows, so 1 KB is plenty.
   app.register(websocket, { options: { maxPayload: 1024 } });

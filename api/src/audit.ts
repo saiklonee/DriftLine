@@ -4,7 +4,7 @@ import { auditLog, workspaces } from './db/schema.js';
 import type { WorkspaceTx } from './db/withWorkspace.js';
 import { CHANNEL, type Notice } from './live/channel.js';
 
-type NewAuditEntry = typeof auditLog.$inferInsert & { action: AuditAction };
+export type NewAuditEntry = typeof auditLog.$inferInsert & { action: AuditAction };
 
 /**
  * Records one or more changes in a workspace, and tells everyone who has it open.

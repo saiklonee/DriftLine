@@ -12,6 +12,7 @@ import {
   type Method,
   type Person,
 } from './http.js';
+import { answerWith } from './fake-ai.js';
 import { rawSql } from './raw-sql.js';
 
 // Two promises about every route at once. A new route that is missing from the
@@ -29,6 +30,7 @@ let dependsOnId: string;
 let otherId: string;
 let roleId: string;
 let commentId: string;
+let suggestionId: string;
 const messageId = randomUUID();
 
 beforeAll(async () => {
@@ -59,6 +61,23 @@ beforeAll(async () => {
   commentId = (await send('GET', `${task}/comments`, sara.cookie)).json()[0].id;
   const message = { id: messageId, body: 'Hello' };
   await send('POST', `${projects}/${projectId}/messages`, sara.cookie, message);
+
+  // With SQL, so that the message above still counts as new for the AI.
+  const here = { userId: sara.id, workspaceId: workspace.id };
+  await rawSql(here, 'UPDATE workspaces SET ai_enabled = true');
+  const suggest = `INSERT INTO suggestions
+                     (workspace_id, project_id, kind, task_id, message_id, source, proposal, created_by)
+                   VALUES ($1, $2, 'blocker', $3, $4, 'Hello', $5, $6) RETURNING id`;
+  const proposal = JSON.stringify({ waitsFor: otherId });
+  const values = [workspace.id, projectId, taskId, messageId, proposal, sara.id];
+  suggestionId = (await rawSql(here, suggest, values)).rows[0].id;
+  // What the AI finds in the message, and in a brief.
+  answerWith({
+    found: [
+      { message: 1, quote: 'Hello', task: 1, kind: 'delay', days_late: null, more_days: 2, until: null, waits_for: null },
+    ],
+    tasks: [{ title: 'Plan it', owner: null, days: 1, waits_for: [], fixed_day: null }],
+  });
 });
 afterAll(closeAll);
 
@@ -68,6 +87,7 @@ const bodies: Record<string, object | (() => object) | undefined> = {
   'GET /api/workspaces/:id': undefined,
   'PATCH /api/workspaces/:id': { name: 'Changed' },
   'PUT /api/workspaces/:id/logo': { logo: null },
+  'PUT /api/workspaces/:id/ai': { isEnabled: false },
   'DELETE /api/workspaces/:id': { confirmName: 'Private' },
   'GET /api/workspaces/:id/members': undefined,
   'PATCH /api/workspaces/:id/members/:userId': { role: 'admin' },
@@ -101,6 +121,11 @@ const bodies: Record<string, object | (() => object) | undefined> = {
   'POST /api/workspaces/:id/projects/:projectId/messages': { id: randomUUID(), body: '@Lee New' },
   'GET /api/workspaces/:id/mentions': undefined,
   'DELETE /api/workspaces/:id/messages/:messageId': undefined,
+  'GET /api/workspaces/:id/suggestions': undefined,
+  'POST /api/workspaces/:id/suggestions/:suggestionId/approve': { kind: 'blocker' },
+  'POST /api/workspaces/:id/suggestions/:suggestionId/refuse': undefined,
+  'POST /api/workspaces/:id/projects/:projectId/plans': { brief: 'Do it', startOn: '2030-01-01' },
+  'POST /api/workspaces/:id/projects/:projectId/read-chat': undefined,
   'GET /api/workspaces/:id/risk': undefined,
   'GET /api/workspaces/:id/audit': undefined,
   'GET /api/workspaces/:id/live': undefined,
@@ -125,12 +150,14 @@ function call(name: string, person?: Person) {
     .replace(':taskId', taskId)
     .replace(':dependsOnId', dependsOnId)
     .replace(':commentId', commentId)
-    .replace(':messageId', messageId);
+    .replace(':messageId', messageId)
+    .replace(':suggestionId', suggestionId);
   const body = bodies[name];
   return send(method, url + (queries[name] ?? ''), person?.cookie, typeof body === 'function' ? body() : body);
 }
 
-/** Everything saved in the workspace, to see whether anything changed. */
+/** Everything saved in the workspace, to see whether anything changed. Without ai_usage:
+    a question to the AI counts, also when saving its answer fails. */
 async function snapshot() {
   const tables = [
     'workspaces',
@@ -143,6 +170,7 @@ async function snapshot() {
     'messages',
     'message_mentions',
     'custom_roles',
+    'suggestions',
     'audit_log',
   ];
   const read = (table: string) => rawSql({ workspaceId: workspace.id }, `SELECT * FROM ${table}`);

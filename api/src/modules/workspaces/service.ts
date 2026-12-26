@@ -1,7 +1,8 @@
 import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Workspace } from '@driftline/shared';
+import { isAiReady } from '../../ai/provider.js';
 import { writeAudit } from '../../audit.js';
-import { customRoles, workspaceMembers, workspaces } from '../../db/schema.js';
+import { customRoles, projects, workspaceMembers, workspaces } from '../../db/schema.js';
 import {
   hasCustomRole,
   memberAccess,
@@ -21,6 +22,7 @@ export const workspaceFields = {
   name: workspaces.name,
   slug: workspaces.slug,
   logo: workspaces.logo,
+  isAiEnabled: workspaces.isAiEnabled,
   lastChange: workspaces.lastChange,
 };
 
@@ -62,7 +64,16 @@ export async function createWorkspace(actor: Actor, name: string): Promise<Works
       entityId: workspaceId,
       after: { name, slug },
     });
-    return { id: workspaceId, name, slug, logo: null, role: 'owner', customRole: null, lastChange: 1 };
+    return {
+      id: workspaceId,
+      name,
+      slug,
+      logo: null,
+      isAiEnabled: false,
+      role: 'owner',
+      customRole: null,
+      lastChange: 1,
+    };
   });
 }
 
@@ -90,6 +101,7 @@ export async function renameWorkspace(
       name,
       slug: before.slug,
       logo: before.logo,
+      isAiEnabled: before.isAiEnabled,
       ...access,
       lastChange: before.lastChange + 1,
     };
@@ -116,6 +128,43 @@ export async function changeLogo(
       // Only whether there was one. The pictures would make the history very large.
       before: { hasLogo: before.logo !== null },
       after: { hasLogo: logo !== null },
+    });
+  });
+}
+
+/** Lets the AI read the chat, or stops it. */
+export async function switchAi(
+  actor: Actor,
+  workspaceId: string,
+  isEnabled: boolean,
+): Promise<void> {
+  await withWorkspace(actor.userId, workspaceId, async (tx, access) => {
+    requirePermission(access, 'ai.switch');
+    if (isEnabled && !isAiReady()) {
+      throw new HttpError(409, 'The AI is not set up on this server yet.');
+    }
+    const before = await lockWorkspace(tx, workspaceId);
+    if (before.isAiEnabled === isEnabled) return;
+    await tx
+      .update(workspaces)
+      .set({ isAiEnabled: isEnabled })
+      .where(eq(workspaces.id, workspaceId));
+    if (isEnabled) {
+      // People wrote the older messages without knowing that an AI would read them.
+      await tx
+        .update(projects)
+        .set({ aiReadTo: before.lastChange })
+        .where(eq(projects.workspaceId, workspaceId));
+    }
+    await writeAudit(tx, {
+      workspaceId,
+      actorUserId: actor.userId,
+      requestId: actor.requestId,
+      action: 'workspace.ai_changed',
+      entityType: 'workspace',
+      entityId: workspaceId,
+      before: { isAiEnabled: before.isAiEnabled },
+      after: { isAiEnabled: isEnabled },
     });
   });
 }

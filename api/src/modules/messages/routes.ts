@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { waitUntil } from '@vercel/functions';
 import { z } from 'zod';
 import {
   messageQuerySchema,
@@ -6,6 +7,7 @@ import {
   type Mention,
   type MessagePage,
 } from '@driftline/shared';
+import { readWhenQuiet } from '../../ai/read-chat.js';
 import { requireUser } from '../../auth.js';
 import { workspaceIdFrom } from '../access.js';
 import { projectIdFrom } from '../projects/routes.js';
@@ -25,7 +27,17 @@ export async function messageRoutes(app: FastifyInstance) {
     const user = await requireUser(request, reply);
     const message = newMessageSchema.parse(request.body);
     const actor = { userId: user.id, requestId: request.id };
-    await sendMessage(actor, workspaceIdFrom(request), projectIdFrom(request), message);
+    const [workspaceId, projectId] = [workspaceIdFrom(request), projectIdFrom(request)];
+    const isForAi = await sendMessage(actor, workspaceId, projectId, message);
+    if (isForAi) {
+      // Nobody waits for the AI: the answer goes out now. waitUntil tells Vercel to keep
+      // this server running until the reading is done.
+      waitUntil(
+        readWhenQuiet(actor, workspaceId, projectId, message.id).catch((error: unknown) =>
+          request.log.error(error),
+        ),
+      );
+    }
     return reply.status(204).send();
   });
 

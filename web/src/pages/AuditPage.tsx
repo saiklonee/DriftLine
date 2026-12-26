@@ -107,6 +107,10 @@ function describe(entry: AuditEntry): ReactNode {
       );
     case 'workspace.logo_changed':
       return after?.hasLogo ? 'changed the workspace logo' : 'removed the workspace logo';
+    case 'workspace.ai_changed':
+      return after?.isAiEnabled
+        ? 'turned on the AI, which reads the project chats'
+        : 'turned off the AI';
     case 'workspace.deleted':
       return <>deleted the workspace</>;
     case 'invite.created':
@@ -244,6 +248,44 @@ function describe(entry: AuditEntry): ReactNode {
       return (
         <>
           deleted a message in the chat of <Strong>{projectName}</Strong>
+        </>
+      );
+    case 'suggestion.created':
+      return (
+        <>
+          got a suggestion from the AI in <Strong>{projectName}</Strong>: {suggestion(task, after)}
+        </>
+      );
+    case 'suggestion.approved':
+      return <>approved a suggestion of the AI: {suggestion(task, after)}</>;
+    case 'suggestion.refused':
+      return <>dismissed a suggestion of the AI in <Strong>{projectName}</Strong></>;
+    case 'suggestion.replaced':
+      return <>replaced a suggestion of the AI in <Strong>{projectName}</Strong> with a newer one</>;
+    case 'suggestion.withdrawn':
+      return (
+        <>
+          closed a suggestion of the AI in <Strong>{projectName}</Strong>, by deleting what it was
+          about
+        </>
+      );
+  }
+}
+
+function suggestion(task: ReactNode, after: AuditEntry['after']): ReactNode {
+  switch (after?.kind as SuggestionKind) {
+    case 'delay':
+      return (
+        <>
+          {task} will be finished on <Strong>{formatDay(after!.expectedOn as string)}</Strong>
+        </>
+      );
+    case 'blocker':
+      return <>{task} waits for another task</>;
+    case 'plan':
+      return (
+        <>
+          a plan with <Strong>{after!.taskCount}</Strong> tasks
         </>
       );
   }
