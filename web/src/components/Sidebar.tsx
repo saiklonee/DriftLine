@@ -1,0 +1,127 @@
+import {
+  CaretRightIcon,
+  GearSixIcon,
+  MagnifyingGlassIcon,
+  PlusIcon,
+  SquaresFourIcon,
+} from '@phosphor-icons/react';
+import { Link, NavLink, useParams } from 'react-router';
+import type { CurrentUser, Workspace } from '@driftline/shared';
+import { cn } from '../lib/cn';
+import { folderColor } from '../lib/folder-color';
+import { useWorkspaces } from '../lib/queries';
+import { FolderIcon } from './Folder';
+import { Logo } from './Logo';
+import { UserMenu } from './UserMenu';
+
+const searchKeys = navigator.userAgent.includes('Mac') ? '⌘K' : 'Ctrl K';
+
+type Props = {
+  user: CurrentUser;
+  onSearch: () => void;
+  onCreate: () => void;
+  onLogOut: () => void;
+};
+
+export function Sidebar({ user, onSearch, onCreate, onLogOut }: Props) {
+  const { slug } = useParams();
+  const workspaces = useWorkspaces().data ?? [];
+
+  return (
+    <div className="flex h-full flex-col gap-1 p-3">
+      <Link to="/" className="mb-3 self-start rounded-md px-2 py-1.5">
+        <Logo />
+      </Link>
+
+      <button
+        type="button"
+        onClick={onSearch}
+        className="mb-2 flex h-9 items-center gap-2.5 rounded-[10px] bg-hover px-2.5 text-muted ring-1 ring-line transition-colors ring-inset hover:text-ink"
+      >
+        <MagnifyingGlassIcon size={17} aria-hidden />
+        Search
+        <kbd className="ml-auto hidden rounded-md bg-hover px-1.5 py-0.5 font-sans text-[11px] md:block">{searchKeys}</kbd>
+      </button>
+
+      <nav className="flex min-h-0 flex-1 flex-col gap-1">
+        <NavLink to="/" end className={linkStyle}>
+          {({ isActive }) => (
+            <>
+              <SquaresFourIcon size={17} weight={isActive ? 'fill' : 'regular'} aria-hidden />
+              All workspaces
+              {workspaces.length > 0 && (
+                <span className="ml-auto text-xs text-muted">{workspaces.length}</span>
+              )}
+            </>
+          )}
+        </NavLink>
+
+        <div className="mt-4 mb-0.5 flex items-center justify-between pl-2.5 text-xs text-muted">
+          <h2>Workspaces</h2>
+          <button
+            type="button"
+            onClick={onCreate}
+            aria-label="New workspace"
+            className="flex size-7 items-center justify-center rounded-lg transition-colors hover:bg-hover hover:text-ink"
+          >
+            <PlusIcon size={14} aria-hidden />
+          </button>
+        </div>
+        <ul className="-mx-1 flex flex-1 flex-col gap-0.5 overflow-y-auto p-1">
+          {workspaces.map((workspace) => (
+            <WorkspaceBranch
+              key={workspace.id}
+              workspace={workspace}
+              isOpen={workspace.slug === slug}
+            />
+          ))}
+        </ul>
+      </nav>
+
+      <UserMenu user={user} onLogOut={onLogOut} />
+    </div>
+  );
+}
+
+// The open workspace shows its pages under it. There is one page so far.
+function WorkspaceBranch({ workspace, isOpen }: { workspace: Workspace; isOpen: boolean }) {
+  const settings = `/w/${workspace.slug}/settings`;
+  return (
+    <li>
+      <Link
+        to={settings}
+        className={cn(
+          'flex h-9 items-center gap-2 rounded-[10px] pr-2.5 pl-1.5 transition-colors hover:bg-hover hover:text-ink',
+          isOpen ? 'text-ink' : 'text-muted',
+        )}
+      >
+        <CaretRightIcon
+          size={11}
+          className={cn('shrink-0 transition-transform duration-200', isOpen && 'rotate-90')}
+          aria-hidden
+        />
+        <FolderIcon color={folderColor(workspace.id)} />
+        <span className="truncate">{workspace.name}</span>
+      </Link>
+      {isOpen && (
+        <div className="mt-1 ml-3 animate-fade border-l border-line py-0.5 pl-3">
+          <NavLink to={settings} className={linkStyle}>
+            {({ isActive }) => (
+              <>
+                <GearSixIcon size={17} weight={isActive ? 'fill' : 'regular'} aria-hidden />
+                Settings
+              </>
+            )}
+          </NavLink>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function linkStyle({ isActive }: { isActive: boolean }) {
+  return cn(
+    'flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 transition-colors',
+    isActive ? 'raised font-medium' : 'text-muted hover:bg-hover hover:text-ink',
+  );
+}

@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Button } from '../components/Button';
-import { FormError } from '../components/Messages';
-import { TextField } from '../components/TextField';
+import { Button } from '../components/ui/Button';
+import { FormError } from '../components/ui/Messages';
+import { TextField } from '../components/ui/TextField';
 import { signUp } from '../lib/api';
 import { queryKeys } from '../lib/queries';
 
@@ -29,8 +29,9 @@ export function SignUpPage() {
   return (
     <>
       <title>Create a Driftline account</title>
-      <h1 className="mt-8 text-2xl font-semibold tracking-tight">Create an account</h1>
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
+      <h1 className="heading text-[28px] leading-tight">Create an account</h1>
+      <p className="mt-2 text-muted">See what will slip before it does.</p>
+      <form onSubmit={submit} className="mt-8 flex flex-col gap-4">
         <TextField
           label="Your name"
           name="name"
@@ -52,13 +53,17 @@ export function SignUpPage() {
           required
         />
         <FormError error={create.error} />
-        <Button type="submit" disabled={create.isPending}>
+        <Button type="submit" size="large" disabled={create.isPending} className="mt-2">
           {create.isPending ? 'Creating account…' : 'Create account'}
         </Button>
       </form>
       <p className="mt-6 text-muted">
         Already have an account?{' '}
-        <Link to="/login" state={location.state} className="text-accent underline">
+        <Link
+          to="/login"
+          state={location.state}
+          className="font-medium text-ink underline decoration-field underline-offset-4 hover:decoration-current"
+        >
           Log in
         </Link>
       </p>

@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Link, useLocation } from 'react-router';
-import { Button } from '../components/Button';
-import { FormError } from '../components/Messages';
-import { TextField } from '../components/TextField';
+import { Button } from '../components/ui/Button';
+import { FormError } from '../components/ui/Messages';
+import { TextField } from '../components/ui/TextField';
 import { logIn } from '../lib/api';
 import { queryKeys } from '../lib/queries';
 
@@ -25,8 +25,9 @@ export function LoginPage() {
   return (
     <>
       <title>Log in to Driftline</title>
-      <h1 className="mt-8 text-2xl font-semibold tracking-tight">Log in</h1>
-      <form onSubmit={submit} className="mt-6 flex flex-col gap-4">
+      <h1 className="heading text-[28px] leading-tight">Log in</h1>
+      <p className="mt-2 text-muted">See what will slip before it does.</p>
+      <form onSubmit={submit} className="mt-8 flex flex-col gap-4">
         <TextField label="Email" name="email" type="email" autoComplete="email" required />
         <TextField
           label="Password"
@@ -36,13 +37,17 @@ export function LoginPage() {
           required
         />
         <FormError error={login.error} />
-        <Button type="submit" disabled={login.isPending}>
+        <Button type="submit" size="large" disabled={login.isPending} className="mt-2">
           {login.isPending ? 'Logging in…' : 'Log in'}
         </Button>
       </form>
       <p className="mt-6 text-muted">
         New to Driftline?{' '}
-        <Link to="/sign-up" state={location.state} className="text-accent underline">
+        <Link
+          to="/sign-up"
+          state={location.state}
+          className="font-medium text-ink underline decoration-field underline-offset-4 hover:decoration-current"
+        >
           Create an account
         </Link>
       </p>

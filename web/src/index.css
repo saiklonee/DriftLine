@@ -1,31 +1,140 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/mona-sans/wdth.css';
 
-/* Follow the device's light or dark setting. light-dark(a, b) picks a or b. */
+/* light-dark(a, b) picks a or b from color-scheme. By default that follows the
+   device. Choosing a theme in the user menu sets data-theme and fixes it. */
 :root {
   color-scheme: light dark;
 }
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
 
 /* The whole palette. `initial` removes Tailwind's own colours, so nothing else
-   can be used by accident. accent is for actions, danger is for harm. */
+   can be used by accident. Graphite carries the app and cobalt is for actions.
+   Amber means one thing only: something is late. */
 @theme {
+  --font-sans: 'Mona Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
   --color-*: initial;
-  --color-page: light-dark(#f4f7f7, #11191c);
-  --color-surface: light-dark(#ffffff, #18242a);
-  --color-line: light-dark(#cfd9db, #31434a);
-  --color-field: light-dark(#7d9095, #6b8189);
-  --color-ink: light-dark(#17272d, #e3ebed);
-  --color-muted: light-dark(#51646b, #9fb1b7);
-  --color-accent: light-dark(#0b5c6b, #7cc8d3);
-  --color-on-accent: light-dark(#ffffff, #0e2126);
-  --color-danger: light-dark(#a8321c, #f29b88);
+  --color-white: #ffffff;
+  --color-canvas: light-dark(#ebebee, #101012);
+  --color-panel: light-dark(#fafafb, #18181b);
+  --color-float: light-dark(#ffffff, #1e1e22);
+  --color-well: light-dark(#ffffff, #121214);
+  --color-hover: light-dark(rgb(20 20 30 / 0.05), rgb(255 255 255 / 0.055));
+  --color-line: light-dark(rgb(20 20 30 / 0.1), rgb(255 255 255 / 0.08));
+  --color-field: light-dark(#8b8b95, #6d6d78);
+  --color-ink: light-dark(#17171b, #f2f2f4);
+  --color-muted: light-dark(#5c5c66, #a2a2ad);
+  --color-accent: light-dark(#3551d4, #9aabff);
+  --color-late: light-dark(#8f5000, #f5a83c);
+  --color-danger: light-dark(#b82c2c, #ff938a);
+  --color-violet: light-dark(#6a3fc4, #b79cff);
+
+  --animate-pop: pop 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-fade: fade 160ms ease-out;
+  --animate-slide: slide 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+
+  @keyframes pop {
+    from {
+      opacity: 0;
+      transform: scale(0.97) translateY(4px);
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes slide {
+    from {
+      transform: translateX(-100%);
+    }
+  }
 }
 
 @layer base {
   body {
-    @apply bg-page text-ink text-[15px] leading-6;
+    @apply bg-canvas font-sans text-sm text-ink antialiased;
+  }
+
+  button,
+  [role^='menuitem'] {
+    cursor: pointer;
   }
 
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-accent;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Headings use the wide cut of the same font, instead of a second font. */
+@utility heading {
+  font-stretch: 112%;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* A surface that catches light on its top edge: quiet buttons, active links. */
+@utility raised {
+  background-image: linear-gradient(light-dark(#ffffff, #323238), light-dark(#f3f3f5, #28282d));
+  box-shadow:
+    0 0 0 1px light-dark(rgb(20 20 30 / 0.12), rgb(0 0 0 / 0.6)),
+    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 0.12)),
+    0 1px 2px light-dark(rgb(20 20 30 / 0.12), rgb(0 0 0 / 0.5));
+}
+
+@utility raised-accent {
+  background-image: linear-gradient(#4a67ea, #3a54d2);
+  box-shadow:
+    0 0 0 1px #2c44b8,
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    0 1px 3px rgb(20 30 90 / 0.4);
+}
+
+@utility raised-danger {
+  background-image: linear-gradient(#cc3d38, #b52c29);
+  box-shadow:
+    0 0 0 1px #9a2220,
+    inset 0 1px 0 rgb(255 255 255 / 0.25),
+    0 1px 3px rgb(90 10 10 / 0.4);
+}
+
+/* Menus and dialogs: a panel inside a soft frame. */
+@utility floating {
+  @apply bg-float;
+  box-shadow:
+    0 0 0 1px light-dark(rgb(20 20 30 / 0.1), rgb(255 255 255 / 0.1)),
+    0 0 0 6px light-dark(rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.04)),
+    0 0 0 7px light-dark(rgb(20 20 30 / 0.07), rgb(255 255 255 / 0.06)),
+    0 24px 60px -12px light-dark(rgb(20 20 30 / 0.28), rgb(0 0 0 / 0.75));
+}
+
+/* A folder is one colour, --folder, mixed lighter and darker for each part.
+   The top of the front is frosted glass, so the paper behind it shows through. */
+@utility folder-front {
+  background-image: linear-gradient(
+    color-mix(in oklab, color-mix(in oklab, var(--folder) 74%, white) 80%, transparent),
+    var(--folder) 55%,
+    color-mix(in oklab, var(--folder) 82%, black)
+  );
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.4),
+    inset 0 -1px 0 rgb(0 0 0 / 0.2),
+    0 -2px 8px rgb(0 0 0 / 0.18);
+  backdrop-filter: blur(5px);
 }

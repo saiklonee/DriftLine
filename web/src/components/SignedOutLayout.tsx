@@ -1,5 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useCurrentUser } from '../lib/queries';
+import { DelayStory } from './DelayStory';
 import { Logo } from './Logo';
 
 // Wraps the login and sign-up pages. As soon as somebody is logged in, it sends
@@ -10,9 +11,16 @@ export function SignedOutLayout() {
   if (user.data) return <Navigate to={state?.from ?? '/'} replace />;
 
   return (
-    <main className="mx-auto max-w-sm px-4 py-16 sm:py-24">
-      <Logo />
-      <Outlet />
-    </main>
+    <div className="flex min-h-dvh lg:p-2">
+      <main className="flex w-full flex-col px-6 py-6 lg:w-[44%] lg:min-w-md lg:px-10">
+        <Logo />
+        <div className="mx-auto my-auto w-full max-w-84 py-12">
+          <Outlet />
+        </div>
+      </main>
+      <aside className="hidden flex-1 items-center justify-center rounded-2xl bg-panel p-12 ring-1 ring-line lg:flex">
+        <DelayStory />
+      </aside>
+    </div>
   );
 }

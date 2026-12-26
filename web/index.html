@@ -3,10 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- Avoids a white flash in dark mode before the styles load. -->
-    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Driftline</title>
+    <script>
+      // Runs before the first paint, so a saved theme never flashes the other one.
+      // The choice is saved in src/lib/theme.ts.
+      document.documentElement.dataset.theme = localStorage.getItem('theme') ?? 'system';
+    </script>
   </head>
   <body>
     <div id="root"></div>
