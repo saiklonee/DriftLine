@@ -1,17 +1,20 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  MOST_RECORDING_BYTES,
   documentChangeSchema,
   meetingDaySchema,
   newDocumentSchema,
   type Document,
   type DocumentInList,
   type NewSuggestion,
+  type Transcript,
 } from '@driftline/shared';
 import { requireUser } from '../../auth.js';
 import { workspaceIdFrom } from '../access.js';
 import { projectIdFrom } from '../projects/routes.js';
 import { deleteDecision } from './decisions.js';
+import { listenTo } from './listen.js';
 import {
   askAboutMeeting,
   changeDocument,
@@ -83,6 +86,29 @@ export async function documentRoutes(app: FastifyInstance) {
     await deleteDecision(actor, workspaceIdFrom(request), decisionId);
     return reply.status(204).send();
   });
+}
+
+/** Turns a recording into text. The body of the request is the file itself. */
+export async function recordingRoutes(app: FastifyInstance) {
+  // Only in this function: all other routes still take nothing but JSON.
+  app.addContentTypeParser(
+    /^(audio|video)\//,
+    { parseAs: 'buffer' },
+    async (_request: FastifyRequest, body: Buffer) => body,
+  );
+
+  app.post(
+    '/api/workspaces/:id/projects/:projectId/transcripts',
+    { bodyLimit: MOST_RECORDING_BYTES },
+    async (request, reply): Promise<Transcript> => {
+      const user = await requireUser(request, reply);
+      const actor = { userId: user.id, requestId: request.id };
+      const [workspaceId, projectId] = [workspaceIdFrom(request), projectIdFrom(request)];
+      const recording = Buffer.isBuffer(request.body) ? request.body : Buffer.alloc(0);
+      const type = request.headers['content-type'] ?? '';
+      return { text: await listenTo(actor, workspaceId, projectId, recording, type) };
+    },
+  );
 }
 
 function documentIdFrom(request: FastifyRequest): string {

@@ -5,9 +5,9 @@ import { HttpError } from '../errors.js';
 // speaks the same language as OpenAI, so it is one normal web request.
 
 // Only the browser test sets another address: a small server that plays the AI.
-const ADDRESS =
-  process.env.AI_API_URL ?? 'https://api.groq.com/openai/v1/chat/completions';
+const ADDRESS = process.env.AI_API_URL ?? 'https://api.groq.com/openai/v1';
 const MODEL = 'openai/gpt-oss-120b';
+const LISTENING_MODEL = 'whisper-large-v3-turbo';
 const TIMEOUT_MS = 45_000;
 
 /** Not our fault and not the user's: trying again later helps. */
@@ -60,32 +60,7 @@ export async function askAi<T>({ instructions, text, answer }: Question<T>): Pro
     },
   };
 
-  let response: Response;
-  try {
-    response = await fetch(ADDRESS, {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${process.env.AI_API_KEY}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify(request),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-  } catch (error) {
-    throw new AiDownError('The AI cannot be reached right now. Try again later.', String(error));
-  }
-  if (!response.ok) {
-    // Only the status goes to our log, because the rest can repeat what people wrote.
-    const isUsedUp = response.status === 429;
-    throw new AiDownError(
-      isUsedUp
-        ? 'The AI has too much to do right now. Try again in a few minutes.'
-        : 'The AI cannot be reached right now. Try again later.',
-      `status ${response.status}`,
-      // It tried, and could not fill in our form.
-      response.status === 400,
-    );
-  }
+  const response = await post('/chat/completions', JSON.stringify(request), 'application/json');
 
   // "strict" is a promise of someone else. We check the answer ourselves as well.
   try {
@@ -98,6 +73,48 @@ export async function askAi<T>({ instructions, text, answer }: Question<T>): Pro
       true,
     );
   }
+}
+
+/** Writes down what is said in a recording. */
+export async function transcribe(recording: Buffer, fileName: string): Promise<string> {
+  const form = new FormData();
+  form.append('file', new Blob([new Uint8Array(recording)]), fileName);
+  form.append('model', LISTENING_MODEL);
+  const response = await post('/audio/transcriptions', form);
+  try {
+    return z.object({ text: z.string() }).parse(await response.json()).text.trim();
+  } catch {
+    throw new AiDownError('The AI gave an answer that makes no sense. Try again.', 'wrong form', true);
+  }
+}
+
+/** One request. Throws AiDownError unless it was answered. */
+async function post(path: string, body: string | FormData, contentType?: string) {
+  let response: Response;
+  try {
+    response = await fetch(ADDRESS + path, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${process.env.AI_API_KEY}`,
+        // For a form, fetch adds the right type itself.
+        ...(contentType && { 'content-type': contentType }),
+      },
+      body,
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (error) {
+    throw new AiDownError('The AI cannot be reached right now. Try again later.', String(error));
+  }
+  if (response.ok) return response;
+  // Only the status goes to our log, because the rest can repeat what people wrote.
+  throw new AiDownError(
+    response.status === 429
+      ? 'The AI has too much to do right now. Try again in a few minutes.'
+      : 'The AI cannot be reached right now. Try again later.',
+    `status ${response.status}`,
+    // It tried, and could not do it.
+    response.status === 400,
+  );
 }
 
 function toJsonSchema(schema: z.ZodType) {
