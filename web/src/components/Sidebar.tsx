@@ -9,7 +9,7 @@ import {
   UsersIcon,
   type Icon,
 } from '@phosphor-icons/react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router';
 import { can, type CurrentUser, type Workspace } from '@driftline/shared';
 import { cn } from '../lib/cn';
@@ -32,6 +32,8 @@ type Props = {
 export function Sidebar({ user, onSearch, onCreate, onProfile, onLogOut }: Props) {
   const { slug } = useParams();
   const workspaces = useWorkspaces().data ?? [];
+  // The workspace you are in is open, until you close it here.
+  const [closedSlug, setClosedSlug] = useState<string | null>(null);
 
   return (
     <div className="flex h-full flex-col gap-1 p-3">
@@ -78,7 +80,10 @@ export function Sidebar({ user, onSearch, onCreate, onProfile, onLogOut }: Props
             <WorkspaceBranch
               key={workspace.id}
               workspace={workspace}
-              isOpen={workspace.slug === slug}
+              isCurrent={workspace.slug === slug}
+              isOpen={workspace.slug === slug && workspace.slug !== closedSlug}
+              onOpen={() => setClosedSlug(null)}
+              onClose={() => setClosedSlug(workspace.slug)}
             />
           ))}
         </ul>
@@ -89,27 +94,66 @@ export function Sidebar({ user, onSearch, onCreate, onProfile, onLogOut }: Props
   );
 }
 
-// The open workspace shows its pages under it.
-function WorkspaceBranch({ workspace, isOpen }: { workspace: Workspace; isOpen: boolean }) {
+type BranchProps = {
+  workspace: Workspace;
+  /** You are on one of its pages. */
+  isCurrent: boolean;
+  isOpen: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+};
+
+/** One workspace. Clicking another one goes there. Clicking the one you are in opens
+    or closes the list of its pages. */
+function WorkspaceBranch({ workspace, isCurrent, isOpen, onOpen, onClose }: BranchProps) {
   const address = `/w/${workspace.slug}`;
+  const style = cn(
+    'flex h-9 w-full items-center gap-2 rounded-[10px] pr-2.5 pl-1.5 text-left transition-colors hover:bg-hover hover:text-ink',
+    isCurrent ? 'text-ink' : 'text-muted',
+  );
+  const content = (
+    <>
+      <CaretRightIcon
+        size={11}
+        className={cn('shrink-0 transition-transform duration-200', isOpen && 'rotate-90')}
+        aria-hidden
+      />
+      <WorkspaceIcon workspace={workspace} />
+      <span className="truncate">{workspace.name}</span>
+    </>
+  );
+
+  if (!isCurrent) {
+    return (
+      <li>
+        <Link to={address} onClick={onOpen} className={style}>
+          {content}
+        </Link>
+      </li>
+    );
+  }
   return (
     <li>
-      <Link
-        to={address}
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={isOpen ? onClose : onOpen}
+        className={style}
+      >
+        {content}
+      </button>
+      {/* A grid row can move smoothly between no height and the height of its content. */}
+      <div
+        inert={!isOpen}
         className={cn(
-          'flex h-9 items-center gap-2 rounded-[10px] pr-2.5 pl-1.5 transition-colors hover:bg-hover hover:text-ink',
-          isOpen ? 'text-ink' : 'text-muted',
+          'grid transition-[grid-template-rows] duration-200 ease-out',
+          isOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
         )}
       >
-        <CaretRightIcon
-          size={11}
-          className={cn('shrink-0 transition-transform duration-200', isOpen && 'rotate-90')}
-          aria-hidden
-        />
-        <WorkspaceIcon workspace={workspace} />
-        <span className="truncate">{workspace.name}</span>
-      </Link>
-      {isOpen && <Pages workspace={workspace} address={address} />}
+        <div className="-mr-1 min-h-0 overflow-hidden pr-1">
+          <Pages workspace={workspace} address={address} />
+        </div>
+      </div>
     </li>
   );
 }
