@@ -102,7 +102,9 @@ smaller, and was not measured.** [docs/STAGE-8.md](docs/STAGE-8.md) explains how
   workspace. It fails when a new route is missing in it. `npm run db:prove` checks the same with plain SQL.
 - **Traceability:** one change of each of the five kinds of suggestions was followed through the audit log, in both directions.
 - **"This task exists already":** the hint found 16 of 20 doubles, and was wrong for 4 of 20 other pairs.
-- **How well the AI finds delays: not measured yet.** 100 labelled messages are ready, but there is no key yet.
+- **How well the AI finds delays, first round:** 63 of 70 labelled messages were completely right. Of 40 delays and
+  blockers it found 36 and missed 4, and it made 5 wrong cards. I improved it after that, so this is not the final number.
+  30 more messages are kept back for that, see [docs/STAGE-5.md](docs/STAGE-5.md).
 
 ## Folders
 
@@ -202,7 +204,8 @@ needs grants and row-level security policies, written by hand as in
   and are read later.
 - Without a key for the email service, Driftline sends no emails. You send the invite link yourself, and
   nobody can set a new password alone.
-- Nothing here has talked to the real Groq, GitHub or Brevo yet. The tests play them, in the documented form.
+- Of the services outside, only Groq was used for real, and only for reading the chat. The tests play GitHub, Brevo and the
+  other uses of Groq, in the documented form.
 - Logging in is limited to five tries a minute from one internet address. Someone
   with many addresses could still guess slowly, and people who share one address, as
   in an office, share the limit.

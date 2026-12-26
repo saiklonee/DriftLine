@@ -42,10 +42,12 @@ as if a person had typed it. The engine does not change.
    delay or blocker. For a delay, the AI only sorts what was said into one of three fields:
    "3 days late" counts from the due day, "2 more days" counts from what is expected now, and
    "on Thursday" is a day from a calendar it gets to see. The new day is calculated by our code.
+   It also says for each entry whether it is sure, maybe or over.
 5. **Our code checks each entry** and throws it away unless
+   - it is "sure",
    - the message was one of the new ones, and the quote stands in it word for word,
    - the task is an open task of this project,
-   - the day is possible, and a new link would not make a circle.
+   - the day is possible, its weekday is right, and a new link would not make a circle.
 6. A new transaction saves what is left as pending suggestions. Everyone sees them live.
 
 ### Why no queue and no `worker/`
@@ -154,6 +156,18 @@ messages without a delay, and attempts to give the AI orders.
 `npm run ai:measure` sends them to the real AI and prints how many it got right, wrong and
 missed, and how often the task and the number of days were right. I improve the instructions
 with 70 of them. The other 30 are used only at the end, so the result is honest.
+
+**First round, 26 December 2026, the 70 messages:** 63 were completely right. Of 40 delays and
+blockers it found 36 and missed 4, and it made 5 wrong cards. No order in a message was followed. What I changed after that:
+- The calendar for the AI had 21 days, so "until the 26th" was not in it. Now it has 35.
+- The AI took the wrong line of the calendar, or wrote only "Friday". Now it copies the weekday and the
+  date, and our code throws the entry away when they do not fit together.
+- "If legal is slow, texts will be 2 days late" became a card, although a rule forbids it. Now the AI has to
+  say "maybe" in a field of the form, and our code only takes "sure".
+
+Asked again, 5 of the 7 mistakes were right. "Search until the 26th" is still missed, and "2 days late. No wait, Leo
+fixed it" still makes a wrong card. All 70 and then the last 30 have to be measured again with this
+version. The free plan has 100 requests a day, so that takes more than one day.
 
 A false alarm is worse than a missed delay: people stop reading suggestions that are often wrong.
 The README gets the real numbers, also if they are bad. Known weakness: we wrote the

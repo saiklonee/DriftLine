@@ -87,7 +87,7 @@ offers to load the page again.
 ## Known limits
 - Everybody can make as many examples as they like. Nobody cleans up the ones that are forgotten.
 - Maya, Noah and Priya never answer.
-- The quality of the AI is not measured yet, because there is no key. `npm run ai:measure` is ready for it.
+- The quality of the AI is measured only in a first round. The final 30 messages are still to come, see `docs/STAGE-5.md`.
 
 ## Done when
 - [x] The example works in a real browser, also on a phone and in dark mode.
