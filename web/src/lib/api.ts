@@ -145,6 +145,11 @@ export async function createWorkspace(name: string): Promise<Workspace> {
   return workspaceSchema.parse(await request('POST', '/api/workspaces', { name }));
 }
 
+/** A workspace that is filled already, to try things out. */
+export async function createExample(): Promise<Workspace> {
+  return workspaceSchema.parse(await request('POST', '/api/example-workspace'));
+}
+
 export async function renameWorkspace(id: string, name: string): Promise<Workspace> {
   return workspaceSchema.parse(await request('PATCH', `/api/workspaces/${id}`, { name }));
 }

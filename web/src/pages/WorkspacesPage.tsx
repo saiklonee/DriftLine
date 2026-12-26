@@ -1,12 +1,14 @@
 import { PlusIcon } from '@phosphor-icons/react';
-import { useLocation } from 'react-router';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router';
 import type { Workspace } from '@driftline/shared';
 import { Folder } from '../components/Folder';
 import { TopBar } from '../components/TopBar';
 import { Button } from '../components/ui/Button';
-import { LoadError } from '../components/ui/Messages';
+import { FormError, LoadError } from '../components/ui/Messages';
 import { WorkspaceTile } from '../components/WorkspaceTile';
-import { useWorkspaces } from '../lib/queries';
+import { createExample } from '../lib/api';
+import { queryKeys, useWorkspaces } from '../lib/queries';
 import { useShell } from '../lib/shell';
 
 export function WorkspacesPage() {
@@ -72,6 +74,16 @@ function LoadingFolders() {
 }
 
 function NoWorkspaces({ onCreate }: { onCreate: () => void }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const example = useMutation({
+    mutationFn: createExample,
+    onSuccess: async ({ slug }) => {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.workspaces });
+      // The chat, because that is where a delay is found.
+      await navigate(`/w/${slug}/p/online-shop/chat`);
+    },
+  });
   return (
     <div className="m-auto flex max-w-sm flex-col items-center py-12 text-center">
       <div className="mb-8 w-44">
@@ -82,9 +94,22 @@ function NoWorkspaces({ onCreate }: { onCreate: () => void }) {
         You are not in a workspace yet. Create one for your team, and everything you plan will live
         inside it.
       </p>
-      <Button size="large" onClick={onCreate}>
-        Create workspace
-      </Button>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Button size="large" onClick={onCreate} disabled={example.isPending}>
+          Create workspace
+        </Button>
+        <Button
+          size="large"
+          look="quiet"
+          isBusy={example.isPending}
+          onClick={() => example.mutate()}
+        >
+          {example.isPending ? 'Preparing…' : 'Try an example'}
+        </Button>
+      </div>
+      <div className="mt-4">
+        <FormError error={example.error} onClose={example.reset} />
+      </div>
     </div>
   );
 }

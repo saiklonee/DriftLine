@@ -162,6 +162,13 @@
       "when": 1798291144917,
       "tag": "0022_integrations_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798292462868,
+      "tag": "0023_example_people",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ import { auditRoutes } from './modules/audit/routes.js';
 import { commentRoutes } from './modules/comments/routes.js';
 import { calendarRoutes } from './modules/calendar/routes.js';
 import { documentRoutes, recordingRoutes } from './modules/documents/routes.js';
+import { exampleRoutes } from './modules/example/routes.js';
 import { githubHook, githubRoutes } from './modules/github/routes.js';
 import { inviteRoutes } from './modules/invites/routes.js';
 import { memberRoutes } from './modules/members/routes.js';
@@ -58,6 +59,7 @@ export function buildApp(options: FastifyServerOptions = {}) {
 
   app.register(authRoutes);
   app.register(workspaceRoutes);
+  app.register(exampleRoutes);
   app.register(memberRoutes);
   app.register(inviteRoutes);
   app.register(roleRoutes);
