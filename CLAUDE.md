@@ -5,11 +5,12 @@ will slip, by how much, and why.
 
 Read before working:
 - `docs/BRIEF.md`: the full brief for all 8 stages (the app is now called Driftline)
-- `docs/STAGE-1.md`: the plan for the current stage
+- `docs/STAGE-2.md`: the plan for the current stage
+- `docs/STAGE-1.md`: the finished first stage, with the isolation rules
 
 ## Current stage
-Stage 1, Foundation. Do not build anything from a later stage.
-All 6 steps are done. Stage 2 starts only after my OK, with its own plan in `docs/`.
+Stage 2, Work. Do not build anything from a later stage.
+Stage 1 is done. The plan for Stage 2 waits for my OK. Then step 1 is next.
 Build the screens for a feature in the same step as the feature.
 
 ## Where things run
@@ -24,7 +25,7 @@ Build the screens for a feature in the same step as the feature.
 - TypeScript stays on version 6 until typescript-eslint supports version 7.
 
 ## How to work
-- Do one build step from `docs/STAGE-1.md` at a time, then stop and wait for my OK.
+- Do one build step from `docs/STAGE-2.md` at a time, then stop and wait for my OK.
 - Before each step, tell me in simple words what you will build and why.
 - After each step, tell me what works, what does not, and how I can check it myself.
 - This is my portfolio project and I must be able to explain every line in an

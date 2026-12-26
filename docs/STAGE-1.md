@@ -163,7 +163,7 @@ feature can be tried by hand as soon as it is built.
 - [x] the app role cannot update or delete audit rows
 - [x] the last owner cannot be removed, even with two requests at once
 - [x] Playwright: sign up, create, invite, join as a second user
-- [ ] used by hand in a real browser: light, dark, mobile, keyboard
+- [x] used by hand in a real browser: light, dark, mobile, keyboard
 
 ## Interview questions after this stage
 1. Why use row-level security if your queries already filter by workspace_id?
