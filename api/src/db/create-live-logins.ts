@@ -10,7 +10,7 @@ import pg from 'pg';
 // Do not create these logins in Neon's website instead. Logins made there may skip
 // row-level security, and then every workspace could see every other one.
 
-const LIVE_SITE = 'https://web-hcj2.vercel.app';
+const LIVE_SITE = 'https://driftline-project.vercel.app';
 
 if (existsSync('../.env.live')) {
   console.log('Using the logins saved in .env.live.');

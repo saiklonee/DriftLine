@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/saiklonee/driftline/actions/workflows/ci.yml/badge.svg)](https://github.com/saiklonee/driftline/actions/workflows/ci.yml)
 
-[Open the live app](https://web-hcj2.vercel.app) | [How it works](#how-it-works) | [What I measured](#measured) | [Run it yourself](docs/SETUP.md)
+[Open the live app](https://driftline-project.vercel.app) | [How it works](#how-it-works) | [What I measured](#measured) | [Run it yourself](docs/SETUP.md)
 
 ![A chat message says that the payment keys are late. The card below it offers to move the task, and names the three tasks and the project date that move with it.](docs/images/chat-suggestion.png)
 
@@ -16,7 +16,7 @@ Delays are usually mentioned in a chat first, and reach the plan much later. Dri
 
 Nothing changes without that click, and the audit log remembers which message it came from.
 
-**Try it in a minute:** sign up on [the live app](https://web-hcj2.vercel.app) and press **Try an example**. You get a filled
+**Try it in a minute:** sign up on [the live app](https://driftline-project.vercel.app) and press **Try an example**. You get a filled
 workspace with this chat in it. Your email address is not checked, so a made-up one works too.
 
 ## What it can do
