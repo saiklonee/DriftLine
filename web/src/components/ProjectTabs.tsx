@@ -27,10 +27,10 @@ export function ProjectTabs({ address, hasUnread }: Props) {
       aria-label="Project views"
       className="relative grid shrink-0 grid-cols-5 rounded-[10px] bg-hover p-0.5 ring-1 ring-line ring-inset max-sm:w-full"
     >
-      {/* In the colour of the buttons that do something, so you see at once where you are. */}
+      {/* Quiet, so it does not look like a button. The colour of the words shows where you are. */}
       <span
         aria-hidden
-        className="raised-accent absolute inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/5)] rounded-lg transition-transform duration-250 ease-[cubic-bezier(0.2,0.9,0.3,1)]"
+        className="raised absolute inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/5)] rounded-lg transition-transform duration-250 ease-[cubic-bezier(0.2,0.9,0.3,1)]"
         style={{ transform: `translateX(${Math.max(position, 0) * 100}%)` }}
       />
       {tabs.map(({ to, name, Icon }, index) => (
@@ -40,7 +40,7 @@ export function ProjectTabs({ address, hasUnread }: Props) {
           end
           className={cn(
             'relative flex h-8 items-center justify-center gap-1.5 rounded-lg px-3 font-medium transition-colors max-sm:px-1',
-            index === position ? 'text-white' : 'text-muted hover:bg-hover hover:text-ink',
+            index === position ? 'text-accent' : 'text-muted/80 hover:text-ink',
           )}
         >
           <Icon
