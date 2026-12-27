@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { Button, buttonStyle, linkStyle } from '../components/ui/Button';
 import { FormError } from '../components/ui/Messages';
 import { TextField } from '../components/ui/TextField';
-import { useAfterLogin } from '../lib/after-login';
+import { isOfApi, useAfterLogin } from '../lib/after-login';
 import { logIn } from '../lib/api';
 import { queryKeys, useFeatures } from '../lib/queries';
 
@@ -63,8 +63,8 @@ export function LoginPage() {
           Create an account
         </Link>
       </p>
-      {/* An app that asked to connect needs a real account, so this is not offered then. */}
-      {!afterLogin.from && (
+      {/* An app that asked to connect, such as Claude, needs a real account. */}
+      {!(afterLogin.from && isOfApi(afterLogin.from)) && (
         <div className="mt-8 border-t border-line pt-6">
           <p className="text-muted">Hiring, or just curious?</p>
           <Link

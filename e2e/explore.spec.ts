@@ -5,7 +5,9 @@ import { expect, test } from '@playwright/test';
 test.use({ extraHTTPHeaders: { 'x-forwarded-for': '192.0.2.11' } });
 
 test('a visitor explores without an account, and can still make one', async ({ page }) => {
-  await page.goto('/login');
+  // Opening the site while logged out leads to the login page, which then remembers the page.
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login$/);
   await page.getByRole('link', { name: 'Explore without an account' }).click();
 
   // The filled workspace opens in the chat, where the AI found a delay. Filling it takes a
