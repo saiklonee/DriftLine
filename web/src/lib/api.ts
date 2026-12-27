@@ -9,6 +9,8 @@ import {
   documentListSchema,
   documentSchema,
   featuresSchema,
+  folderListSchema,
+  folderSchema,
   foundListSchema,
   foundTaskListSchema,
   githubSettingSchema,
@@ -46,6 +48,7 @@ import {
   type DocumentChange,
   type DocumentInList,
   type Features,
+  type Folder,
   type FoundList,
   type FoundTask,
   type GithubSetting,
@@ -84,13 +87,21 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method: string, path: string, body?: object | Blob): Promise<unknown> {
+async function request(
+  method: string,
+  path: string,
+  body?: object | Blob,
+  headers: Record<string, string> = {},
+): Promise<unknown> {
   const isFile = body instanceof Blob;
   let response: Response;
   try {
     response = await fetch(path, {
       method,
-      headers: body ? { 'content-type': isFile ? body.type : 'application/json' } : {},
+      headers: {
+        ...(body ? { 'content-type': isFile ? body.type : 'application/json' } : {}),
+        ...headers,
+      },
       body: isFile ? body : body && JSON.stringify(body),
     });
   } catch {
@@ -453,6 +464,49 @@ export async function changeDocument(workspaceId: string, id: string, change: Do
 
 export async function deleteDocument(workspaceId: string, id: string) {
   await request('DELETE', `/api/workspaces/${workspaceId}/documents/${id}`);
+}
+
+/** Puts a document into a folder, or takes it out with null. */
+export async function moveDocument(workspaceId: string, id: string, folderId: string | null) {
+  await request('PUT', `/api/workspaces/${workspaceId}/documents/${id}/folder`, { folderId });
+}
+
+/** Adds a file, such as a PDF. Returns the id of its document. */
+export async function uploadFile(
+  workspaceId: string,
+  projectId: string,
+  file: File,
+  folderId: string | null,
+): Promise<string> {
+  const folder = folderId ? `?folderId=${folderId}` : '';
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/files${folder}`;
+  // A file without a known type still needs one, or the API would read it as JSON.
+  const body = file.type ? file : new Blob([file], { type: 'application/octet-stream' });
+  const headers = { 'x-file-name': encodeURIComponent(file.name) };
+  return newDocumentAnswerSchema.parse(await request('POST', path, body, headers)).id;
+}
+
+/** Where the browser can show or download the file itself. */
+export function fileAddress(workspaceId: string, documentId: string, isDownload = false) {
+  return `/api/workspaces/${workspaceId}/files/${documentId}${isDownload ? '?download' : ''}`;
+}
+
+export async function getFolders(workspaceId: string, projectId: string): Promise<Folder[]> {
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/folders`;
+  return folderListSchema.parse(await request('GET', path));
+}
+
+export async function createFolder(workspaceId: string, projectId: string, name: string) {
+  const path = `/api/workspaces/${workspaceId}/projects/${projectId}/folders`;
+  return folderSchema.parse(await request('POST', path, { name }));
+}
+
+export async function renameFolder(workspaceId: string, folderId: string, name: string) {
+  await request('PATCH', `/api/workspaces/${workspaceId}/folders/${folderId}`, { name });
+}
+
+export async function deleteFolder(workspaceId: string, folderId: string) {
+  await request('DELETE', `/api/workspaces/${workspaceId}/folders/${folderId}`);
 }
 
 /** Takes up to a minute, because the AI reads the transcript now. */

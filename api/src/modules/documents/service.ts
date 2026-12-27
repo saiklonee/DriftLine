@@ -10,13 +10,14 @@ import {
 import { readMeeting } from '../../ai/read-meeting.js';
 import { writeAudit } from '../../audit.js';
 import { user } from '../../db/auth-schema.js';
-import { decisions, documents } from '../../db/schema.js';
+import { decisions, documentFiles, documents } from '../../db/schema.js';
 import { withWorkspace, type WorkspaceTx } from '../../db/withWorkspace.js';
 import { HttpError } from '../../errors.js';
 import { lockWorkspace, notAllowed, type Actor } from '../access.js';
 import { findProject } from '../projects/service.js';
 import { askForPerson } from '../suggestions/ask.js';
 import { saveMeeting, withdrawFromDocument } from '../suggestions/create.js';
+import { checkFolder, findFolder } from './folders.js';
 
 const PREVIEW = 200;
 
@@ -40,6 +41,9 @@ export async function listDocuments(
         kind: documents.kind,
         title: documents.title,
         preview: sql<string>`left(${documents.body}, ${PREVIEW})`,
+        folderId: documents.folderId,
+        file: fileInfo,
+        createdBy: documents.createdBy,
         updatedByName: user.name,
         updatedAt: documents.updatedAt,
         decisionCount: counts.decisionCount,
@@ -47,6 +51,7 @@ export async function listDocuments(
       .from(documents)
       .innerJoin(user, eq(user.id, documents.updatedBy))
       .leftJoin(counts, eq(counts.documentId, documents.id))
+      .leftJoin(documentFiles, isFileOf)
       .where(
         and(
           eq(documents.workspaceId, workspaceId),
@@ -55,7 +60,10 @@ export async function listDocuments(
         ),
       )
       .orderBy(desc(documents.updatedAt), desc(documents.id));
-    return rows.map((row) => ({ ...row, decisionCount: row.decisionCount ?? 0 }));
+    return rows.map((row) => ({
+      ...row,
+      decisionCount: row.decisionCount ?? 0,
+    }));
   });
 }
 
@@ -87,7 +95,13 @@ export async function readDocument(
         ),
       )
       .orderBy(asc(decisions.createdAt), asc(decisions.id));
-    const { id, projectId, kind, title, body, version, createdBy, updatedAt } = document;
+    const [file] = await tx
+      .select(fileInfo)
+      .from(documentFiles)
+      .where(
+        and(eq(documentFiles.workspaceId, workspaceId), eq(documentFiles.documentId, documentId)),
+      );
+    const { id, projectId, kind, title, body, version, folderId, createdBy, updatedAt } = document;
     return {
       id,
       projectId,
@@ -95,6 +109,8 @@ export async function readDocument(
       title,
       body,
       version,
+      folderId,
+      file: file ?? null,
       createdBy,
       updatedByName: editor!.name,
       updatedAt,
@@ -107,11 +123,12 @@ export async function createDocument(
   actor: Actor,
   workspaceId: string,
   projectId: string,
-  { kind, title, body }: NewDocument,
+  { kind, title, body, folderId = null }: NewDocument,
 ): Promise<string> {
   return withWorkspace(actor.userId, workspaceId, async (tx) => {
     await lockWorkspace(tx, workspaceId);
     await findProject(tx, workspaceId, projectId);
+    await checkFolder(tx, workspaceId, projectId, folderId);
     const [document] = await tx
       .insert(documents)
       .values({
@@ -120,6 +137,7 @@ export async function createDocument(
         kind,
         title,
         body,
+        folderId,
         createdBy: actor.userId,
         updatedBy: actor.userId,
       })
@@ -147,6 +165,8 @@ export async function changeDocument(
     if (document.version !== version) {
       throw new HttpError(409, 'Someone else changed this document while you were writing.');
     }
+    // A file has no text. Only its name can change.
+    if (document.kind === 'file' && body !== '') throw new HttpError(400, 'Invalid request.');
     if (document.title === title && document.body === body) return;
 
     await tx
@@ -177,6 +197,12 @@ export async function deleteDocument(
 
     const deletedAt = new Date();
     await tx.update(documents).set({ deletedAt }).where(isDocument(workspaceId, documentId));
+    // Unlike the text of a document, the bytes of a file would fill the database.
+    await tx
+      .delete(documentFiles)
+      .where(
+        and(eq(documentFiles.workspaceId, workspaceId), eq(documentFiles.documentId, documentId)),
+      );
     const hidden = await tx
       .update(decisions)
       .set({ deletedAt })
@@ -198,6 +224,31 @@ export async function deleteDocument(
       },
       ...(await withdrawFromDocument(tx, actor, workspaceId, documentId)),
     );
+  });
+}
+
+/** Puts a document into a folder of its project, or takes it out with null. */
+export async function moveDocument(
+  actor: Actor,
+  workspaceId: string,
+  documentId: string,
+  folderId: string | null,
+): Promise<void> {
+  await withWorkspace(actor.userId, workspaceId, async (tx) => {
+    await lockWorkspace(tx, workspaceId);
+    const document = await findDocument(tx, workspaceId, documentId);
+    if (document.folderId === folderId) return;
+    await checkFolder(tx, workspaceId, document.projectId, folderId);
+    // Names, because the history should still be readable when the folder is gone.
+    const nameOf = async (id: string | null) =>
+      id === null ? null : (await findFolder(tx, workspaceId, id)).name;
+    await tx.update(documents).set({ folderId }).where(isDocument(workspaceId, documentId));
+    await writeAudit(tx, {
+      ...aboutDocument(actor, workspaceId, document),
+      action: 'document.moved',
+      before: { folderId: document.folderId, folder: await nameOf(document.folderId) },
+      after: { folderId, folder: await nameOf(folderId) },
+    });
   });
 }
 
@@ -262,7 +313,7 @@ function isDocument(workspaceId: string, documentId: string) {
   return and(eq(documents.workspaceId, workspaceId), eq(documents.id, documentId));
 }
 
-function aboutDocument(
+export function aboutDocument(
   actor: Actor,
   workspaceId: string,
   document: { id: string; projectId: string },
@@ -276,3 +327,15 @@ function aboutDocument(
     entityId: document.id,
   };
 }
+
+/** What a list shows about a file. Never the bytes: they can be megabytes. */
+const fileInfo = {
+  name: documentFiles.name,
+  contentType: documentFiles.contentType,
+  size: documentFiles.size,
+};
+const isFileOf = and(
+  eq(documentFiles.workspaceId, documents.workspaceId),
+  eq(documentFiles.documentId, documents.id),
+);
+

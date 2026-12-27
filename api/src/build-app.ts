@@ -11,7 +11,7 @@ import { auditRoutes } from './modules/audit/routes.js';
 import { commentRoutes } from './modules/comments/routes.js';
 import { calendarRoutes } from './modules/calendar/routes.js';
 import { connectionRoutes } from './modules/connections/routes.js';
-import { documentRoutes, recordingRoutes } from './modules/documents/routes.js';
+import { documentRoutes, fileRoutes, recordingRoutes } from './modules/documents/routes.js';
 import { exampleRoutes } from './modules/example/routes.js';
 import { githubHook, githubRoutes } from './modules/github/routes.js';
 import { inviteRoutes } from './modules/invites/routes.js';
@@ -75,6 +75,7 @@ export function buildApp(options: FastifyServerOptions = {}) {
   app.register(messageRoutes);
   app.register(documentRoutes);
   app.register(recordingRoutes);
+  app.register(fileRoutes);
   app.register(searchRoutes);
   app.register(riskRoutes);
   app.register(weekRoutes);

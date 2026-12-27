@@ -16,6 +16,7 @@ import {
 import { HttpError, readableError } from '../errors.js';
 import { listAudit } from '../modules/audit/service.js';
 import { listComments } from '../modules/comments/service.js';
+import { listFolders } from '../modules/documents/folders.js';
 import { listDocuments, readDocument } from '../modules/documents/service.js';
 import { listMembers } from '../modules/members/service.js';
 import { listProjects } from '../modules/projects/service.js';
@@ -238,18 +239,23 @@ export function createServer({ userId, appName, requestId, log }: Caller) {
   addTool(
     'list_documents',
     'List documents',
-    'Lists the documents and meeting transcripts of a project.',
+    'Lists the documents, meeting transcripts and uploaded files of a project, with their folders.',
     { workspace, project },
     async (input) => {
       const { workspaceId, project } = await findPlace(input.workspace, input.project);
       const documents = await listDocuments(userId, workspaceId, project.id);
-      return documents.map(({ id, kind, title, preview, decisionCount, updatedAt }) => ({
-        documentId: id,
-        kind,
-        title,
-        preview,
-        decisionCount,
-        updatedAt,
+      const folders = await listFolders(userId, workspaceId, project.id);
+      const folderNames = new Map(folders.map(({ id, name }) => [id, name]));
+      return documents.map((document) => ({
+        documentId: document.id,
+        kind: document.kind,
+        title: document.title,
+        folder: document.folderId ? folderNames.get(document.folderId) : null,
+        // A file has no text that Claude could read here, only its type and size.
+        file: document.file,
+        preview: document.preview,
+        decisionCount: document.decisionCount,
+        updatedAt: document.updatedAt,
       }));
     },
   );
@@ -262,10 +268,11 @@ export function createServer({ userId, appName, requestId, log }: Caller) {
     async (input) => {
       const { id: workspaceId } = await findWorkspace(input.workspace);
       const found = await readDocument(userId, workspaceId, input.documentId);
-      const { kind, title, body, updatedByName, updatedAt, decisions } = found;
+      const { kind, title, body, file, updatedByName, updatedAt, decisions } = found;
       return {
         kind,
         title,
+        file,
         updatedBy: updatedByName,
         updatedAt,
         decisions: decisions.map(({ text, quote }) => ({ text, quote })),

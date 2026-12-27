@@ -16,6 +16,7 @@ import {
   getDocument,
   getDocuments,
   getFeatures,
+  getFolders,
   getGithub,
   getInvites,
   getMembers,
@@ -232,6 +233,13 @@ export function useDocuments(workspaceId: string, projectId: string) {
   return useQuery({
     queryKey: [...queryKeys.documents(workspaceId), 'of-project', projectId],
     queryFn: () => getDocuments(workspaceId, projectId),
+  });
+}
+
+export function useFolders(workspaceId: string, projectId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.documents(workspaceId), 'folders', projectId],
+    queryFn: () => getFolders(workspaceId, projectId),
   });
 }
 

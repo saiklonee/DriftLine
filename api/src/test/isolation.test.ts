@@ -28,6 +28,7 @@ type Work = {
   message: string;
   document: string;
   role: string;
+  folder: string;
 };
 const work: Record<string, Work> = {};
 
@@ -127,6 +128,25 @@ async function createWork(workspaceId: string, ownerId: string): Promise<Work> {
      VALUES ($1, $2, $3, 'Start on Monday', 'We start on Monday.', $4)`,
     [workspaceId, project, document, ownerId],
   );
+  const folder = randomUUID();
+  await rawSql(
+    owner,
+    `INSERT INTO doc_folders (id, workspace_id, project_id, name, created_by) VALUES ($1, $2, $3, 'Design', $4)`,
+    [folder, workspaceId, project, ownerId],
+  );
+  const file = randomUUID();
+  await rawSql(
+    owner,
+    `INSERT INTO documents (id, workspace_id, project_id, kind, title, body, folder_id, created_by, updated_by)
+     VALUES ($1, $2, $3, 'file', 'Plan.pdf', '', $4, $5, $5)`,
+    [file, workspaceId, project, folder, ownerId],
+  );
+  await rawSql(
+    owner,
+    `INSERT INTO document_files (document_id, workspace_id, project_id, name, content_type, size, data)
+     VALUES ($1, $2, $3, 'Plan.pdf', 'application/pdf', 4, '\\x25504446')`,
+    [file, workspaceId, project],
+  );
   await rawSql(owner, `INSERT INTO ai_usage (workspace_id, day, calls) VALUES ($1, now(), 1)`, [
     workspaceId,
   ]);
@@ -147,7 +167,7 @@ async function createWork(workspaceId: string, ownerId: string): Promise<Work> {
     `INSERT INTO calendar_feeds (workspace_id, user_id, token_hash) VALUES ($1, $2, $3)`,
     [workspaceId, ownerId, `calendar-${workspaceId}`],
   );
-  return { project, first, second, message, document, role };
+  return { project, first, second, message, document, role, folder };
 }
 
 beforeAll(async () => {
@@ -271,6 +291,10 @@ describe('raw SQL writes from A into B', () => {
     ['use up the AI', `UPDATE ai_usage SET calls = 99 WHERE workspace_id = $1`],
     ['change a document', `UPDATE documents SET body = 'hacked' WHERE workspace_id = $1`],
     ['take a decision away', `UPDATE decisions SET deleted_at = now() WHERE workspace_id = $1`],
+    ['rename a folder', `UPDATE doc_folders SET name = 'hacked' WHERE workspace_id = $1`],
+    ['delete a folder', `DELETE FROM doc_folders WHERE workspace_id = $1`],
+    ['move a document', `UPDATE documents SET folder_id = NULL WHERE workspace_id = $1`],
+    ['delete a file', `DELETE FROM document_files WHERE workspace_id = $1`],
     ['change the search', `UPDATE search_items SET text = 'hacked' WHERE workspace_id = $1`],
     ['hide something from the search', `DELETE FROM search_items WHERE workspace_id = $1`],
     ['disconnect GitHub', `DELETE FROM github_connections WHERE workspace_id = $1`],
@@ -347,6 +371,16 @@ describe('raw SQL writes from A into B', () => {
       'write a document',
       `INSERT INTO documents (workspace_id, project_id, kind, title, body, created_by, updated_by)
        SELECT $1, project_id, 'doc', 'x', 'x', 'sara', 'sara' FROM documents LIMIT 1`,
+    ],
+    [
+      'make a folder',
+      `INSERT INTO doc_folders (workspace_id, project_id, name, created_by)
+       SELECT $1, project_id, 'x', 'sara' FROM documents LIMIT 1`,
+    ],
+    [
+      'add a file',
+      `INSERT INTO document_files (document_id, workspace_id, project_id, name, content_type, size, data)
+       SELECT id, $1, project_id, 'x', 'x', 1, '\\x00' FROM documents LIMIT 1`,
     ],
     [
       'decide something',
@@ -464,6 +498,21 @@ describe('links from A to something in B', () => {
                    VALUES ($1, $2, 'doc', 'x', 'x', 'sara', 'sara')`;
     await expect(rawSql(sara, query, [A, b().project])).rejects.toMatchObject(
       refused('documents_project_fk'),
+    );
+  });
+
+  it("cannot put a document into B's folder", async () => {
+    const query = `UPDATE documents SET folder_id = $1 WHERE id = $2`;
+    await expect(rawSql(sara, query, [b().folder, a().document])).rejects.toMatchObject(
+      refused('documents_folder_fk'),
+    );
+  });
+
+  it("cannot attach a file to B's document", async () => {
+    const query = `INSERT INTO document_files (document_id, workspace_id, project_id, name, content_type, size, data)
+                   VALUES ($1, $2, $3, 'x', 'x', 1, '\\x00')`;
+    await expect(rawSql(sara, query, [b().document, A, a().project])).rejects.toMatchObject(
+      refused('document_files_document_fk'),
     );
   });
 
@@ -654,6 +703,11 @@ describe('rules the database keeps for work', () => {
     'decisions',
   ])('never deletes rows from %s', async (table) => {
     await expect(rawSql(sara, `DELETE FROM ${table}`)).rejects.toMatchObject({ code: REFUSED });
+  });
+
+  it('never changes the bytes of a file, only deletes them', async () => {
+    const query = `UPDATE document_files SET data = '\\x00', size = 1`;
+    await expect(rawSql(sara, query)).rejects.toMatchObject({ code: REFUSED });
   });
 
   it('never changes the words of a message', async () => {

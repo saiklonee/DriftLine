@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import type { Document, DocumentChange } from '@driftline/shared';
 import { DeleteDocument } from '../components/documents/DeleteDocument';
 import { DocumentForm } from '../components/documents/DocumentForm';
+import { FileView } from '../components/documents/FileView';
 import { Markdown } from '../components/documents/Markdown';
 import { MeetingResults } from '../components/documents/MeetingResults';
 import { WorkspaceBar } from '../components/WorkspaceBar';
@@ -11,7 +12,7 @@ import { Button } from '../components/ui/Button';
 import { LoadError } from '../components/ui/Messages';
 import { changeDocument } from '../lib/api';
 import { useDraft } from '../lib/draft';
-import { queryKeys, useDocument } from '../lib/queries';
+import { queryKeys, useDocument, useFolders } from '../lib/queries';
 import { useProject, useWorkspace } from '../lib/shell';
 
 /** One document or meeting, to read or to change. */
@@ -20,6 +21,8 @@ export function DocumentPage() {
   const project = useProject();
   const { documentId = '' } = useParams();
   const document = useDocument(workspace.id, documentId);
+  const folders = useFolders(workspace.id, project.id).data ?? [];
+  const folder = folders.find(({ id }) => id === document.data?.folderId);
   const address = `/w/${workspace.slug}/p/${project.slug}`;
 
   return (
@@ -29,6 +32,7 @@ export function DocumentPage() {
         path={[
           { name: project.name, to: address },
           { name: 'Docs', to: `${address}/docs` },
+          ...(folder ? [{ name: folder.name, to: `${address}/docs?folder=${folder.id}` }] : []),
           { name: document.data?.title ?? 'Document' },
         ]}
       />
@@ -47,9 +51,25 @@ export function DocumentPage() {
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 function DocumentView({ document }: { document: Document }) {
-  const { id, kind, title, body, version, updatedByName, updatedAt } = document;
+  const { id, kind, title, body, version, updatedByName, updatedAt, file } = document;
   const { draft, write } = useDraft(id);
   if (draft) return <EditDocument document={document} />;
+
+  if (file) {
+    return (
+      <article>
+        <div className="flex items-start gap-3">
+          <h1 className="heading min-w-0 flex-1 text-2xl wrap-anywhere">{title}</h1>
+          <DeleteDocument document={document} />
+        </div>
+        <p className="mt-1.5 text-muted">
+          Added by {updatedByName},{' '}
+          <time dateTime={updatedAt.toISOString()}>{timeFormat.format(updatedAt)}</time>
+        </p>
+        <FileView document={document} file={file} />
+      </article>
+    );
+  }
 
   return (
     <article>

@@ -410,7 +410,38 @@ export const messageMentions = pgTable(
   ],
 );
 
-export const documentKind = pgEnum('document_kind', ['doc', 'meeting']);
+export const documentKind = pgEnum('document_kind', ['doc', 'meeting', 'file']);
+
+/** A folder on the Docs page of a project, such as "Design". There are no folders in folders. */
+export const docFolders = pgTable(
+  'doc_folders',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    name: text('name').notNull(),
+    createdBy: text('created_by')
+      .notNull()
+      .references(() => user.id),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('doc_folders_project_id_key').on(table.workspaceId, table.projectId, table.id),
+    foreignKey({
+      name: 'doc_folders_project_fk',
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projects.workspaceId, projects.id],
+    }),
+    // "Design" and "design" would look like the same folder.
+    uniqueIndex('doc_folders_name_key').on(
+      table.workspaceId,
+      table.projectId,
+      sql`lower(${table.name})`,
+    ),
+  ],
+);
 
 // Notes of a project, and transcripts of meetings.
 export const documents = pgTable(
@@ -423,8 +454,10 @@ export const documents = pgTable(
     projectId: uuid('project_id').notNull(),
     kind: documentKind('kind').notNull(),
     title: text('title').notNull(),
-    // Markdown. The browser shows it without running any HTML in it.
+    // Markdown. The browser shows it without running any HTML in it. Empty for a file.
     body: text('body').notNull(),
+    // Null when it is not in a folder.
+    folderId: uuid('folder_id'),
     // Goes up by one with each save. Saving needs the number you started from, so two
     // people cannot overwrite each other without noticing.
     version: integer('version').notNull().default(1),
@@ -445,6 +478,40 @@ export const documents = pgTable(
       columns: [table.workspaceId, table.projectId],
       foreignColumns: [projects.workspaceId, projects.id],
     }),
+    // Only a folder of the same project.
+    foreignKey({
+      name: 'documents_folder_fk',
+      columns: [table.workspaceId, table.projectId, table.folderId],
+      foreignColumns: [docFolders.workspaceId, docFolders.projectId, docFolders.id],
+    }),
+    index('documents_folder_idx').on(table.workspaceId, table.folderId),
+  ],
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+// The bytes of an uploaded file, apart from its document, so that lists of documents stay
+// fast. They are deleted with the document, because they fill the database.
+export const documentFiles = pgTable(
+  'document_files',
+  {
+    documentId: uuid('document_id').primaryKey(),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: uuid('project_id').notNull(),
+    name: text('name').notNull(),
+    contentType: text('content_type').notNull(),
+    size: integer('size').notNull(),
+    data: bytea('data').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'document_files_document_fk',
+      columns: [table.workspaceId, table.projectId, table.documentId],
+      foreignColumns: [documents.workspaceId, documents.projectId, documents.id],
+    }),
+    check('document_files_size', sql`${table.size} = octet_length(${table.data})`),
   ],
 );
 

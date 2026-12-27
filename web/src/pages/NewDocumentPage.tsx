@@ -13,6 +13,8 @@ export function NewDocumentPage() {
   const project = useProject();
   const [search] = useSearchParams();
   const kind = search.get('kind') === 'meeting' ? 'meeting' : 'doc';
+  // Made from inside a folder, it goes into that folder.
+  const folderId = search.get('folder');
   const name = kind === 'meeting' ? 'New meeting' : 'New document';
   const address = `/w/${workspace.slug}/p/${project.slug}`;
 
@@ -46,10 +48,12 @@ export function NewDocumentPage() {
           kind={kind}
           draft={current}
           onChange={write}
-          onSave={() => create.mutate({ kind, title: current.title, body: current.body })}
+          onSave={() =>
+            create.mutate({ kind, title: current.title, body: current.body, folderId })
+          }
           onCancel={() => {
             forgetDraft();
-            void navigate(`${address}/docs`);
+            void navigate(`${address}/docs${folderId ? `?folder=${folderId}` : ''}`);
           }}
           withRecording={kind === 'meeting' && workspace.isAiEnabled}
           isSaving={create.isPending}

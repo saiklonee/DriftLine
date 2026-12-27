@@ -263,7 +263,12 @@ function describe(entry: AuditEntry): ReactNode {
     case 'document.created':
       return (
         <>
-          {after?.kind === 'meeting' ? 'added the meeting' : 'wrote the document'} {document} in{' '}
+          {after?.kind === 'meeting'
+            ? 'added the meeting'
+            : after?.kind === 'file'
+              ? 'uploaded the file'
+              : 'wrote the document'}{' '}
+          {document} in{' '}
           <Strong>{projectName}</Strong>
         </>
       );
@@ -271,6 +276,36 @@ function describe(entry: AuditEntry): ReactNode {
       return <>changed the document {document}</>;
     case 'document.deleted':
       return <>deleted the document {document}</>;
+    case 'document.moved':
+      return after?.folder ? (
+        <>
+          moved {document} into the folder <Strong>{String(after.folder)}</Strong>
+        </>
+      ) : (
+        <>
+          took {document} out of the folder <Strong>{String(before?.folder)}</Strong>
+        </>
+      );
+    case 'folder.created':
+      return (
+        <>
+          made the folder <Strong>{String(after?.name)}</Strong> in <Strong>{projectName}</Strong>
+        </>
+      );
+    case 'folder.renamed':
+      return (
+        <>
+          renamed the folder <Strong>{String(before?.name)}</Strong> to{' '}
+          <Strong>{String(after?.name)}</Strong>
+        </>
+      );
+    case 'folder.deleted':
+      return (
+        <>
+          deleted the folder <Strong>{String(before?.name)}</Strong> in{' '}
+          <Strong>{projectName}</Strong>
+        </>
+      );
     case 'decision.made':
       return <>saved a decision from {document}</>;
     case 'decision.deleted':

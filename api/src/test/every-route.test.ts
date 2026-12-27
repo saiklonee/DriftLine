@@ -6,8 +6,10 @@ import {
   addMember,
   closeAll,
   create,
+  randomAddress,
   routes,
   send,
+  sendRaw,
   signUp,
   type Method,
   type Person,
@@ -33,6 +35,7 @@ let commentId: string;
 let suggestionId: string;
 let documentId: string;
 let decisionId: string;
+let folderId: string;
 let connectedId: string;
 const messageId = randomUUID();
 
@@ -80,6 +83,8 @@ beforeAll(async () => {
   const decide = `INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
                   VALUES ($1, $2, $3, 'Start', 'We start', $4) RETURNING id`;
   decisionId = (await rawSql(here, decide, [workspace.id, projectId, documentId, sara.id])).rows[0].id;
+  const folders = `${projects}/${projectId}/folders`;
+  folderId = (await send('POST', folders, sara.cookie, { name: 'Design' })).json().id;
   // One project can be connected once, so disconnecting needs a second project.
   const second = { name: 'Connected', dueOn: null };
   connectedId = (await send('POST', projects, sara.cookie, second)).json().id;
@@ -151,6 +156,14 @@ const bodies: Record<string, object | (() => object) | undefined> = {
   'DELETE /api/workspaces/:id/documents/:documentId': undefined,
   'POST /api/workspaces/:id/documents/:documentId/read-meeting': { heldOn: '2030-01-01' },
   'DELETE /api/workspaces/:id/decisions/:decisionId': undefined,
+  'PUT /api/workspaces/:id/documents/:documentId/folder': () => ({ folderId }),
+  'GET /api/workspaces/:id/projects/:projectId/folders': undefined,
+  'POST /api/workspaces/:id/projects/:projectId/folders': { name: 'Contracts' },
+  'PATCH /api/workspaces/:id/folders/:folderId': { name: 'Design files' },
+  'DELETE /api/workspaces/:id/folders/:folderId': undefined,
+  'GET /api/workspaces/:id/files/:documentId': undefined,
+  // Not JSON: see `call` below.
+  'POST /api/workspaces/:id/projects/:projectId/files': undefined,
   'POST /api/workspaces/:id/projects/:projectId/transcripts': undefined,
   'GET /api/workspaces/:id/projects/:projectId/github': undefined,
   'POST /api/workspaces/:id/projects/:projectId/github': undefined,
@@ -193,7 +206,19 @@ function call(name: string, person?: Person) {
     .replace(':messageId', messageId)
     .replace(':suggestionId', suggestionId)
     .replace(':documentId', documentId)
-    .replace(':decisionId', decisionId);
+    .replace(':decisionId', decisionId)
+    .replace(':folderId', folderId);
+  // A file is sent as it is, with its name in a header.
+  if (name === 'POST /api/workspaces/:id/projects/:projectId/files') {
+    const headers = {
+      cookie: person?.cookie ?? '',
+      origin: 'http://localhost:5173',
+      'x-forwarded-for': randomAddress(),
+      'content-type': 'application/pdf',
+      'x-file-name': 'Plan.pdf',
+    };
+    return sendRaw(method, url, headers, Buffer.from('%PDF-1.4'));
+  }
   const body = bodies[name];
   return send(method, url + (queries[name] ?? ''), person?.cookie, typeof body === 'function' ? body() : body);
 }
@@ -215,6 +240,8 @@ async function snapshot() {
     'suggestions',
     'documents',
     'decisions',
+    'doc_folders',
+    'document_files',
     'search_items',
     'github_connections',
     'task_pull_requests',

@@ -59,6 +59,12 @@ INSERT INTO documents (id, workspace_id, project_id, kind, title, body, created_
   VALUES ('bbbbbbbb-0000-4000-8000-000000000006', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'meeting', 'Document B', '', 'proof-lee', 'proof-lee');
 INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
   VALUES (current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'bbbbbbbb-0000-4000-8000-000000000006', 'Decision B', 'x', 'proof-lee');
+INSERT INTO doc_folders (id, workspace_id, project_id, name, created_by)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000008', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'Folder B', 'proof-lee');
+INSERT INTO documents (id, workspace_id, project_id, kind, title, body, folder_id, created_by, updated_by)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000009', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'file', 'File B', '', 'bbbbbbbb-0000-4000-8000-000000000008', 'proof-lee', 'proof-lee');
+INSERT INTO document_files (document_id, workspace_id, project_id, name, content_type, size, data)
+  VALUES ('bbbbbbbb-0000-4000-8000-000000000009', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'File B', 'application/pdf', 1, '\x00');
 INSERT INTO github_connections (id, workspace_id, project_id, repository, created_by)
   VALUES ('bbbbbbbb-0000-4000-8000-000000000007', current_workspace_id(), 'bbbbbbbb-0000-4000-8000-000000000001', 'proof/b', 'proof-lee');
 INSERT INTO task_pull_requests (workspace_id, project_id, task_id, repository, number, title, url, state, author, changed_at)
@@ -98,6 +104,12 @@ INSERT INTO documents (id, workspace_id, project_id, kind, title, body, created_
   VALUES ('aaaaaaaa-0000-4000-8000-000000000006', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'meeting', 'Document A', '', 'proof-sara', 'proof-sara');
 INSERT INTO decisions (workspace_id, project_id, document_id, text, quote, created_by)
   VALUES (current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'aaaaaaaa-0000-4000-8000-000000000006', 'Decision A', 'x', 'proof-sara');
+INSERT INTO doc_folders (id, workspace_id, project_id, name, created_by)
+  VALUES ('aaaaaaaa-0000-4000-8000-000000000008', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'Folder A', 'proof-sara');
+INSERT INTO documents (id, workspace_id, project_id, kind, title, body, folder_id, created_by, updated_by)
+  VALUES ('aaaaaaaa-0000-4000-8000-000000000009', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'file', 'File A', '', 'aaaaaaaa-0000-4000-8000-000000000008', 'proof-sara', 'proof-sara');
+INSERT INTO document_files (document_id, workspace_id, project_id, name, content_type, size, data)
+  VALUES ('aaaaaaaa-0000-4000-8000-000000000009', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'File A', 'application/pdf', 1, '\x00');
 INSERT INTO github_connections (id, workspace_id, project_id, repository, created_by)
   VALUES ('aaaaaaaa-0000-4000-8000-000000000007', current_workspace_id(), 'aaaaaaaa-0000-4000-8000-000000000001', 'proof/a', 'proof-sara');
 INSERT INTO task_pull_requests (workspace_id, project_id, task_id, repository, number, title, url, state, author, changed_at)
@@ -127,14 +139,16 @@ BEGIN
   ASSERT (SELECT array_agg(name) FROM custom_roles) = ARRAY['Role A'], 'custom_roles leaked';
   ASSERT (SELECT array_agg(source) FROM suggestions) = ARRAY['Suggestion A'], 'suggestions leaked';
   ASSERT (SELECT array_agg(calls) FROM ai_usage) = ARRAY[1], 'ai_usage leaked';
-  ASSERT (SELECT array_agg(title) FROM documents) = ARRAY['Document A'], 'documents leaked';
+  ASSERT (SELECT array_agg(title ORDER BY title) FROM documents) = ARRAY['Document A', 'File A'], 'documents leaked';
+  ASSERT (SELECT array_agg(name) FROM doc_folders) = ARRAY['Folder A'], 'doc_folders leaked';
+  ASSERT (SELECT array_agg(name) FROM document_files) = ARRAY['File A'], 'document_files leaked';
   ASSERT (SELECT array_agg(text) FROM decisions) = ARRAY['Decision A'], 'decisions leaked';
   ASSERT (SELECT array_agg(text ORDER BY text) FROM search_items)
-    = ARRAY['Comment A', 'Decision A', 'Document A', 'Message A', 'Task A1', 'Task A2'], 'search_items leaked';
+    = ARRAY['Comment A', 'Decision A', 'Document A', 'File A', 'Message A', 'Task A1', 'Task A2'], 'search_items leaked';
   ASSERT (SELECT array_agg(repository) FROM github_connections) = ARRAY['proof/a'], 'github_connections leaked';
   ASSERT (SELECT array_agg(title) FROM task_pull_requests) = ARRAY['Pull request A'], 'task_pull_requests leaked';
   ASSERT (SELECT array_agg(token_hash) FROM calendar_feeds) = ARRAY['proof-calendar-a'], 'calendar_feeds leaked';
-  RAISE NOTICE 'PASS  in workspace A, all 19 tables show A''s rows and hide B''s';
+  RAISE NOTICE 'PASS  in workspace A, all 21 tables show A''s rows and hide B''s';
 END $$;
 
 DO $$
@@ -180,6 +194,15 @@ BEGIN
   UPDATE decisions SET deleted_at = now() WHERE text = 'Decision B';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'deleted a decision of workspace B';
+  UPDATE doc_folders SET name = 'Hacked' WHERE name = 'Folder B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'renamed a folder of workspace B';
+  UPDATE documents SET folder_id = NULL WHERE title = 'File B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'moved a document of workspace B';
+  DELETE FROM document_files WHERE name = 'File B';
+  GET DIAGNOSTICS changed = ROW_COUNT;
+  ASSERT changed = 0, 'deleted a file of workspace B';
   DELETE FROM search_items WHERE text LIKE '% B%';
   GET DIAGNOSTICS changed = ROW_COUNT;
   ASSERT changed = 0, 'removed something of workspace B from the search';
@@ -324,6 +347,23 @@ END $$;
 
 DO $$
 BEGIN
+  UPDATE documents SET folder_id = 'bbbbbbbb-0000-4000-8000-000000000008'
+    WHERE id = 'aaaaaaaa-0000-4000-8000-000000000006';
+  RAISE EXCEPTION 'put a document into a folder of B';
+EXCEPTION WHEN foreign_key_violation THEN
+  RAISE NOTICE 'PASS  a document in B''s folder is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
+  UPDATE document_files SET data = '\x01' WHERE name = 'File A';
+  RAISE EXCEPTION 'changed the bytes of a file';
+EXCEPTION WHEN insufficient_privilege THEN
+  RAISE NOTICE 'PASS  changing the bytes of a file is refused: %', SQLERRM;
+END $$;
+
+DO $$
+BEGIN
   UPDATE decisions SET text = 'We never decided this';
   RAISE EXCEPTION 'changed what was decided';
 EXCEPTION WHEN insufficient_privilege THEN
@@ -386,6 +426,8 @@ BEGIN
   ASSERT (SELECT count(*) FROM suggestions) = 0, 'suggestions visible without a workspace';
   ASSERT (SELECT count(*) FROM ai_usage) = 0, 'ai_usage visible without a workspace';
   ASSERT (SELECT count(*) FROM documents) = 0, 'documents visible without a workspace';
+  ASSERT (SELECT count(*) FROM doc_folders) = 0, 'folders visible without a workspace';
+  ASSERT (SELECT count(*) FROM document_files) = 0, 'files visible without a workspace';
   ASSERT (SELECT count(*) FROM decisions) = 0, 'decisions visible without a workspace';
   ASSERT (SELECT count(*) FROM search_items) = 0, 'search_items visible without a workspace';
   ASSERT (SELECT count(*) FROM github_connections) = 0, 'github_connections visible without a workspace';
@@ -419,12 +461,14 @@ BEGIN
   ASSERT (SELECT count(*) FROM suggestions) = 0, 'suggestions visible to nobody';
   ASSERT (SELECT count(*) FROM ai_usage) = 0, 'ai_usage visible to nobody';
   ASSERT (SELECT count(*) FROM documents) = 0, 'documents visible to nobody';
+  ASSERT (SELECT count(*) FROM doc_folders) = 0, 'folders visible to nobody';
+  ASSERT (SELECT count(*) FROM document_files) = 0, 'files visible to nobody';
   ASSERT (SELECT count(*) FROM decisions) = 0, 'decisions visible to nobody';
   ASSERT (SELECT count(*) FROM search_items) = 0, 'search_items visible to nobody';
   ASSERT (SELECT count(*) FROM github_connections) = 0, 'github_connections visible to nobody';
   ASSERT (SELECT count(*) FROM task_pull_requests) = 0, 'task_pull_requests visible to nobody';
   ASSERT (SELECT count(*) FROM calendar_feeds) = 0, 'calendar_feeds visible to nobody';
-  RAISE NOTICE 'PASS  with no user and no workspace, all 19 tables are empty';
+  RAISE NOTICE 'PASS  with no user and no workspace, all 21 tables are empty';
 END $$;
 
 -- Holding an invite link -------------------------------------------------------
@@ -448,6 +492,8 @@ BEGIN
   ASSERT (SELECT count(*) FROM suggestions) = 0, 'a link shows suggestions';
   ASSERT (SELECT count(*) FROM ai_usage) = 0, 'a link shows the use of the AI';
   ASSERT (SELECT count(*) FROM documents) = 0, 'a link shows documents';
+  ASSERT (SELECT count(*) FROM doc_folders) = 0, 'a link shows folders';
+  ASSERT (SELECT count(*) FROM document_files) = 0, 'a link shows files';
   ASSERT (SELECT count(*) FROM decisions) = 0, 'a link shows decisions';
   ASSERT (SELECT count(*) FROM search_items) = 0, 'a link shows search_items';
   ASSERT (SELECT count(*) FROM github_connections) = 0, 'a link shows a connection to GitHub';

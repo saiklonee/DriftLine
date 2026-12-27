@@ -22,14 +22,15 @@ export function DeleteDocument({ document }: { document: Document }) {
     mutationFn: () => deleteDocument(workspace.id, document.id),
     onSuccess: async () => {
       // Leave first: this page would ask for a document that is gone.
-      await navigate(`/w/${workspace.slug}/p/${project.slug}/docs`, { replace: true });
+      const folder = document.folderId ? `?folder=${document.folderId}` : '';
+      await navigate(`/w/${workspace.slug}/p/${project.slug}/docs${folder}`, { replace: true });
       void queryClient.invalidateQueries({ queryKey: queryKeys.documents(workspace.id) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.suggestions(workspace.id) });
     },
   });
   if (document.createdBy !== me?.id && !can(workspace, 'discussion.moderate')) return null;
 
-  const name = document.kind === 'meeting' ? 'meeting' : 'document';
+  const name = document.kind === 'doc' ? 'document' : document.kind;
   return (
     <>
       <Button
@@ -44,7 +45,7 @@ export function DeleteDocument({ document }: { document: Document }) {
         open={isAsking}
         onOpenChange={setIsAsking}
         title={`Delete this ${name}?`}
-        description={`"${document.title}" disappears for everyone${document.decisions.length > 0 ? ', with its decisions' : ''}. Tasks that came from it stay.`}
+        description={`"${document.title}" disappears for everyone${document.decisions.length > 0 ? ', with its decisions' : ''}.${document.kind === 'file' ? '' : ' Tasks that came from it stay.'}`}
       >
         <div className="mt-6 flex flex-col gap-3">
           <FormError error={remove.error} />

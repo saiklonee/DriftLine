@@ -26,6 +26,8 @@ workspace with this chat in it. Your email address is not checked, so a made-up 
 - **Work together:** changes, chat and who is here appear at once in every open browser.
 - **Let the AI prepare the work:** it finds delays in the chat, makes a plan from a brief, and pulls decisions and tasks out of
   a meeting. A person approves each of them.
+- **Keep the files together:** drop PDFs, pictures and Markdown into a project's Docs, up to 4 MB each,
+  and sort them into folders such as Design or Contracts.
 - **Find things by meaning:** "free delivery" finds "Shipping is free above 50 euros".
 - **Connect:** a merged GitHub pull request asks whether its task is done. Dates appear in your calendar app. Recordings
   become transcripts.

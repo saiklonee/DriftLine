@@ -60,6 +60,7 @@ function touchedBy({ action, projectId, taskId }: Change, workspaceId: string): 
       break;
     case 'document':
     case 'decision':
+    case 'folder':
       keys.push(queryKeys.documents(workspaceId));
       break;
     case 'github':
