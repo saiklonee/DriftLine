@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/saiklonee/driftline/actions/workflows/ci.yml/badge.svg)](https://github.com/saiklonee/driftline/actions/workflows/ci.yml)
 
-[Explore without an account](https://driftline-project.vercel.app/explore) | [How it works](#how-it-works) | [What I measured](#measured) | [Run it yourself](docs/SETUP.md)
+[Explore without an account](https://driftline-project.vercel.app/explore) | [How it works](#how-it-works) | [The 4-page guide](docs/driftline-guide.pdf) | [What I measured](#measured) | [Run it yourself](docs/SETUP.md)
 
 ![Ananya writes in the chat that the payment keys are late. The card below her message offers to move the task, and names the three tasks and the project date that move with it.](docs/images/chat-suggestion.png)
 

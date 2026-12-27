@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Driftline Engineering Guide</title>
+<!-- The source of docs/driftline-guide.pdf. Made into a PDF by docs/guide/make-pdf.mjs. -->
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Liberation Serif', 'Times New Roman', serif; color: #111; font-size: 9.1pt; line-height: 1.28; }
+  .page { width: 210mm; height: 297mm; overflow: hidden; padding: 9mm 11mm 8mm; page-break-after: always; display: flex; flex-direction: column; }
+  .page:last-child { page-break-after: auto; }
+  .frame { border: 1.3px solid #111; padding: 4mm 5mm 3mm; flex: 1; display: flex; flex-direction: column; }
+  .top { display: flex; justify-content: space-between; font-size: 9.5pt; border-bottom: 1px solid #111; padding-bottom: 1.2mm; }
+  h1 { font-size: 21pt; text-align: center; margin: 2mm 0 0; letter-spacing: -0.2pt; }
+  .sub { text-align: center; font-style: italic; font-size: 11.5pt; margin: 0.4mm 0 1.6mm; }
+  .rule { border-top: 1px solid #111; margin: 1.4mm 0; }
+  h2 { font-size: 12.5pt; margin: 0 0 1.2mm; }
+  h3 { font-size: 10pt; margin: 0 0 1mm; text-align: center; }
+  p { margin: 0 0 1.4mm; text-align: justify; hyphens: auto; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5mm; }
+  .cols > .left { border-right: 1px solid #111; padding-right: 5mm; }
+  .wide { grid-column: 1 / -1; }
+  table { border-collapse: collapse; width: 100%; font-size: 8.4pt; }
+  th, td { border: 1px solid #111; padding: 0.45mm 1.6mm; text-align: left; vertical-align: top; line-height: 1.2; }
+  th { background: #ececec; }
+  td:first-child { font-weight: bold; white-space: nowrap; }
+  code, pre, .mono { font-family: 'Liberation Mono', 'DejaVu Sans Mono', monospace; }
+  code { font-size: 8.2pt; border: 1px solid #999; border-radius: 2px; padding: 0 1px; }
+  pre { font-size: 7.1pt; line-height: 1.24; border: 1px solid #111; padding: 1.8mm 2.4mm; margin: 0; white-space: pre; overflow: hidden; }
+  ul, ol { margin: 0 0 1.4mm; padding-left: 4.6mm; }
+  li { margin-bottom: 0.5mm; text-align: justify; }
+  .lettered { list-style: none; padding-left: 0; }
+  .lettered li { padding-left: 6mm; text-indent: -6mm; }
+  .fig { text-align: center; font-style: italic; font-size: 8.8pt; margin: 1mm 0 1.6mm; }
+  .box { border: 1.2px solid #111; padding: 1mm 2.2mm; font-weight: bold; text-align: center; background: #fff; font-size: 9.2pt; }
+  .soft { font-weight: normal; font-size: 8pt; font-style: italic; }
+  .dashed { border: 1.2px dashed #333; }
+  .chain { display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .arrow { width: 0; height: 4mm; border-left: 1.2px solid #111; position: relative; }
+  .arrow::after { content: ''; position: absolute; left: -3.2px; bottom: -1px; border: 3px solid transparent; border-top: 5px solid #111; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 0; }
+  .harrow { width: 6mm; border-top: 1.2px solid #111; position: relative; }
+  .harrow::after { content: ''; position: absolute; right: -1px; top: -3.6px; border: 3px solid transparent; border-left: 5px solid #111; }
+  .check { list-style: none; padding-left: 0; }
+  .check li::before { content: '\2610'; margin-right: 1.6mm; font-family: 'DejaVu Sans'; font-size: 9pt; }
+  .done li::before { content: '\2611'; }
+  .foot { margin-top: auto; border-top: 1px solid #111; padding-top: 1.2mm; text-align: center; font-weight: bold; font-size: 9.6pt; }
+  .abstract { font-size: 9.1pt; }
+  .note { font-size: 8.6pt; font-style: italic; }
+  .small { font-size: 8.6pt; }
+  .tag { border: 1px solid #111; border-radius: 2px; padding: 0 1mm; font-size: 8pt; }
+</style>
+</head>
+<body>
+
+<!-- ============================== PAGE 1 ============================== -->
+<section class="page"><div class="frame">
+  <div class="top"><b>Driftline Engineering Guide</b><span>Page 1 of 4</span></div>
+  <h1>How Driftline Finds the Delay</h1>
+  <div class="sub">From a chat message to a moved plan</div>
+  <div class="rule"></div>
+  <h3 style="font-size:11.5pt">Abstract</h3>
+  <p class="abstract">Driftline is a project workspace for teams. People plan tasks, talk in a project chat and keep their documents in it. When someone writes "the payment keys are late, I need 3 more days", an AI links the message to the right task and suggests a new date. Code, not the AI, then calculates which other tasks and which project deadline move with it. Nothing changes until a person approves. This guide explains how the system is built: one TypeScript repository with a React website and a Fastify API, Postgres that keeps every team's data apart by itself, an audit log that is also the source of live updates, and tests that prove the rules.</p>
+  <div class="rule"></div>
+
+  <div class="cols">
+    <div class="left">
+      <h2>1. The Problem</h2>
+      <p>Delays are mentioned in a chat first and reach the plan days later, or never. By then the tasks that wait for the late one are late too, and nobody knows why. Driftline closes this gap: the place where people talk is connected to the plan, the plan knows what waits for what, and a forecast shows at once what slips, by how much and where the delay begins.</p>
+      <div class="rule"></div>
+      <h2>2. Technology Stack</h2>
+      <p>Everything is TypeScript, in one repository with three packages: <code>web</code>, <code>api</code> and <code>shared</code>.</p>
+      <table>
+        <tr><th>Technology</th><th>Purpose</th></tr>
+        <tr><td>React 19 + Vite</td><td>The website</td></tr>
+        <tr><td>TanStack Query</td><td>Loads and caches data</td></tr>
+        <tr><td>Tailwind + Radix</td><td>Styling, accessible dialogs</td></tr>
+        <tr><td>Fastify 5</td><td>The API: routes, WebSockets</td></tr>
+        <tr><td>Zod</td><td>Checks input, in web and API</td></tr>
+        <tr><td>PostgreSQL 16</td><td>All data, isolated per team</td></tr>
+        <tr><td>Drizzle ORM</td><td>Typed queries, migrations</td></tr>
+        <tr><td>pgvector</td><td>Search by meaning</td></tr>
+        <tr><td>Better Auth</td><td>Logins, sessions, OAuth</td></tr>
+        <tr><td>Groq</td><td>The AI that reads the chat</td></tr>
+        <tr><td>Vitest + Playwright</td><td>API tests and real-browser tests</td></tr>
+        <tr><td>Vercel + Neon</td><td>Free hosting and database</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>3. System Architecture</h2>
+      <p>One request path for the website and one for connected apps. Both end in the same services, so the same rules hold everywhere.</p>
+      <div class="chain" style="margin:1mm 0">
+        <div class="row" style="gap:3mm"><div class="box">Browser</div><div class="box">Claude <span class="soft">(MCP)</span></div><div class="box">GitHub</div></div>
+        <div class="arrow"></div>
+        <div class="box" style="width:62mm">Vercel <span class="soft">(HTTPS, static site + API)</span></div>
+        <div class="arrow"></div>
+        <div class="box" style="width:62mm">Fastify routes <span class="soft">(check input)</span></div>
+        <div class="arrow"></div>
+        <div class="box" style="width:62mm">Services <span class="soft">(rules, permissions)</span></div>
+        <div class="arrow"></div>
+        <div class="box" style="width:62mm">withWorkspace(...)</div>
+        <div class="arrow"></div>
+        <div class="row" style="gap:3mm">
+          <div class="box">PostgreSQL<br><span class="soft">row-level security</span></div>
+          <div class="box dashed">Groq AI<br><span class="soft">reads, never writes</span></div>
+        </div>
+      </div>
+      <div class="fig">Fig. 1. High-level architecture.</div>
+      <ul class="small">
+        <li><b>Browser:</b> the React app. It calls <code>/api</code> and keeps a WebSocket open for live changes.</li>
+        <li><b>Claude:</b> connects over MCP with its own login and reads with the role of the person who connected it.</li>
+        <li><b>withWorkspace:</b> the only door to team data. It opens a transaction that can see one workspace.</li>
+        <li><b>Groq:</b> gets a chat or a brief, and returns a filled form. Our code checks it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+  <h2>4. Architectural Principles</h2>
+  <p>A few rules hold for every line of the code. They are also written in <code>CLAUDE.md</code> and tested.</p>
+  <ol class="lettered small">
+    <li><b>(a) <i>The database keeps teams apart:</i></b> every team table has a <code>workspace_id</code>, and Postgres row-level security hides other workspaces even if a query forgets its filter.</li>
+    <li><b>(b) <i>One transaction per change:</i></b> every write locks its workspace, makes the change and saves its audit row together, or nothing at all.</li>
+    <li><b>(c) <i>The audit row is the live update:</i></b> other browsers learn about a change from the audit row, so they can never see a change that was not saved.</li>
+    <li><b>(d) <i>The AI only suggests:</i></b> it fills in a form, our code checks it, and a person approves. The AI cannot change anything.</li>
+    <li><b>(e) <i>One set of rules:</i></b> schemas, permissions and the forecast live in <code>shared/</code>, so the browser and the API agree.</li>
+  </ol>
+  <div class="foot">github.com/saiklonee/driftline</div>
+</div></section>
+
+<!-- ============================== PAGE 2 ============================== -->
+<section class="page"><div class="frame">
+  <div class="top"><span>Driftline Engineering Guide</span><span>Page 2 of 4</span></div>
+  <h1>Application Structure</h1>
+  <div class="sub">Where each part of the code lives</div>
+  <div class="rule"></div>
+
+  <div class="cols">
+    <div class="left">
+      <h2>5. Folder Structure</h2>
+      <p>Each feature has its own folder in <code>api/src/modules</code> with the same two files, so a new reader knows where to look.</p>
+      <pre>driftline/
+├── web/src/          React website
+│   ├── pages/        one file per screen
+│   ├── components/   parts of screens
+│   └── lib/          api.ts, queries.ts, live.ts
+├── api/src/
+│   ├── modules/      tasks/, projects/, chat …
+│   │   └── tasks/    routes.ts + service.ts
+│   ├── db/
+│   │   ├── schema.ts         the tables
+│   │   ├── withWorkspace.ts  the only door
+│   │   └── migrations/       SQL, with RLS
+│   ├── ai/           questions to Groq + checks
+│   ├── mcp/          tools for Claude
+│   ├── live/         WebSocket + LISTEN
+│   ├── auth.ts       Better Auth setup
+│   └── audit.ts      writeAudit(...)
+├── shared/src/       schemas, permissions, risk
+├── e2e/              Playwright browser tests
+└── docs/             stages, MCP, this guide</pre>
+    </div>
+    <div>
+      <h2>6. Separation of Responsibilities</h2>
+      <p>Every layer has one job, and only talks to the layer below it.</p>
+      <ol class="lettered small">
+        <li><b>(a) <i>Routes</i></b> (<code>routes.ts</code>): find out who is logged in, parse the input with Zod, call one service and choose the status code.</li>
+        <li><b>(b) <i>Services</i></b> (<code>service.ts</code>): the rules of the feature. They check the role with <code>requirePermission</code>, lock the workspace and write the audit row.</li>
+        <li><b>(c) <i>Database doors</i></b> (<code>withWorkspace.ts</code>): open a transaction, set the user and workspace for row-level security, and check the membership.</li>
+        <li><b>(d) <i>Schema</i></b> (<code>schema.ts</code>): the tables in Drizzle. Migrations add the grants and policies by hand.</li>
+        <li><b>(e) <i>Shared</i></b> (<code>shared/</code>): Zod schemas for every request and answer, the permission table, and the risk engine.</li>
+        <li><b>(f) <i>Web</i></b> (<code>web/</code>): screens. They use the same permission table only to hide buttons; the API's answer is what protects.</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+  <h2>7. Life of a Change</h2>
+  <p>What happens when someone adds a comment, from the click to every other open browser.</p>
+  <div class="row" style="margin:1.5mm 0 0">
+    <div class="box">Browser</div><div class="harrow"></div>
+    <div class="box">Origin check<br><span class="soft">no other site</span></div><div class="harrow"></div>
+    <div class="box">Route<br><span class="soft">login + Zod</span></div><div class="harrow"></div>
+    <div class="box">Service<br><span class="soft">role + lock</span></div><div class="harrow"></div>
+    <div class="box">Postgres<br><span class="soft">row + audit row</span></div>
+  </div>
+  <div class="row" style="justify-content:flex-end;padding-right:9mm"><div class="arrow"></div></div>
+  <div class="row" style="justify-content:flex-end">
+    <div class="box">Other browsers<br><span class="soft">refresh that part</span></div><div class="harrow" style="transform:scaleX(-1)"></div>
+    <div class="box">WebSocket<br><span class="soft">to each member</span></div><div class="harrow" style="transform:scaleX(-1)"></div>
+    <div class="box">pg_notify<br><span class="soft">only after commit</span></div>
+  </div>
+  <div class="fig">Fig. 2. A change and its live update come from the same transaction.</div>
+
+  <div class="rule"></div>
+  <h2>8. A Real Route and Service</h2>
+  <div class="cols">
+    <div class="left">
+      <p>This is the code for adding a comment, as it is in the repository. The route only translates HTTP. The service does the work inside <code>withWorkspace</code>, which cannot see other workspaces.</p>
+      <p><code>lockWorkspace</code> makes changes in one workspace wait for each other, so two people clicking at once cannot both win. <code>writeAudit</code> saves the history row in the same transaction and sends the live notice when it commits.</p>
+      <p>If anything throws, the whole transaction is undone: the comment, its audit row and the notice. A test removes the audit row on purpose for every route and checks that nothing stays behind.</p>
+    </div>
+    <pre>// modules/comments/routes.ts
+app.post(
+  '/api/workspaces/:id/tasks/:taskId/comments',
+  async (request, reply) => {
+    const user = await requireUser(request, reply);
+    const { body } =
+      commentBodySchema.parse(request.body);
+    const actor = { userId: user.id,
+                    requestId: request.id };
+    await addComment(actor, workspaceIdFrom(request),
+                     taskIdFrom(request), body);
+    return reply.status(204).send();
+  });
+
+// modules/comments/service.ts
+export async function addComment(
+  actor, workspaceId, taskId, body) {
+  await withWorkspace(actor.userId, workspaceId,
+    async (tx) => {
+      await lockWorkspace(tx, workspaceId);
+      const task = await findTask(tx, workspaceId,
+                                  taskId);
+      const [comment] = await tx.insert(comments)
+        .values({ workspaceId, taskId, body,
+                  authorId: actor.userId })
+        .returning({ id: comments.id });
+      await writeAudit(tx, {
+        ...aboutTask(actor, workspaceId, task),
+        action: 'comment.created',
+        after: { commentId: comment.id, body },
+      });
+    });
+}</pre>
+  </div>
+  <div class="foot">github.com/saiklonee/driftline</div>
+</div></section>
+
+<!-- ============================== PAGE 3 ============================== -->
+<section class="page"><div class="frame">
+  <div class="top"><span>Driftline Engineering Guide</span><span>Page 3 of 4</span></div>
+  <h1>Data, Security and the AI</h1>
+  <div class="sub">Keeping teams apart, and keeping people in charge</div>
+  <div class="rule"></div>
+
+  <div class="cols">
+    <div class="left">
+      <h2>9. Tenant Isolation</h2>
+      <p>Many teams share one database. The app connects as <code>driftline_app</code>, a login that cannot skip row-level security. Each transaction sets the workspace, and Postgres adds this rule to every query by itself:</p>
+      <pre>CREATE FUNCTION current_workspace_id() RETURNS uuid
+AS $$ SELECT nullif(current_setting(
+        'app.workspace_id', true), '')::uuid $$;
+
+CREATE POLICY current_workspace ON tasks
+  USING (workspace_id = current_workspace_id())
+  WITH CHECK (workspace_id = current_workspace_id());</pre>
+      <p class="small" style="margin-top:1.4mm">If the code forgets to set the workspace, the value is NULL, and <code>id = NULL</code> is never true: it shows nothing instead of everything.</p>
+    </div>
+    <div>
+      <h3 style="text-align:left;border:1px solid #111;background:#ececec;padding:0.6mm 1.6mm;margin:0">Isolation Checklist</h3>
+      <ul class="check done small" style="border:1px solid #111;border-top:0;padding:1.4mm 2mm;margin:0">
+        <li><b>workspace_id</b> on every team table, 21 tables</li>
+        <li><b>RLS enabled and forced</b>, also for the table owner</li>
+        <li><b>Grants:</b> no DELETE on history, no UPDATE on chat words</li>
+        <li><b>Composite keys:</b> a task cannot point into another workspace</li>
+        <li><b>withWorkspace</b> checks the membership first</li>
+        <li><b>Same error</b> for "no access" and "does not exist"</li>
+        <li><b>Proof script</b> runs 29 checks on the live database</li>
+        <li><b>Route test</b> calls every route as a stranger</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+  <h2>10. Authentication and Roles</h2>
+  <p>Passwords and sessions are handled by <b>Better Auth</b>, never by our own crypto: passwords are hashed with <b>scrypt</b>, sessions live in an <code>httpOnly</code> cookie, and logins are limited to 5 a minute per address. Guests who only want to look get an account without email or password from its anonymous plugin. Inside a workspace, each person has a role: <b>owner</b>, <b>admin</b> or <b>member</b>, and owners can make their own roles with chosen powers, such as "Team lead" with <code>tasks.assign</code>. One table in <code>shared/permissions.ts</code> says which role may do what; the API refuses with 403, and the website only hides the buttons. Connected apps such as Claude log in with <b>OAuth 2.1</b> through the same library and always act with the role of the person, as it is at that moment.</p>
+
+  <div class="rule"></div>
+  <h2>11. How the AI Finds a Delay</h2>
+  <svg viewBox="0 0 700 176" width="100%" style="display:block;font-family:'Liberation Serif','Times New Roman',serif;font-size:12px;margin-top:1mm">
+    <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 Z"/></marker></defs>
+    <g font-weight="bold" font-size="13" text-anchor="middle">
+      <rect x="20" y="2" width="110" height="24" fill="#fff" stroke="#111"/><text x="75" y="19">Chat</text>
+      <rect x="220" y="2" width="110" height="24" fill="#fff" stroke="#111"/><text x="275" y="19">Driftline</text>
+      <rect x="400" y="2" width="110" height="24" fill="#fff" stroke="#111"/><text x="455" y="19">Groq AI</text>
+      <rect x="570" y="2" width="110" height="24" fill="#fff" stroke="#111"/><text x="625" y="19">Person</text>
+    </g>
+    <g stroke="#666" stroke-dasharray="3 3"><line x1="75" y1="26" x2="75" y2="176"/><line x1="275" y1="26" x2="275" y2="176"/><line x1="455" y1="26" x2="455" y2="176"/><line x1="625" y1="26" x2="625" y2="176"/></g>
+    <g stroke="#111" fill="none" marker-end="url(#a)">
+      <line x1="75" y1="48" x2="273" y2="48"/>
+      <line x1="275" y1="76" x2="453" y2="76"/>
+      <line x1="455" y1="100" x2="277" y2="100"/>
+      <line x1="275" y1="142" x2="623" y2="142"/>
+      <line x1="625" y1="168" x2="277" y2="168"/>
+    </g>
+    <g text-anchor="middle" style="paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round">
+      <text x="175" y="43">"keys are late, 3 more days"</text>
+      <text x="365" y="71">after 10 s quiet: messages + tasks</text>
+      <text x="365" y="95">a filled form: task, delay, quote</text>
+      <rect x="226" y="108" width="98" height="20" fill="#fff" stroke="#111"/><text x="275" y="122">code checks it</text>
+      <text x="450" y="137">a card: move it, and what moves with it</text>
+      <text x="450" y="163">"Move it": task changes, audit row saved</text>
+    </g>
+  </svg>
+  <div class="fig">Fig. 3. The AI fills in a form. Code checks it, and a person decides.</div>
+  <p class="small">The check throws away anything that does not fit: a task number that does not exist, a quote that is not in the message, a date in the past, or a task that is done. A workspace may ask the AI 20 times a day, and the owner turns it on; guests cannot.</p>
+
+  <div class="rule"></div>
+  <h2>12. Essential Security Practices</h2>
+  <ol class="small" style="list-style:lower-roman;padding-left:6mm">
+    <li><b>Origin check:</b> changes are refused unless they come from Driftline's own address, so no other website can use a person's cookie.</li>
+    <li><b>Input validation:</b> every request body is parsed with a Zod schema from <code>shared/</code> before anything runs.</li>
+    <li><b>Secrets:</b> keys live only in Vercel's environment and in <code>.env</code>, which git ignores. The repository is public.</li>
+    <li><b>Hashed links:</b> invite and calendar links are saved only as SHA-256 hashes; a stolen database copy opens nothing.</li>
+    <li><b>Uploaded files:</b> only PDFs and pictures open in the browser, with <code>nosniff</code> and a strict content policy; all else downloads.</li>
+    <li><b>Prompt injection:</b> the AI is told that chat text is data, and the worst a trick can do is make a card that a person dismisses.</li>
+    <li><b>Safe queries:</b> Drizzle sends values apart from the SQL, so text can never become a command.</li>
+  </ol>
+  <div class="foot">github.com/saiklonee/driftline</div>
+</div></section>
+
+<!-- ============================== PAGE 4 ============================== -->
+<section class="page"><div class="frame">
+  <div class="top"><span>Driftline Engineering Guide</span><span>Page 4 of 4</span></div>
+  <h1>Forecast, Deployment and Testing</h1>
+  <div class="sub">How the numbers are made, and how the app goes live</div>
+  <div class="rule"></div>
+
+  <div class="cols">
+    <div class="left">
+      <h2>13. Production Deployment</h2>
+      <div class="chain">
+        <div class="box" style="width:58mm">Push to <i>main</i> on GitHub</div>
+        <div class="arrow"></div>
+        <div class="row" style="gap:3mm">
+          <div class="box">GitHub CI<br><span class="soft">tests + build</span></div>
+          <div class="box">Vercel build<br><span class="soft">web + api</span></div>
+        </div>
+        <div class="arrow"></div>
+        <div class="box dashed" style="width:76mm;padding:1.6mm">
+          <div class="row" style="gap:3mm"><div class="box">Static site</div><div class="box">API function<br><span class="soft">Fastify</span></div></div>
+        </div>
+        <div class="arrow"></div>
+        <div class="row" style="gap:3mm"><div class="box">Neon Postgres</div><div class="box">Groq</div></div>
+      </div>
+      <div class="fig">Fig. 4. Everything runs on free plans without a card.</div>
+      <p class="small">A migration goes first: the workflow "Update live database" runs it on Neon, then runs the isolation proof there. Only then is <i>main</i> pushed, so the new code never meets an old database.</p>
+    </div>
+    <div>
+      <h2>14. The Risk Engine</h2>
+      <p>The forecast in <code>shared/risk.ts</code> is plain code, without AI. The same tasks and the same day always give the same answer, so it is easy to test, and the browser and the API both use it. It follows four rules:</p>
+      <ol class="small">
+        <li>Nothing can be finished in the past: an open task ends today at the earliest.</li>
+        <li>If someone wrote down a new finish day, it is believed.</li>
+        <li>A task that has not started still needs all its working days.</li>
+        <li>A task starts the working day after the last task it waits for is finished.</li>
+      </ol>
+      <p class="small">Delays are counted in working days, Monday to Friday. Following "held up by" back to the first task gives "where the delay begins", which the Health page shows. Example: payments move 3 days, so the checkout, the opening and the newsletter move too, and the shop is <b>3 days late</b>.</p>
+    </div>
+  </div>
+
+  <div class="rule"></div>
+  <h2>15. Testing and Measurement</h2>
+  <table>
+    <tr><th>What</th><th>How</th><th>Result</th></tr>
+    <tr><td>API and rules</td><td>Vitest sends real HTTP requests to the app, with a real Postgres</td><td>894 tests in 47 files pass</td></tr>
+    <tr><td>Isolation</td><td>Raw SQL as the app login on every table; every route as a stranger</td><td>All pass; 29 checks on live</td></tr>
+    <tr><td>Undo on failure</td><td>The audit row is made to fail for every change route</td><td>Nothing stays behind</td></tr>
+    <tr><td>Whole app</td><td>Playwright clicks through 12 real stories in Chromium</td><td>12 browser tests pass</td></tr>
+    <tr><td>The AI</td><td>70 made-up chat messages with known answers, sent to the real AI</td><td>63 of 70 completely right</td></tr>
+    <tr><td>Every push</td><td>GitHub CI runs lint, types, tests, migrations, proof, browser tests</td><td>Must be green</td></tr>
+  </table>
+
+  <div class="rule"></div>
+  <h2>16. What Is in Place</h2>
+  <table class="small" style="font-size:8.6pt">
+    <tr><td style="font-weight:normal;width:50%;border-right:0">&#9745; Row-level security on every team table</td><td style="font-weight:normal;border-left:0">&#9745; Roles, custom roles and an audit log</td></tr>
+    <tr><td style="font-weight:normal;border-right:0">&#9745; Passwords and sessions by Better Auth</td><td style="font-weight:normal;border-left:0">&#9745; Live updates from the audit log</td></tr>
+    <tr><td style="font-weight:normal;border-right:0">&#9745; AI suggests, a person approves</td><td style="font-weight:normal;border-left:0">&#9745; Search by meaning with pgvector</td></tr>
+    <tr><td style="font-weight:normal;border-right:0">&#9745; Migrations tested in CI and on live</td><td style="font-weight:normal;border-left:0">&#9745; Claude can connect over MCP</td></tr>
+    <tr><td style="font-weight:normal;border-right:0">&#9745; Rate limits on logins and guests</td><td style="font-weight:normal;border-left:0">&#9745; Explore without an account</td></tr>
+  </table>
+  <p class="note" style="margin-top:1.2mm">Still open, written down in each stage document: email sending needs a Brevo key, unused app registrations are not cleaned up, and guest workspaces are kept.</p>
+
+  <div class="rule"></div>
+  <h2>17. How to Explain It in 30 Seconds</h2>
+  <p>"Driftline connects a team's chat to its plan. When someone writes that something is late, an AI turns the message into a suggested new date, and plain code calculates everything that moves with it. A person approves with one click, and every open browser updates. Each team's data is kept apart by Postgres itself, every change is saved together with its history, and the AI can never change anything on its own."</p>
+  <div class="foot">github.com/saiklonee/driftline</div>
+</div></section>
+
+</body>
+</html>
