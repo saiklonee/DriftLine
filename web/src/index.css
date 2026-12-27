@@ -33,9 +33,15 @@
   --color-muted: light-dark(#5c5c66, #a2a2ad);
   --color-accent: light-dark(#3551d4, #9aabff);
   --color-late: light-dark(#8f5000, #f5a83c);
-  /* Bars in the timeline. Checked to be far apart for colour-blind people as well. */
-  --color-bar: light-dark(#3551d4, #7088f2);
+  /* The part of a bar in the timeline after its due date. */
   --color-bar-late: light-dark(#c97c14, #d08a24);
+  /* One for each task in the timeline, in this order. Checked like the bars, in both modes.
+     There is no orange among them: orange means late. */
+  --color-task-1: light-dark(#257de0, #338ced);
+  --color-task-2: light-dark(#00957a, #00a888);
+  --color-task-3: light-dark(#6a4ce2, #9887ef);
+  --color-task-4: light-dark(#d9558f, #e24d8b);
+  --color-task-5: light-dark(#008a17, #0aac23);
   --color-danger: light-dark(#b82c2c, #ff938a);
   --color-violet: light-dark(#6a3fc4, #b79cff);
   --color-teal: light-dark(#0b6b66, #5fd1c5);
@@ -130,6 +136,15 @@
 }
 
 /* Headings use the wide cut of the same font, instead of a second font. */
+/* After a task's due date. Stripes still show without colour, and in print. */
+@utility late-stripes {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--color-bar-late) 0 5px,
+    color-mix(in srgb, var(--color-bar-late) 45%, transparent) 5px 10px
+  );
+}
+
 @utility heading {
   font-stretch: 112%;
   font-weight: 620;
