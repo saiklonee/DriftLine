@@ -40,7 +40,9 @@ test('a new person connects Claude and disconnects it again', async ({ page, req
   await fillNameAndPassword(page, 'Cleo Connects');
   await page.getByRole('button', { name: 'Create account' }).click();
 
-  await expect(page.getByRole('heading', { name: 'Connect Claude to Driftline?' })).toBeVisible();
+  // Three page loads in a row: the sign-up, the login service, and the page that asks.
+  const allowPage = page.getByRole('heading', { name: 'Connect Claude to Driftline?' });
+  await expect(allowPage).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText('claude.ai')).toBeVisible();
   await page.getByRole('button', { name: 'Allow' }).click();
   await expect(page.getByText('Back in Claude')).toBeVisible();
