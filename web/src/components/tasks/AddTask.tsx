@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import type { TaskStatus } from '@driftline/shared';
 import { cn } from '../../lib/cn';
+import { Button } from '../ui/Button';
 import { useSimilarTasks } from '../../lib/queries';
 import { useProject, useWorkspace } from '../../lib/shell';
 import { statusName, useTaskActions } from '../../lib/tasks';
@@ -10,10 +11,15 @@ import { useSettled } from '../../lib/use-settled';
 import { FormError } from '../ui/Messages';
 import { Spinner } from '../ui/Spinner';
 
-type Props = { status: TaskStatus; className?: string };
+type Props = {
+  status: TaskStatus;
+  /** For the narrow columns of the board: the button only shows while you type. */
+  isCompact?: boolean;
+  className?: string;
+};
 
-/** One line. Enter saves it and leaves you ready to type the next task. */
-export function AddTask({ status, className }: Props) {
+/** One line. Enter or the button saves it, and you can type the next task right away. */
+export function AddTask({ status, isCompact, className }: Props) {
   const [title, setTitle] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const { create } = useTaskActions();
@@ -48,10 +54,22 @@ export function AddTask({ status, className }: Props) {
           maxLength={200}
           enterKeyHint="done"
           className={cn(
-            'h-10 w-full rounded-[10px] border border-transparent bg-hover pr-3 pl-9 text-base transition-colors placeholder:text-muted hover:border-line focus-visible:border-accent focus-visible:bg-well focus-visible:outline-offset-0 sm:text-sm',
+            'h-11 w-full rounded-xl border border-field/40 bg-well pl-9 text-base transition-colors placeholder:text-muted hover:border-field focus-visible:border-accent focus-visible:outline-offset-0 sm:text-sm',
+            isCompact ? 'pr-16' : 'pr-24',
             create.isPending && 'text-muted',
           )}
         />
+        {/* On the list it stays in its place when empty, so the field does not jump. */}
+        {(!isCompact || title.trim() !== '' || create.isPending) && (
+          <Button
+            type="submit"
+            disabled={title.trim() === ''}
+            isBusy={create.isPending}
+            className={cn('absolute top-1 right-1 h-9', isCompact && 'animate-fade px-3')}
+          >
+            {isCompact ? 'Add' : 'Add task'}
+          </Button>
+        )}
       </div>
       {/* Always there, because screen readers only announce a change inside something they know. */}
       <p role="status" className="px-3 text-[13px] leading-relaxed text-pretty text-muted">

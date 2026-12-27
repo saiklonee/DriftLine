@@ -219,7 +219,7 @@ function Column({
           </li>
         )}
       </ul>
-      <AddTask status={status} className="p-2.5" />
+      <AddTask status={status} isCompact className="p-2.5" />
     </section>
   );
 }
