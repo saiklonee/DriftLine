@@ -23,9 +23,13 @@ export function PlanPage() {
       <div className="mx-auto w-full max-w-4xl px-5 py-8 md:px-10 md:py-10">
         <h1 className="heading text-2xl wrap-anywhere">Plan for {project.name}</h1>
         {suggestions.isPending && (
-          <p role="status" className="mt-6 text-muted">
-            Loading plan…
-          </p>
+          <div role="status" className="mt-6 flex animate-pulse flex-col gap-2">
+            <span className="sr-only">Loading plan</span>
+            <div className="mb-3 h-4 w-64 max-w-full rounded bg-hover" />
+            {[1, 2, 3, 4].map((row) => (
+              <div key={row} className="h-14 rounded-xl bg-hover" />
+            ))}
+          </div>
         )}
         {!suggestions.data && suggestions.isError && (
           <LoadError error={suggestions.error} onRetry={() => void suggestions.refetch()} />

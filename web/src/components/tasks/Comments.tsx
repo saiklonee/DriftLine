@@ -25,9 +25,18 @@ export function Comments({ taskId }: { taskId: string }) {
     <section>
       <h3 className="font-medium">Comments</h3>
       {comments.isPending && (
-        <p role="status" className="mt-2 text-muted">
-          Loading comments…
-        </p>
+        <div role="status" className="mt-3 flex animate-pulse flex-col gap-4">
+          <span className="sr-only">Loading comments</span>
+          {['w-3/4', 'w-1/2'].map((width) => (
+            <div key={width} className="flex gap-2.5">
+              <div className="size-7 shrink-0 rounded-full bg-hover" />
+              <div className="flex flex-1 flex-col gap-2 pt-1">
+                <div className="h-3 w-24 rounded bg-hover" />
+                <div className={`h-3.5 rounded bg-hover ${width}`} />
+              </div>
+            </div>
+          ))}
+        </div>
       )}
       {!comments.data && comments.isError && (
         <div className="mt-2 flex flex-col items-start gap-2">

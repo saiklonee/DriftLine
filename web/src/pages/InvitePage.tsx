@@ -33,9 +33,14 @@ export function InvitePage() {
         {token === '' ? (
           <BrokenLink message="This invite link is not complete. Copy the whole link and try again." />
         ) : invite.isPending || user.isPending ? (
-          <p role="status" className="text-muted">
-            Opening your invite…
-          </p>
+          <div role="status" className="flex w-full animate-pulse flex-col items-center">
+            <span className="sr-only">Opening your invite</span>
+            <div className="mb-8 aspect-[4/3] w-48 rounded-2xl bg-hover" />
+            <div className="h-8 w-56 rounded-lg bg-hover" />
+            <div className="mt-3 h-4 w-full rounded bg-hover" />
+            <div className="mt-2 mb-7 h-4 w-3/4 rounded bg-hover" />
+            <div className="h-11 w-full rounded-xl bg-hover" />
+          </div>
         ) : invite.isError ? (
           <BrokenLink
             message={invite.error.message}

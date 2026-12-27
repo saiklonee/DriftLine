@@ -61,9 +61,17 @@ export function TaskPanel({ number, onClose }: Props) {
             </Button>
           </div>
           {tasks.isPending && (
-            <p role="status" className="p-5 text-muted">
-              Loading task…
-            </p>
+            <div role="status" className="flex animate-pulse flex-col gap-4 p-5">
+              <span className="sr-only">Loading task</span>
+              <div className="h-7 w-3/4 rounded-lg bg-hover" />
+              {[1, 2, 3].map((row) => (
+                <div key={row} className="flex items-center gap-3">
+                  <div className="h-4 w-24 rounded bg-hover" />
+                  <div className="h-8 flex-1 rounded-lg bg-hover" />
+                </div>
+              ))}
+              <div className="mt-2 h-24 rounded-xl bg-hover" />
+            </div>
           )}
           {!tasks.data && tasks.isError && (
             <LoadError error={tasks.error} onRetry={() => void tasks.refetch()} />
