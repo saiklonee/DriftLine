@@ -38,9 +38,9 @@ export function DelayStory() {
   return (
     <div ref={story} className="w-full max-w-xl">
       <div data-message className="floating relative z-10 mb-8 flex w-fit max-w-sm gap-3 rounded-2xl p-4">
-        <Avatar name="Maya" />
+        <Avatar name="Ananya" />
         <div>
-          <p className="font-medium">Maya</p>
+          <p className="font-medium">Ananya</p>
           <p className="mt-0.5 leading-relaxed text-pretty">
             The payment keys are late.{' '}
             <span

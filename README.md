@@ -6,11 +6,11 @@
 
 [Explore without an account](https://driftline-project.vercel.app/explore) | [How it works](#how-it-works) | [What I measured](#measured) | [Run it yourself](docs/SETUP.md)
 
-![A chat message says that the payment keys are late. The card below it offers to move the task, and names the three tasks and the project date that move with it.](docs/images/chat-suggestion.png)
+![Ananya writes in the chat that the payment keys are late. The card below her message offers to move the task, and names the three tasks and the project date that move with it.](docs/images/chat-suggestion.png)
 
 Delays are usually mentioned in a chat first, and reach the plan much later. Driftline connects the two:
 
-1. Maya writes: "The payment keys are late. I need 3 more days to connect everything."
+1. Ananya writes: "The payment keys are late. I need 3 more days to connect everything."
 2. The AI finds the delay. Our code calculates which other tasks move, and that the shop opens three days later.
 3. A card below the message shows this. One click changes the dates.
 
@@ -28,14 +28,16 @@ account needed. You get a filled workspace of your own, with a team, two project
   a meeting. A person approves each of them.
 - **Keep the files together:** drop PDFs, pictures and Markdown into a project's Docs, up to 4 MB each,
   and sort them into folders such as Design or Contracts.
-- **Find things by meaning:** "free delivery" finds "Shipping is free above 50 euros".
+- **Find things by meaning:** "free delivery" finds "Shipping is free above ₹999".
 - **Connect:** a merged GitHub pull request asks whether its task is done. Dates appear in your calendar app. Recordings
   become transcripts.
 - **Stay in control:** roles with their own rights, invites, and an audit log of every change.
 
 | The project page explains a delay | Search understands what you mean |
 |---|---|
-| ![The Health page: this project will be 3 days late, the task where the delay begins, and a timeline of all open tasks.](docs/images/project-health.png) | ![Searching for "free delivery" finds the decision "Shipping is free above 50 euros".](docs/images/search-by-meaning.png) |
+| ![The Health page: this project will be 3 days late, the task where the delay begins, and a timeline in which each task has its own colour and the late part is striped.](docs/images/project-health.png) | ![Searching for "free delivery" finds the decision "Shipping is free above ₹999".](docs/images/search-by-meaning.png) |
+| **The board shows who does what** | **Files and folders in Docs** |
+| ![A board with the columns To do, In progress and Done. Each task card has its due date and the avatar of the person who does it.](docs/images/board.png) | ![The Docs of a project with the folders Contracts and Design, a meeting with two decisions, and a document.](docs/images/docs-folders.png) |
 
 ### Works with Claude
 

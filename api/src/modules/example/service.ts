@@ -7,20 +7,22 @@ import { createDocument } from '../documents/service.js';
 import { acceptInvite, createInvite } from '../invites/service.js';
 import { changeJobTitle } from '../members/service.js';
 import { sendMessage } from '../messages/service.js';
-import { createProject } from '../projects/service.js';
+import { changeImage, createProject } from '../projects/service.js';
 import { saveFound, saveMeeting } from '../suggestions/create.js';
 import { createPlannedTasks } from '../suggestions/planned-tasks.js';
 import { approveSuggestion } from '../suggestions/service.js';
 import { listTasks, moveTask } from '../tasks/service.js';
-import { createWorkspace, deleteWorkspace } from '../workspaces/service.js';
+import { changeLogo, createWorkspace, deleteWorkspace } from '../workspaces/service.js';
 import * as content from './content.js';
+import { pictures } from './pictures.js';
 
 // Fills a new workspace with an example. It uses the same functions as people do, so every
 // rule holds here too, and the audit log is complete.
 
 export async function createExample(me: CurrentUser, requestId: string): Promise<Workspace> {
   const actor = { userId: me.id, requestId };
-  const workspace = await createWorkspace(actor, 'Fig & Fern (example)');
+  // A small shop for handmade crafts. "Kesar" is saffron.
+  const workspace = await createWorkspace(actor, 'Kesar Crafts (example)');
   try {
     await fill(me, actor, workspace);
   } catch (error) {
@@ -32,8 +34,9 @@ export async function createExample(me: CurrentUser, requestId: string): Promise
 }
 
 async function fill(me: CurrentUser, actor: Actor, workspace: Workspace) {
-  const { maya, noah, priya } = content.people;
-  for (const { job, ...person } of [maya, noah, priya]) {
+  await changeLogo(actor, workspace.id, pictures.kesar);
+  const { ananya, rohan, kavya } = content.people;
+  for (const { job, ...person } of [ananya, rohan, kavya]) {
     const invite = { email: person.email, role: 'member' as const, customRoleId: null };
     const { token } = await createInvite(actor, workspace.id, me.name, invite);
     await acceptInvite({ ...person, image: null, isGuest: false }, actor.requestId, token);
@@ -46,9 +49,11 @@ async function fill(me: CurrentUser, actor: Actor, workspace: Workspace) {
     dueOn: addWorkdays(today, 6),
   });
   const market = await createProject(actor, workspace.id, {
-    name: 'Spring market',
+    name: 'Crafts fair',
     dueOn: addWorkdays(today, 25),
   });
+  await changeImage(actor, workspace.id, shop.id, pictures.shop);
+  await changeImage(actor, workspace.id, market.id, pictures.fair);
   // The work on the shop began six working days ago.
   const shopPlan = { startOn: addWorkdays(today, -6), tasks: content.shopTasks(me.id) };
   await addTasks(actor, workspace.id, shop.id, shopPlan);
@@ -73,13 +78,13 @@ async function fill(me: CurrentUser, actor: Actor, workspace: Workspace) {
     await sendMessage(author, workspace.id, shop.id, { id, body });
     return id;
   }
-  await say(noah, 'The design is signed off, and the photos are in the shared folder.');
-  await say(priya, 'Great. The newsletter is written, I only need the link to the shop.');
-  const messageId = await say(maya, content.delayMessage);
+  await say(rohan, 'The design is signed off, and the photos are in the shared folder.');
+  await say(kavya, 'Great. The newsletter is written, I only need the link to the shop.');
+  const messageId = await say(ananya, content.delayMessage);
   await addDelay(actor, { workspaceId: workspace.id, projectId: shop.id }, messageId, payments!);
   await say(
-    priya,
-    `@${me.name} the card below Maya's message shows what else would move. Can you decide?`,
+    kavya,
+    `@${me.name} the card below Ananya's message shows what else would move. Can you decide?`,
   );
 }
 
@@ -110,7 +115,7 @@ async function addMeeting(actor: Actor, workspaceId: string, projectId: string) 
   await approveSuggestion(actor, workspaceId, suggestionId, approval);
 }
 
-/** What the AI would find in Maya's message. It waits for a decision. */
+/** What the AI would find in Ananya's message. It waits for a decision. */
 async function addDelay(
   actor: Actor,
   place: { workspaceId: string; projectId: string },
@@ -125,7 +130,7 @@ async function addDelay(
       quote: content.delayMessage,
       proposal: { kind: 'delay' as const, expectedOn: addWorkdays(task.dueOn!, 3) },
     };
-    const [first, ...rest] = await saveFound(tx, actor, place, found, content.people.maya.id);
+    const [first, ...rest] = await saveFound(tx, actor, place, found, content.people.ananya.id);
     await writeAudit(tx, first!, ...rest);
   });
 }

@@ -24,15 +24,15 @@ it('needs a login', async () => {
 it('has teammates, two projects, a meeting with decisions, and one delay to decide', async () => {
   const members: Member[] = await read('/members');
   expect(members.map(({ name }) => name).sort()).toEqual([
-    'Maya Lind',
+    'Ananya Iyer',
+    'Kavya Reddy',
     'Mia',
-    'Noah Berg',
-    'Priya Nair',
+    'Rohan Mehta',
   ]);
   const projects: Project[] = await read('/projects');
   expect(projects).toMatchObject([
+    { name: 'Crafts fair', taskCount: 3, doneCount: 0 },
     { name: 'Online shop', taskCount: 7, doneCount: 2 },
-    { name: 'Spring market', taskCount: 3, doneCount: 0 },
   ]);
   const { pending, decided }: SuggestionList = await read('/suggestions');
   expect(pending).toMatchObject([{ kind: 'delay', task: { title: 'Connect payments' } }]);
@@ -61,10 +61,10 @@ it('belongs to one person, although the teammates are in every example', async (
 });
 
 it('nobody can log in as a teammate, or sign up with the address', async () => {
-  const { email, name } = people.maya;
+  const { email, name } = people.ananya;
   const body = { email, name, password: 'a long test password' };
   expect((await send('POST', '/api/auth/sign-in/email', '', body)).statusCode).toBe(401);
   expect((await send('POST', '/api/auth/sign-up/email', '', body)).statusCode).toBe(422);
-  const accounts = await rawSql({}, 'SELECT 1 FROM account WHERE user_id = $1', [people.maya.id]);
+  const accounts = await rawSql({}, 'SELECT 1 FROM account WHERE user_id = $1', [people.ananya.id]);
   expect(accounts.rows).toEqual([]);
 });

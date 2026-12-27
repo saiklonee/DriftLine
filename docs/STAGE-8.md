@@ -15,7 +15,7 @@ all changes from the AI can be traced, a lighter first page, and the README.
 measure their limits, not our code.
 
 ## The example workspace
-"Fig & Fern (example)" has two projects, a meeting with two decisions, a chat, and a delay that waits for you.
+"Kesar Crafts (example)" has two projects, a meeting with two decisions, a chat, and a delay that waits for you.
 
 - It is built only with the functions that real people use, so all rules hold, and the audit log is complete.
 - The three teammates are rows without a password, made by a migration. Nobody can log in as them. If
@@ -86,7 +86,7 @@ offers to load the page again.
 
 ## Known limits
 - Everybody can make as many examples as they like. Nobody cleans up the ones that are forgotten.
-- Maya, Noah and Priya never answer.
+- Ananya, Rohan and Kavya never answer.
 - The quality of the AI is measured only in a first round. The final 30 messages are still to come, see `docs/STAGE-5.md`.
 
 ## Done when
