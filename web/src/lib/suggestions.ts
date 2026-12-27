@@ -41,8 +41,21 @@ export function countText(count: number, name = 'task') {
   return `${count} ${name}${count === 1 ? '' : 's'}`;
 }
 
-/** Approving or dismissing one suggestion. `error` says why it did not work. */
-export function useDecision({ id, projectId }: Suggestion) {
+type AfterDecision = {
+  /** Runs once the API said yes. */
+  onApproved?: () => void;
+  onRefused?: () => void;
+};
+
+/**
+ * Approving or dismissing one suggestion. `error` says why it did not work.
+ *
+ * What happens next, such as opening another page, goes into `after` and not into
+ * `mutate(…, { onSuccess })`. The refresh below can take the component off the page before
+ * the mutation reports back, and TanStack Query then skips the callbacks given to `mutate`.
+ * The ones given here always run, and they run before that refresh.
+ */
+export function useDecision({ id, projectId }: Suggestion, after: AfterDecision = {}) {
   const workspace = useWorkspace();
   const queryClient = useQueryClient();
   // Also after an error: the task may have changed, and the card has to show that.
@@ -58,10 +71,12 @@ export function useDecision({ id, projectId }: Suggestion) {
     );
   const approve = useMutation({
     mutationFn: (approval: Approval) => approveSuggestion(workspace.id, id, approval),
+    onSuccess: after.onApproved,
     onSettled,
   });
   const refuse = useMutation({
     mutationFn: () => refuseSuggestion(workspace.id, id),
+    onSuccess: after.onRefused,
     onSettled,
   });
   return {

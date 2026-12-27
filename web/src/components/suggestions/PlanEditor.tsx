@@ -45,9 +45,13 @@ export function PlanEditor({ suggestion, saved }: Props) {
   const mayAssign = (userId: string | null) =>
     userId === null || canChangeAssignee(me, null, userId);
 
-  const { approve, refuse, isBusy, error, clearError } = useDecision(suggestion);
-  const navigate = useNavigate();
   const address = `/w/${workspace.slug}/p/${project.slug}`;
+  const navigate = useNavigate();
+  const { approve, refuse, isBusy, error, clearError } = useDecision(suggestion, {
+    // The new tasks are on the list. A plan that is gone leaves the plan page empty.
+    onApproved: () => void navigate(address),
+    onRefused: () => void navigate(`${address}/plan`),
+  });
 
   const { tasks } = plan;
   const dates = planDates(plan);
@@ -133,9 +137,7 @@ export function PlanEditor({ suggestion, saved }: Props) {
           <Button
             isBusy={approve.isPending}
             disabled={!isComplete || hasForbidden || !startOn || isBusy}
-            onClick={() =>
-              approve.mutate({ kind: 'plan', plan }, { onSuccess: () => void navigate(address) })
-            }
+            onClick={() => approve.mutate({ kind: 'plan', plan })}
           >
             {approve.isPending ? 'Creating…' : `Create ${countText(tasks.length)}`}
           </Button>
@@ -143,9 +145,7 @@ export function PlanEditor({ suggestion, saved }: Props) {
             look="ghost"
             isBusy={refuse.isPending}
             disabled={isBusy}
-            onClick={() =>
-              refuse.mutate(undefined, { onSuccess: () => void navigate(`${address}/plan`) })
-            }
+            onClick={() => refuse.mutate()}
           >
             Dismiss the plan
           </Button>
