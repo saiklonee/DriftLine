@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router';
-import { Button, linkStyle } from '../components/ui/Button';
+import { Button, buttonStyle, linkStyle } from '../components/ui/Button';
 import { FormError } from '../components/ui/Messages';
 import { TextField } from '../components/ui/TextField';
 import { useAfterLogin } from '../lib/after-login';
@@ -63,6 +63,18 @@ export function LoginPage() {
           Create an account
         </Link>
       </p>
+      {/* An app that asked to connect needs a real account, so this is not offered then. */}
+      {!afterLogin.from && (
+        <div className="mt-8 border-t border-line pt-6">
+          <p className="text-muted">Hiring, or just curious?</p>
+          <Link
+            to="/explore"
+            className={buttonStyle({ look: 'quiet', size: 'large', className: 'mt-3 w-full' })}
+          >
+            Explore without an account
+          </Link>
+        </div>
+      )}
     </>
   );
 }

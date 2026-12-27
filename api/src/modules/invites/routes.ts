@@ -8,7 +8,7 @@ import {
   type NewInviteAnswer,
   type Workspace,
 } from '@driftline/shared';
-import { requireUser } from '../../auth.js';
+import { refuseGuests, requireUser } from '../../auth.js';
 import { sendEmail, type Email } from '../../email/provider.js';
 import { workspaceIdFrom } from '../access.js';
 import { acceptInvite, createInvite, listInvites, previewInvite, revokeInvite } from './service.js';
@@ -21,6 +21,7 @@ export async function inviteRoutes(app: FastifyInstance) {
 
   app.post('/api/workspaces/:id/invites', async (request, reply): Promise<NewInviteAnswer> => {
     const user = await requireUser(request, reply);
+    refuseGuests(user);
     const invite = newInviteSchema.parse(request.body);
     const actor = { userId: user.id, requestId: request.id };
     const { token, email } = await createInvite(actor, workspaceIdFrom(request), user.name, invite);

@@ -43,6 +43,7 @@ describe('login', () => {
       name: 'Sara',
       email: sara.email,
       image: null,
+      isGuest: false,
     });
   });
 

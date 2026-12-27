@@ -137,6 +137,11 @@ export async function setNewPassword(token: string, newPassword: string) {
   await request('POST', '/api/auth/reset-password', { token, newPassword });
 }
 
+/** A guest account: no email, no password. The cookie is set like after a login. */
+export async function enterAsGuest() {
+  await request('POST', '/api/auth/sign-in/anonymous', {});
+}
+
 export async function logOut() {
   await request('POST', '/api/auth/sign-out', {});
 }

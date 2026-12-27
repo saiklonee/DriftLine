@@ -22,7 +22,9 @@ export function MembersPage() {
   const workspace = useWorkspace();
   const members = useMembers(workspace.id);
   const [isInviting, setIsInviting] = useState(false);
-  const canInvite = can(workspace, 'invites.manage');
+  const isGuest = useCurrentUser().data?.isGuest;
+  // Invites send emails, so a guest cannot send them.
+  const canInvite = can(workspace, 'invites.manage') && !isGuest;
 
   return (
     <>

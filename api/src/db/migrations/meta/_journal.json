@@ -190,6 +190,13 @@
       "when": 1798335254911,
       "tag": "0026_doc_folders_and_files_row_level_security",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1798339422711,
+      "tag": "0027_guests",
+      "breakpoints": true
     }
   ]
 }

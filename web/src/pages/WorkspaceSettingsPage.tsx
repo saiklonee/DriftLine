@@ -14,7 +14,7 @@ import { FormError } from '../components/ui/Messages';
 import { TextField } from '../components/ui/TextField';
 import { WorkspaceIcon } from '../components/WorkspaceIcon';
 import { changeLogo, deleteWorkspace, renameWorkspace, switchAi } from '../lib/api';
-import { queryKeys } from '../lib/queries';
+import { queryKeys, useCurrentUser } from '../lib/queries';
 import { useWorkspace } from '../lib/shell';
 
 export function WorkspaceSettingsPage() {
@@ -85,6 +85,7 @@ export function WorkspaceSettingsPage() {
 /** Everyone sees what is read and where it goes. Only the owner can change it. */
 function AiSwitch({ workspace }: { workspace: Workspace }) {
   const { isAiEnabled } = workspace;
+  const isGuest = useCurrentUser().data?.isGuest;
   const queryClient = useQueryClient();
   const change = useMutation({
     mutationFn: () => switchAi(workspace.id, !isAiEnabled),
@@ -110,7 +111,11 @@ function AiSwitch({ workspace }: { workspace: Workspace }) {
         <li>It changes nothing by itself. Someone has to approve each suggestion.</li>
       </ul>
       <FormError error={change.error} onClose={change.reset} />
-      {can(workspace, 'ai.switch') ? (
+      {isGuest ? (
+        <p className="text-[13px] text-muted">
+          Guests cannot turn on the AI. The example shows what it found in the chat.
+        </p>
+      ) : can(workspace, 'ai.switch') ? (
         <Button
           look={isAiEnabled ? 'quiet' : 'primary'}
           isBusy={change.isPending}

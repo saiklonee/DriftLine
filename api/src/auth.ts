@@ -1,5 +1,6 @@
 import { oauthProviderAuthServerMetadata } from '@better-auth/oauth-provider';
 import { betterAuth } from 'better-auth';
+import { anonymous } from 'better-auth/plugins';
 import { APIError, isAPIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
 import { waitUntil } from '@vercel/functions';
@@ -55,10 +56,23 @@ const auth = betterAuth({
     customRules: {
       '/sign-in/email': { window: 60, max: 5 },
       '/sign-up/email': { window: 60, max: 5 },
+      '/sign-in/anonymous': { window: 60, max: 5 },
     },
   },
   // Lets people connect apps such as Claude with their account.
-  plugins: [appLogin, tokenCheck],
+  plugins: [
+    appLogin,
+    tokenCheck,
+    // People who only want to look around, such as recruiters, need no email or password.
+    anonymous({
+      generateName: () => 'Guest',
+      // A real address can never end like this, so no email is ever sent to it.
+      emailDomainName: 'guest.invalid',
+      // Better Auth would delete a guest who signs up. Their name is in the audit log, so the
+      // database refuses that. Signing up logs the guest out first instead (see the web app).
+      disableDeleteAnonymousUser: true,
+    }),
+  ],
 });
 
 /** The code stands behind a #, which browsers do not send, so no server log ever has it. */
@@ -176,7 +190,14 @@ export async function requireUser(
   const cookies = headers.getSetCookie();
   if (cookies.length > 0) reply?.header('set-cookie', cookies);
 
-  const { id, name, email, image } = session.user;
+  const { id, name, email, image, isAnonymous } = session.user;
   request.userId = id;
-  return { id, name, email, image: image ?? null };
+  return { id, name, email, image: image ?? null, isGuest: isAnonymous === true };
+}
+
+/** For what costs money or reaches other people: the AI, and invites by email. */
+export function refuseGuests(user: CurrentUser) {
+  if (user.isGuest) {
+    throw new HttpError(403, 'Guests cannot do this. Create an account to use it with your team.');
+  }
 }

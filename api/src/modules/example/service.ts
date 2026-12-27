@@ -36,7 +36,7 @@ async function fill(me: CurrentUser, actor: Actor, workspace: Workspace) {
   for (const { job, ...person } of [maya, noah, priya]) {
     const invite = { email: person.email, role: 'member' as const, customRoleId: null };
     const { token } = await createInvite(actor, workspace.id, me.name, invite);
-    await acceptInvite({ ...person, image: null }, actor.requestId, token);
+    await acceptInvite({ ...person, image: null, isGuest: false }, actor.requestId, token);
     await changeJobTitle(actor, workspace.id, person.id, job);
   }
 

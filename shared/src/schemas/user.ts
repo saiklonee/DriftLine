@@ -7,6 +7,8 @@ export const currentUserSchema = z.object({
   name: z.string(),
   email: z.string(),
   image: z.string().nullable(),
+  /** Looks around without an account. Cannot turn on the AI or invite people. */
+  isGuest: z.boolean(),
 });
 export type CurrentUser = z.infer<typeof currentUserSchema>;
 

@@ -6,7 +6,7 @@ import {
   workspaceNameSchema,
   type Workspace,
 } from '@driftline/shared';
-import { requireUser } from '../../auth.js';
+import { refuseGuests, requireUser } from '../../auth.js';
 import { workspaceIdFrom } from '../access.js';
 import {
   changeLogo,
@@ -54,6 +54,7 @@ export async function workspaceRoutes(app: FastifyInstance) {
 
   app.put('/api/workspaces/:id/ai', async (request, reply) => {
     const user = await requireUser(request, reply);
+    refuseGuests(user);
     const { isEnabled } = aiSettingSchema.parse(request.body);
     const actor = { userId: user.id, requestId: request.id };
     await switchAi(actor, workspaceIdFrom(request), isEnabled);

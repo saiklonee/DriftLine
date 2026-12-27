@@ -12,6 +12,7 @@ import { LoadingApp } from './LoadingApp';
 import { ProfileDialog } from './ProfileDialog';
 import { SearchDialog } from './SearchDialog';
 import { Sidebar } from './Sidebar';
+import { Button } from './ui/Button';
 import { FormError, LoadError } from './ui/Messages';
 
 // Wraps every page that needs a login. The API checks again on every request:
@@ -20,6 +21,12 @@ export function SignedInLayout() {
   const user = useCurrentUser();
   const location = useLocation();
   const leave = useMutation({ mutationFn: logOut, onSuccess: forgetUser });
+  // A guest who signs up starts fresh. A new page load, so that nothing of the guest is left
+  // in memory that could send them back here.
+  const signUp = useMutation({
+    mutationFn: logOut,
+    onSuccess: () => window.location.assign('/sign-up'),
+  });
   // Only one of these can be open at a time.
   const [open, setOpen] = useState<
     'menu' | 'search' | 'create' | 'profile' | 'connections' | null
@@ -88,6 +95,22 @@ export function SignedInLayout() {
         // it, such text makes the whole window scroll.
         className="relative flex min-w-0 flex-1 flex-col overflow-y-auto bg-panel outline-none md:rounded-2xl md:ring-1 md:ring-line"
       >
+        {user.data.isGuest && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-line bg-hover px-6 py-2.5 text-[13px]">
+            <p className="text-pretty">
+              You are looking around as a guest. Everything here is yours alone, and the AI and
+              invites are off.
+            </p>
+            <Button
+              look="quiet"
+              isBusy={signUp.isPending}
+              onClick={() => signUp.mutate()}
+              className="h-8"
+            >
+              Create an account
+            </Button>
+          </div>
+        )}
         {leave.isError && (
           <div className="border-b border-line px-6 py-2.5">
             <FormError error={leave.error} onClose={leave.reset} />

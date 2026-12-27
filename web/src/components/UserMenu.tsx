@@ -19,7 +19,9 @@ export function UserMenu({ user, onProfile, onConnections, onLogOut }: Props) {
         <Avatar name={user.name} image={user.image} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-medium">{user.name}</span>
-          <span className="block truncate text-xs text-muted">{user.email}</span>
+          <span className="block truncate text-xs text-muted">
+            {user.isGuest ? 'No account needed' : user.email}
+          </span>
         </span>
         <CaretUpDownIcon size={14} className="shrink-0 text-muted" aria-hidden />
       </DropdownMenu.Trigger>
